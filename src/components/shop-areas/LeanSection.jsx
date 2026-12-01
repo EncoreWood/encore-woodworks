@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Loader2, Inbox, Clock, DollarSign, User } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Inbox, Clock, DollarSign, User, CalendarClock } from "lucide-react";
+import { shopStamp } from "@/lib/shopTime";
 import { Button } from "@/components/ui/button";
 import SectionTile from "./SectionTile";
 import SectionSheet from "./SectionSheet";
@@ -153,6 +154,12 @@ export default function LeanSection({ area, section }) {
                         <span className="inline-flex items-center gap-1">
                           <User className="w-3 h-3 text-slate-400" />
                           {project.owner}
+                        </span>
+                      )}
+                      {project.created_date && (
+                        <span className="inline-flex items-center gap-1 text-slate-500">
+                          <CalendarClock className="w-3 h-3 text-slate-400" />
+                          Added {shopStamp(project.created_date)}
                         </span>
                       )}
                     </div>
