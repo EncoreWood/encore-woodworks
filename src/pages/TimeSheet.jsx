@@ -66,7 +66,8 @@ const typeColors = {
   work: "bg-blue-100 text-blue-800",
   pto: "bg-yellow-100 text-yellow-800",
   vacation: "bg-purple-100 text-purple-800",
-  sick: "bg-red-100 text-red-800"
+  sick: "bg-red-100 text-red-800",
+  holiday: "bg-teal-100 text-teal-800"
 };
 
 function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLunch, editRequests = [], onRequestEdit }) {
@@ -520,7 +521,12 @@ export default function TimeSheet() {
     e.date <= format(weekEnd, "yyyy-MM-dd")
   ).reduce((s, e) => s + (e.hours_worked || 0), 0);
   const weekPtoTotal = employeeEntries.filter(e =>
-    e.entry_type !== "work" &&
+    e.entry_type !== "work" && e.entry_type !== "holiday" &&
+    e.date >= format(weekStart, "yyyy-MM-dd") &&
+    e.date <= format(weekEnd, "yyyy-MM-dd")
+  ).reduce((s, e) => s + (e.hours_worked || 0), 0);
+  const weekHolidayTotal = employeeEntries.filter(e =>
+    e.entry_type === "holiday" &&
     e.date >= format(weekStart, "yyyy-MM-dd") &&
     e.date <= format(weekEnd, "yyyy-MM-dd")
   ).reduce((s, e) => s + (e.hours_worked || 0), 0);
@@ -709,6 +715,11 @@ export default function TimeSheet() {
                           {weekPtoTotal > 0 && (
                             <span className="text-sm font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-700">
                               {weekPtoTotal.toFixed(2)} PTO/Vac
+                            </span>
+                          )}
+                          {weekHolidayTotal > 0 && (
+                            <span className="text-sm font-bold px-3 py-1 rounded-full bg-teal-100 text-teal-700">
+                              {weekHolidayTotal.toFixed(2)} Holiday
                             </span>
                           )}
                         </div>
@@ -1034,6 +1045,7 @@ export default function TimeSheet() {
                   <SelectItem value="vacation">Vacation</SelectItem>
                   <SelectItem value="pto">PTO</SelectItem>
                   <SelectItem value="sick">Sick Day</SelectItem>
+                  <SelectItem value="holiday">Holiday (Paid)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1089,6 +1101,7 @@ export default function TimeSheet() {
                   <SelectItem value="pto">PTO</SelectItem>
                   <SelectItem value="vacation">Vacation</SelectItem>
                   <SelectItem value="sick">Sick Day</SelectItem>
+                  <SelectItem value="holiday">Holiday (Paid)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

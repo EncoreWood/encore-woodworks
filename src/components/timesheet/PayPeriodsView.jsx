@@ -56,7 +56,8 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
   const ptoHours = ptoEntries.filter(e => e.entry_type === "pto").reduce((s, e) => s + (e.hours_worked || 0), 0);
   const vacationHours = ptoEntries.filter(e => e.entry_type === "vacation").reduce((s, e) => s + (e.hours_worked || 0), 0);
   const sickHours = ptoEntries.filter(e => e.entry_type === "sick").reduce((s, e) => s + (e.hours_worked || 0), 0);
-  const totalPtoVacation = ptoHours + vacationHours + sickHours;
+  const holidayHours = ptoEntries.filter(e => e.entry_type === "holiday").reduce((s, e) => s + (e.hours_worked || 0), 0);
+  const totalPtoVacation = ptoHours + vacationHours + sickHours + holidayHours;
 
   // All entries (work + PTO/vacation) for the weekly breakdown
   const allPeriodEntries = employeeEntries.filter(e =>
@@ -145,6 +146,8 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
               {vacationHours > 0 && `Vac ${vacationHours.toFixed(1)}`}
               {(ptoHours > 0 || vacationHours > 0) && sickHours > 0 && " · "}
               {sickHours > 0 && `Sick ${sickHours.toFixed(1)}`}
+              {(ptoHours > 0 || vacationHours > 0 || sickHours > 0) && holidayHours > 0 && " · "}
+              {holidayHours > 0 && `Hol ${holidayHours.toFixed(1)}`}
             </p>
           )}
         </div>
@@ -210,8 +213,9 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                       pto: "bg-yellow-50 text-yellow-700 border-yellow-200",
                       vacation: "bg-purple-50 text-purple-700 border-purple-200",
                       sick: "bg-red-50 text-red-700 border-red-200",
+                      holiday: "bg-teal-50 text-teal-700 border-teal-200",
                     };
-                    const typeLabels = { pto: "PTO", vacation: "Vacation", sick: "Sick" };
+                    const typeLabels = { pto: "PTO", vacation: "Vacation", sick: "Sick", holiday: "Holiday" };
                     return (
                       <div key={dateStr} className="flex items-center gap-3 px-4 py-2">
                         <div className="w-24 flex-shrink-0">

@@ -33,10 +33,11 @@
         "work",
         "pto",
         "vacation",
-        "sick"
+        "sick",
+        "holiday"
       ],
       "default": "work",
-      "description": "Type of time entry"
+      "description": "Type of time entry. 'holiday' = paid company holiday: paid at the hourly rate, never drawn from the PTO balance and never counted toward weekly overtime."
     },
     "project_id": {
       "type": "string",

@@ -50,6 +50,11 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
   );
   const ptoHoursThisPeriod = ptoEntries.reduce((s, e) => s + (e.hours_worked || 0), 0);
 
+  // Paid holidays in period — paid at the hourly rate, separate from PTO
+  const holidayHoursThisPeriod = empEntries
+    .filter(e => e.entry_type === "holiday" && e.date >= startStr && e.date <= endStr)
+    .reduce((s, e) => s + (e.hours_worked || 0), 0);
+
   // availablePTO is passed in from parent (computed dynamically)
 
   // Pay calculations
@@ -59,11 +64,12 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
   const otMultiplier = editing ? parseFloat(form.overtime_rate_multiplier) || 1.5 : (employee.overtime_rate_multiplier || 1.5);
   const bonus = editing ? parseFloat(form.bonus) || 0 : (employee.bonus || 0);
 
-  let regularPay = 0, overtimePay = 0, ptoPay = 0;
+  let regularPay = 0, overtimePay = 0, ptoPay = 0, holidayPay = 0;
   if (payType === "hourly") {
     regularPay = regular * hourlyRate;
     overtimePay = overtime * hourlyRate * otMultiplier;
     ptoPay = ptoHoursThisPeriod * hourlyRate;
+    holidayPay = holidayHoursThisPeriod * hourlyRate;
   } else {
     // Salaried: full monthly salary as regular pay
     regularPay = monthlySalary;
@@ -71,7 +77,7 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
     overtimePay = overtime * hourlyEquiv * otMultiplier;
     ptoPay = 0; // salaried PTO doesn't add extra pay
   }
-  const totalPay = regularPay + overtimePay + ptoPay + bonus;
+  const totalPay = regularPay + overtimePay + ptoPay + holidayPay + bonus;
 
   const handleSave = async () => {
     setSaving(true);
@@ -180,9 +186,16 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
           <p className={`text-sm font-semibold ${overtimePay > 0 ? "text-orange-600" : "text-slate-400"}`}>{fmt$(overtimePay)}</p>
         </div>
         <div className="px-4 py-3">
-          <p className="text-xs text-slate-500 mb-0.5 flex items-center gap-1"><Gift className="w-3 h-3" /> Bonus / PTO Pay</p>
-          <p className="text-sm font-bold text-slate-800">{ptoHoursThisPeriod > 0 ? `${ptoHoursThisPeriod.toFixed(1)} PTO hrs` : bonus > 0 ? "Bonus" : "—"}</p>
-          <p className="text-sm font-semibold text-purple-600">{fmt$(ptoPay + bonus)}</p>
+          <p className="text-xs text-slate-500 mb-0.5 flex items-center gap-1"><Gift className="w-3 h-3" /> Bonus / PTO / Holiday</p>
+          <p className="text-sm font-bold text-slate-800">
+            {ptoHoursThisPeriod > 0 || holidayHoursThisPeriod > 0
+              ? [
+                  ptoHoursThisPeriod > 0 ? `${ptoHoursThisPeriod.toFixed(1)} PTO` : null,
+                  holidayHoursThisPeriod > 0 ? `${holidayHoursThisPeriod.toFixed(1)} hol` : null,
+                ].filter(Boolean).join(" + ") + " hrs"
+              : bonus > 0 ? "Bonus" : "—"}
+          </p>
+          <p className="text-sm font-semibold text-purple-600">{fmt$(ptoPay + holidayPay + bonus)}</p>
         </div>
         <div className="px-4 py-3 bg-slate-50">
           <p className="text-xs text-slate-500 mb-0.5 flex items-center gap-1"><DollarSign className="w-3 h-3" /> Total</p>
@@ -219,9 +232,12 @@ export default function PayrollTab({ employees, timeEntries, vacations = [], acc
       e.date >= startStr && e.date <= endStr
     );
     const ptoHrs = ptoEntries.reduce((s, e) => s + (e.hours_worked || 0), 0);
+    const holidayHrs = empEntries
+      .filter(e => e.entry_type === "holiday" && e.date >= startStr && e.date <= endStr)
+      .reduce((s, e) => s + (e.hours_worked || 0), 0);
 
     if (payType === "hourly") {
-      grandTotal += regular * hourlyRate + overtime * hourlyRate * otMult + ptoHrs * hourlyRate + bonus;
+      grandTotal += regular * hourlyRate + overtime * hourlyRate * otMult + ptoHrs * hourlyRate + holidayHrs * hourlyRate + bonus;
     } else {
       grandTotal += monthlySalary + overtime * ((monthlySalary * 12) / 52 / 40) * otMult + bonus;
     }

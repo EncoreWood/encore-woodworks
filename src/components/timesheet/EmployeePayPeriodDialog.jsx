@@ -10,9 +10,10 @@ const typeBadge = {
   pto: "bg-purple-100 text-purple-700",
   vacation: "bg-green-100 text-green-700",
   sick: "bg-orange-100 text-orange-700",
+  holiday: "bg-teal-100 text-teal-700",
 };
 
-const typeLabel = { work: "Work", pto: "PTO", vacation: "Vacation", sick: "Sick" };
+const typeLabel = { work: "Work", pto: "PTO", vacation: "Vacation", sick: "Sick", holiday: "Holiday" };
 
 export default function EmployeePayPeriodDialog({ employee, entries, periodStart, periodEnd, open, onOpenChange }) {
   if (!employee) return null;
