@@ -1,0 +1,46 @@
+{
+  "name": "CompanyHoliday",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Holiday name, e.g. Thanksgiving, Christmas Day"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the paid holiday"
+    },
+    "paid_hours": {
+      "type": "number",
+      "default": 8,
+      "description": "Paid hours given for the holiday (hourly employees)"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional note shown under the holiday"
+    }
+  },
+  "required": [
+    "name",
+    "date"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

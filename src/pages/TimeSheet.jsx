@@ -18,6 +18,7 @@ import EditRequestDialog from "../components/timesheet/EditRequestDialog";
 import EditRequestFixDialog from "../components/timesheet/EditRequestFixDialog";
 import EditRequestsReviewCard from "../components/timesheet/EditRequestsReviewCard";
 import VacationRequestForm from "../components/team/VacationRequestForm";
+import CompanyHolidaysCard from "../components/timesheet/CompanyHolidaysCard";
 import ClockInModal from "../components/timesheet/ClockInModal";
 import TimePicker from "../components/timesheet/TimePicker";
 import TimeDataTab from "../components/timesheet/TimeDataTab";
@@ -890,6 +891,7 @@ export default function TimeSheet() {
                 <p>Loading your profile...</p>
               </div>
             )}
+            <CompanyHolidaysCard isAdmin={isAdmin} />
             {isAdmin && (
               <Card className="border-0 shadow-sm">
                 <CardHeader className="pb-2"><CardTitle className="text-sm">View by Employee</CardTitle></CardHeader>
