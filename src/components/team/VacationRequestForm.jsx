@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Calendar, Trash2, Clock } from "lucide-react";
 import { format, differenceInDays, eachDayOfInterval } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
+import { calcPto, PTO_ACCRUAL_RATE } from "@/lib/ptoAccrual";
 
 export default function VacationRequestForm({ employee, currentUser }) {
   const [showDialog, setShowDialog] = useState(false);
@@ -109,43 +110,8 @@ export default function VacationRequestForm({ employee, currentUser }) {
     queryClient.invalidateQueries({ queryKey: ["vacations"] });
   };
 
-  const calculatePTO = () => {
-    if (!employee) return { earned: 0, used: 0, available: 0 };
-
-    const accrualRate = settings[0]?.accrual_rate || 0.0192;
-    
-    const workEntries = timeEntries.filter(
-      (e) => e.employee_id === employee.id && e.entry_type === "work"
-    );
-    const totalHoursWorked = workEntries.reduce((sum, e) => sum + (e.hours_worked || 0), 0);
-    const earned = totalHoursWorked * accrualRate;
-
-    // PTO days auto-created when a vacation was approved (notes "Vacation <id>") are already
-    // counted through the vacation's own pto_hours_used — counting them again double-charges.
-    const ptoEntries = timeEntries.filter(
-      (e) =>
-        e.employee_id === employee.id &&
-        e.entry_type === "pto" &&
-        !(e.notes || "").startsWith("Vacation ")
-    );
-    const ptoUsedFromEntries = ptoEntries.reduce(
-      (sum, e) => sum + (e.hours_worked || 0),
-      0
-    );
-
-    const approvedVacations = vacations.filter(
-      (v) => v.status === "approved" && v.use_pto
-    );
-    const ptoUsedFromVacations = approvedVacations.reduce(
-      (sum, v) => sum + (v.pto_hours_used || 0),
-      0
-    );
-
-    const used = ptoUsedFromEntries + ptoUsedFromVacations;
-    const available = earned - used;
-
-    return { earned, used, available };
-  };
+  const calculatePTO = () =>
+    calcPto(employee, timeEntries, vacations, settings[0]?.accrual_rate || PTO_ACCRUAL_RATE);
 
   const calculateVacationDays = (data = formData) => {
     if (!data.start_date || !data.end_date) return 0;

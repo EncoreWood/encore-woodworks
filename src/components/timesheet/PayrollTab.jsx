@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Pencil, Check, X, DollarSign, Clock, TrendingUp, Gift, ChevronLeft, ChevronRight } from "lucide-react";
 import EmployeePayPeriodDialog from "./EmployeePayPeriodDialog";
 import { calcWeeklyOT } from "@/lib/weeklyOT";
+import { calcPto, PTO_ACCRUAL_RATE } from "@/lib/ptoAccrual";
 
 function getPayPeriodForOffset(offset) {
   const today = new Date();
@@ -193,27 +194,7 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
   );
 }
 
-function calcAvailablePTO(employee, timeEntries, vacations, accrualRate) {
-  const workEntries = timeEntries.filter(e => e.employee_id === employee.id && e.entry_type === "work");
-  const totalHoursWorked = workEntries.reduce((s, e) => s + (e.hours_worked || 0), 0);
-  const earned = totalHoursWorked * accrualRate;
-
-  // Skip the day entries auto-created by an approved vacation — those hours are already
-  // in the vacation's pto_hours_used below.
-  const ptoEntries = timeEntries.filter(e =>
-    e.employee_id === employee.id &&
-    e.entry_type === "pto" &&
-    !(e.notes || "").startsWith("Vacation ")
-  );
-  const ptoUsedFromEntries = ptoEntries.reduce((s, e) => s + (e.hours_worked || 0), 0);
-
-  const approvedVacations = vacations.filter(v => v.employee_id === employee.id && v.status === "approved" && v.use_pto);
-  const ptoUsedFromVacations = approvedVacations.reduce((s, v) => s + (v.pto_hours_used || 0), 0);
-
-  return Math.max(0, earned - ptoUsedFromEntries - ptoUsedFromVacations);
-}
-
-export default function PayrollTab({ employees, timeEntries, vacations = [], accrualRate = 0.0192 }) {
+export default function PayrollTab({ employees, timeEntries, vacations = [], accrualRate = PTO_ACCRUAL_RATE }) {
   const [periodOffset, setPeriodOffset] = useState(0);
   const [summaryEmp, setSummaryEmp] = useState(null);
   const { start: periodStart, end: periodEnd } = getPayPeriodForOffset(periodOffset);
@@ -287,7 +268,7 @@ export default function PayrollTab({ employees, timeEntries, vacations = [], acc
             timeEntries={timeEntries}
             periodStart={periodStart}
             periodEnd={periodEnd}
-            availablePTO={calcAvailablePTO(emp, timeEntries, vacations, accrualRate)}
+            availablePTO={calcPto(emp, timeEntries, vacations, accrualRate).available}
             onOpenSummary={() => setSummaryEmp(emp)}
           />
         ))}

@@ -25,6 +25,7 @@ import PayPeriodsView from "../components/timesheet/PayPeriodsView";
 import PayrollTab from "../components/timesheet/PayrollTab";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
+import { PTO_ACCRUAL_RATE, PTO_HOURS_PER_YEAR } from "@/lib/ptoAccrual";
 
 function useElapsedTime(clockInTime) {
   const [elapsed, setElapsed] = useState("00:00:00");
@@ -312,7 +313,7 @@ export default function TimeSheet() {
   const [requestSaving, setRequestSaving] = useState(false);
 
   const [settingsData, setSettingsData] = useState({
-    hours_per_year: 160, accrual_rate: 0.0192,
+    hours_per_year: PTO_HOURS_PER_YEAR, accrual_rate: PTO_ACCRUAL_RATE,
     pay_period_start_day: 16, pay_period_end_day: 15,
     pay_period_days: 30, work_days: [1, 2, 3, 4],
     work_start_time: "07:00", work_end_time: "17:30", lunch_break_minutes: 30
@@ -896,7 +897,7 @@ export default function TimeSheet() {
           {/* PAYROLL TAB */}
           {isAdmin && (
             <TabsContent value="payroll" className="mt-5">
-              <PayrollTab employees={employees} timeEntries={timeEntries} vacations={allVacations} accrualRate={settings[0]?.accrual_rate || 0.0192} />
+              <PayrollTab employees={employees} timeEntries={timeEntries} vacations={allVacations} accrualRate={settings[0]?.accrual_rate || PTO_ACCRUAL_RATE} />
             </TabsContent>
           )}
 
