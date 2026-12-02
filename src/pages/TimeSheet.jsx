@@ -71,7 +71,7 @@ const typeColors = {
   holiday: "bg-teal-100 text-teal-800"
 };
 
-function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLunch, editRequests = [], onRequestEdit }) {
+function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLunch, editRequests = [], onRequestEdit, onMarkTimeOff }) {
   const [expanded, setExpanded] = useState(isToday);
   const dateStr = format(date, "yyyy-MM-dd");
   const pendingRequest = editRequests.find(r => r.status === "pending");
@@ -142,6 +142,16 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
           </span>
         )}
         {!hasEntries && <span className="text-xs text-slate-400 flex-shrink-0">—</span>}
+        {isAdmin && otherEntries.length === 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs gap-1 flex-shrink-0 border-slate-300 text-slate-600 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700"
+            onClick={(e) => { e.stopPropagation(); onMarkTimeOff(dateStr); }}
+          >
+            <Calendar className="w-3 h-3" /> Time Off
+          </Button>
+        )}
         {!isAdmin && !pendingRequest && (
           <Button
             size="sm"
@@ -308,6 +318,7 @@ export default function TimeSheet() {
   const [showAddEntry, setShowAddEntry] = useState(false);
   const [formData, setFormData] = useState({ clock_in: "", clock_out: "", entry_type: "work", notes: "", date: "" });
   const [showAdminVacation, setShowAdminVacation] = useState(false);
+  const [timeOffDialog, setTimeOffDialog] = useState(null);
   const [adminVacForm, setAdminVacForm] = useState({ employee_id: "", entry_type: "vacation", date: "", hours_worked: "8", notes: "" });
   const [applyingLunch, setApplyingLunch] = useState(false);
   const [lunchResult, setLunchResult] = useState(null);
@@ -504,6 +515,23 @@ export default function TimeSheet() {
     }
     await doClockIn({ project_id, project_name });
     queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
+  };
+
+  // Admin quick-mark: flag a single day as vacation or sick for the selected employee
+  const markTimeOff = async () => {
+    if (!selectedEmployee || !timeOffDialog) return;
+    await base44.entities.TimeEntry.create({
+      employee_id: selectedEmployee.id,
+      employee_name: selectedEmployee.full_name,
+      date: timeOffDialog.date,
+      entry_type: timeOffDialog.use_pto ? "pto" : timeOffDialog.type,
+      hours_worked: parseFloat(timeOffDialog.hours) || 0,
+      notes: timeOffDialog.notes ||
+        `${timeOffDialog.type === "sick" ? "Sick day" : "Vacation"}${timeOffDialog.use_pto ? " (PTO)" : ""} — marked by ${currentUser?.full_name || "admin"}`,
+      approved: true
+    });
+    queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
+    setTimeOffDialog(null);
   };
 
   const todayStr = format(new Date(), "yyyy-MM-dd");
@@ -746,6 +774,7 @@ export default function TimeSheet() {
                             onDeductLunch={handleDeductLunch}
                             editRequests={editRequests.filter(r => r.employee_id === selectedEmployee.id && r.date === ds)}
                             onRequestEdit={setRequestEditDate}
+                            onMarkTimeOff={(ds) => setTimeOffDialog({ date: ds, type: "vacation", hours: "10", use_pto: false, notes: "" })}
                           />
                         );
                       })}
@@ -1083,6 +1112,71 @@ export default function TimeSheet() {
               >Add Entry</Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!timeOffDialog} onOpenChange={(open) => { if (!open) setTimeOffDialog(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Mark Time Off</DialogTitle></DialogHeader>
+          {timeOffDialog && (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600">
+                {selectedEmployee?.full_name} ·{" "}
+                {format(new Date(timeOffDialog.date + "T00:00:00"), "EEEE, MMM d")}
+              </p>
+              <div>
+                <label className="text-sm font-medium text-slate-700">Type</label>
+                <div className="grid grid-cols-2 gap-2 mt-1">
+                  {[{ value: "vacation", label: "Vacation" }, { value: "sick", label: "Sick Day" }].map(option => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      variant="outline"
+                      onClick={() => setTimeOffDialog(d => ({ ...d, type: option.value }))}
+                      className={timeOffDialog.type === option.value
+                        ? "bg-purple-600 hover:bg-purple-700 text-white border-purple-600"
+                        : "text-slate-700"}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700">Hours</label>
+                <Input
+                  type="number"
+                  min="0.5"
+                  max="24"
+                  step="0.5"
+                  className="mt-1"
+                  value={timeOffDialog.hours}
+                  onChange={e => setTimeOffDialog(d => ({ ...d, hours: e.target.value }))}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={timeOffDialog.use_pto}
+                  onChange={e => setTimeOffDialog(d => ({ ...d, use_pto: e.target.checked }))}
+                />
+                Covered by PTO
+              </label>
+              <div>
+                <label className="text-sm font-medium text-slate-700">Notes</label>
+                <Input
+                  className="mt-1"
+                  placeholder="Optional"
+                  value={timeOffDialog.notes}
+                  onChange={e => setTimeOffDialog(d => ({ ...d, notes: e.target.value }))}
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setTimeOffDialog(null)}>Cancel</Button>
+                <Button className="bg-purple-600 hover:bg-purple-700" onClick={markTimeOff}>Mark Time Off</Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
