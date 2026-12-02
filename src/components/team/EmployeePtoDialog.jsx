@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Calendar } from "lucide-react";
 import { format } from "date-fns";
+import { isPtoEligible, ptoEligibleDate } from "@/lib/ptoAccrual";
 
 const statusColors = {
   pending: "bg-amber-100 text-amber-700",
@@ -20,7 +21,10 @@ export default function EmployeePtoDialog({ open, onOpenChange, employee }) {
 
   const accrued = employee?.pto_hours_accrued || 0;
   const used = employee?.pto_hours_used || 0;
-  const available = accrued - used;
+  // PTO can't be spent until 2 months after the hire date.
+  const eligible = isPtoEligible(employee);
+  const eligibleDate = ptoEligibleDate(employee);
+  const available = eligible ? accrued - used : 0;
   const sorted = [...vacations].sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
 
   return (
@@ -44,6 +48,12 @@ export default function EmployeePtoDialog({ open, onOpenChange, employee }) {
             <p className="text-xl font-bold text-amber-800">{available}h</p>
           </div>
         </div>
+
+        {!eligible && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 -mt-1">
+            Locked until {format(eligibleDate, "MMM d, yyyy")} — 2 months after hire. Hours keep accruing.
+          </p>
+        )}
 
         <h4 className="text-sm font-semibold text-slate-700 pt-2 pb-1">Time Off Requests</h4>
         {isLoading ? (

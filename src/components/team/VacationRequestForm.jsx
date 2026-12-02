@@ -157,6 +157,11 @@ export default function VacationRequestForm({ employee, currentUser }) {
 
     const pto = calculatePTO();
 
+    if (formData.use_pto && !pto.eligible) {
+      alert(`PTO can't be used until you've been here 2 months — available ${format(pto.eligibleDate, "MMM d, yyyy")}.`);
+      return;
+    }
+
     if (formData.use_pto && ptoHoursToUse > pto.available) {
       alert(`Not enough PTO. You're using ${ptoHoursToUse.toFixed(2)} hours but only have ${pto.available.toFixed(2)} available.`);
       return;
@@ -225,6 +230,11 @@ export default function VacationRequestForm({ employee, currentUser }) {
               <p className="text-2xl font-bold text-green-600">{pto.available.toFixed(2)}</p>
             </div>
           </div>
+          {!pto.eligible && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-3">
+              PTO unlocks after 2 months on the job — usable from {format(pto.eligibleDate, "MMM d, yyyy")}. Hours keep accruing until then.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -328,16 +338,22 @@ export default function VacationRequestForm({ employee, currentUser }) {
               <Checkbox
                 id="use_pto"
                 checked={formData.use_pto}
+                disabled={!pto.eligible}
                 onCheckedChange={(checked) => {
                   setFormData({ ...formData, use_pto: checked });
                   setPtoManual(false);
                   setPtoHoursInput(checked ? calculateHoursNeeded().toFixed(2) : "");
                 }}
               />
-              <Label htmlFor="use_pto" className="cursor-pointer font-normal">
+              <Label htmlFor="use_pto" className={`font-normal ${pto.eligible ? "cursor-pointer" : "text-slate-400"}`}>
                 Use PTO hours for this vacation
               </Label>
             </div>
+            {!pto.eligible && (
+              <p className="text-xs text-amber-700">
+                Not available yet — PTO unlocks {format(pto.eligibleDate, "MMM d, yyyy")} (2 months after hire).
+              </p>
+            )}
 
             {formData.use_pto && vacationDays > 0 && (
               <div>

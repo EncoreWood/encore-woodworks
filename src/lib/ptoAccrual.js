@@ -1,9 +1,29 @@
+import { addMonths } from "date-fns";
+import { parseDate } from "@/lib/parseDate";
+
 // Vacation accrual: 10 vacation days (80 hours) per full-time year, earned per hour worked.
 // 80 hours / 2080 hours (40 hrs × 52 weeks) = 0.03846 hrs of PTO per hour worked,
 // so a full-time year lands exactly on 10 days and part-timers earn pro rata.
 export const PTO_HOURS_PER_YEAR = 80;
 export const FULL_TIME_HOURS_PER_YEAR = 2080;
 export const PTO_ACCRUAL_RATE = Number((PTO_HOURS_PER_YEAR / FULL_TIME_HOURS_PER_YEAR).toFixed(5));
+
+// New hires earn from day one but can't spend any of it until they've been here 2 months.
+export const PTO_WAIT_MONTHS = 2;
+
+// Date PTO unlocks for this employee (null when they have no hire date on file, i.e. long-tenured).
+export function ptoEligibleDate(employee) {
+  if (!employee?.hire_date) return null;
+  const hire = parseDate(employee.hire_date);
+  if (Number.isNaN(hire.getTime())) return null;
+  return addMonths(hire, PTO_WAIT_MONTHS);
+}
+
+export function isPtoEligible(employee, today = new Date()) {
+  const from = ptoEligibleDate(employee);
+  if (!from) return true;
+  return today >= from;
+}
 
 /**
  * Earned / used / available PTO hours for one employee.
@@ -32,5 +52,15 @@ export function calcPto(employee, timeEntries = [], vacations = [], accrualRate 
 
   const used = usedFromEntries + usedFromVacations;
 
-  return { earned, used, available: Math.max(0, earned - used) };
+  const eligible = isPtoEligible(employee);
+  const eligibleDate = ptoEligibleDate(employee);
+
+  // Nothing spendable during the first 2 months — the hours still accrue.
+  return {
+    earned,
+    used,
+    available: eligible ? Math.max(0, earned - used) : 0,
+    eligible,
+    eligibleDate,
+  };
 }
