@@ -204,9 +204,11 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                 {/* Day rows */}
                 <div className="divide-y divide-slate-100 bg-white">
                   {Object.entries(byDay).sort(([a], [b]) => a.localeCompare(b)).map(([dateStr, dayEntries]) => {
-                    const workDayTotal = dayEntries.filter(e => e.entry_type === "work").reduce((s, e) => s + (e.hours_worked || 0), 0);
-                    const ptoDayTotal = dayEntries.filter(e => e.entry_type !== "work").reduce((s, e) => s + (e.hours_worked || 0), 0);
-                    const dayTotal = workDayTotal + ptoDayTotal;
+                    // Day total only counts paid time: hours worked, PTO used and paid holidays.
+                    // Unpaid sick and unpaid vacation days show their own pill and no hours total.
+                    const dayTotal = dayEntries
+                      .filter(e => e.entry_type === "work" || e.entry_type === "pto" || e.entry_type === "holiday")
+                      .reduce((s, e) => s + (e.hours_worked || 0), 0);
                     const d = new Date(dateStr + "T00:00:00");
                     const typeColors = {
                       pto: "bg-yellow-50 text-yellow-700 border-yellow-200",
@@ -253,9 +255,11 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                             </span>
                           ))}
                         </div>
-                        <span className={`text-xs font-bold flex-shrink-0 px-2 py-0.5 rounded-full ${dayTotal >= 8 ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
-                          {dayTotal.toFixed(2)} hrs
-                        </span>
+                        {dayTotal > 0 && (
+                          <span className={`text-xs font-bold flex-shrink-0 px-2 py-0.5 rounded-full ${dayTotal >= 8 ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
+                            {dayTotal.toFixed(2)} hrs
+                          </span>
+                        )}
                       </div>
                     );
                   })}
