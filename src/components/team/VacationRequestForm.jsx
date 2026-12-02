@@ -9,13 +9,15 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, Trash2, Clock } from "lucide-react";
+import { Calendar, Trash2, Clock, Pencil } from "lucide-react";
 import { format, differenceInDays, eachDayOfInterval } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import { calcPto, PTO_ACCRUAL_RATE } from "@/lib/ptoAccrual";
 
 export default function VacationRequestForm({ employee, currentUser }) {
   const [showDialog, setShowDialog] = useState(false);
+  // set when the dialog is editing an existing request instead of creating one
+  const [editingVacation, setEditingVacation] = useState(null);
   const [ptoHoursInput, setPtoHoursInput] = useState("");
   // true once the person typed their own PTO amount, so date changes stop overwriting it
   const [ptoManual, setPtoManual] = useState(false);
@@ -152,6 +154,27 @@ export default function VacationRequestForm({ employee, currentUser }) {
     }
   };
 
+  const resetDialog = () => {
+    setShowDialog(false);
+    setEditingVacation(null);
+    setFormData({ start_date: "", end_date: "", use_pto: false, notes: "" });
+    setPtoHoursInput("");
+    setPtoManual(false);
+  };
+
+  const openEdit = (vacation) => {
+    setEditingVacation(vacation);
+    setFormData({
+      start_date: vacation.start_date || "",
+      end_date: vacation.end_date || "",
+      use_pto: !!vacation.use_pto,
+      notes: vacation.notes || ""
+    });
+    setPtoHoursInput(vacation.use_pto ? String(vacation.pto_hours_used ?? "") : "");
+    setPtoManual(!!vacation.use_pto);
+    setShowDialog(true);
+  };
+
   const handleSubmit = async () => {
     if (!employee || !formData.start_date || !formData.end_date) return;
 
@@ -162,22 +185,43 @@ export default function VacationRequestForm({ employee, currentUser }) {
       return;
     }
 
-    if (formData.use_pto && ptoHoursToUse > pto.available) {
-      alert(`Not enough PTO. You're using ${ptoHoursToUse.toFixed(2)} hours but only have ${pto.available.toFixed(2)} available.`);
+    // When editing an already-approved PTO request, its own hours are still counted as used
+    const alreadyCounted = editingVacation?.status === "approved" && editingVacation?.use_pto
+      ? (editingVacation.pto_hours_used || 0)
+      : 0;
+
+    if (formData.use_pto && ptoHoursToUse > pto.available + alreadyCounted) {
+      alert(`Not enough PTO. You're using ${ptoHoursToUse.toFixed(2)} hours but only have ${(pto.available + alreadyCounted).toFixed(2)} available.`);
       return;
     }
 
-    const status = currentUser?.role === "admin" ? "approved" : "pending";
     const usesPto = formData.use_pto && ptoHoursToUse > 0;
-    const vacation = await base44.entities.Vacation.create({
-      employee_id: employee.id,
-      employee_name: employee.full_name,
+    const payload = {
       start_date: formData.start_date,
       end_date: formData.end_date,
       use_pto: usesPto,
       pto_hours_used: usesPto ? parseFloat(ptoHoursToUse.toFixed(2)) : 0,
-      status,
       notes: formData.notes || undefined
+    };
+
+    if (editingVacation) {
+      const updated = await base44.entities.Vacation.update(editingVacation.id, payload);
+      // Rebuild this request's time entries from the new dates and PTO hours
+      await deleteTimeEntriesForVacation(updated);
+      if (updated.status === "approved") {
+        await createTimeEntriesForVacation(updated);
+      }
+      queryClient.invalidateQueries({ queryKey: ["vacations"] });
+      resetDialog();
+      return;
+    }
+
+    const status = currentUser?.role === "admin" ? "approved" : "pending";
+    const vacation = await base44.entities.Vacation.create({
+      employee_id: employee.id,
+      employee_name: employee.full_name,
+      ...payload,
+      status
     });
 
     if (status === "approved") {
@@ -185,10 +229,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
     }
 
     queryClient.invalidateQueries({ queryKey: ["vacations"] });
-    setShowDialog(false);
-    setFormData({ start_date: "", end_date: "", use_pto: false, notes: "" });
-    setPtoHoursInput("");
-    setPtoManual(false);
+    resetDialog();
   };
 
   const pto = calculatePTO();
@@ -246,7 +287,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
               <Calendar className="w-5 h-5" />
               Vacation Requests
             </CardTitle>
-            <Button onClick={() => setShowDialog(true)} className="bg-amber-600 hover:bg-amber-700">
+            <Button onClick={() => { setEditingVacation(null); setShowDialog(true); }} className="bg-amber-600 hover:bg-amber-700">
               Request Vacation
             </Button>
           </div>
@@ -263,9 +304,13 @@ export default function VacationRequestForm({ employee, currentUser }) {
                       <Badge className={statusColors[vacation.status]}>
                         {vacation.status}
                       </Badge>
-                      {vacation.use_pto && (
+                      {vacation.use_pto ? (
                         <Badge variant="outline" className="text-xs">
                           Using PTO ({vacation.pto_hours_used?.toFixed(1)} hrs)
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs bg-slate-100 text-slate-700">
+                          Unpaid time off
                         </Badge>
                       )}
                     </div>
@@ -288,6 +333,11 @@ export default function VacationRequestForm({ employee, currentUser }) {
                       </>
                     )}
                     {(vacation.status === "pending" || currentUser?.role === "admin") && (
+                      <Button variant="ghost" size="sm" onClick={() => openEdit(vacation)} className="text-slate-600" title="Edit">
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {(vacation.status === "pending" || currentUser?.role === "admin") && (
                       <Button variant="ghost" size="sm" onClick={() => handleDeleteVacation(vacation)} className="text-red-600">
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -301,10 +351,10 @@ export default function VacationRequestForm({ employee, currentUser }) {
       </Card>
 
       {/* Request Dialog */}
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+      <Dialog open={showDialog} onOpenChange={(open) => (open ? setShowDialog(true) : resetDialog())}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Request Vacation</DialogTitle>
+            <DialogTitle>{editingVacation ? "Edit Vacation" : "Request Vacation"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -399,7 +449,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
             </div>
 
             <div className="flex gap-2 justify-end">
-              <Button variant="outline" onClick={() => setShowDialog(false)}>
+              <Button variant="outline" onClick={resetDialog}>
                 Cancel
               </Button>
               <Button
@@ -407,7 +457,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
                 disabled={!formData.start_date || !formData.end_date}
                 className="bg-amber-600 hover:bg-amber-700"
               >
-                Submit Request
+                {editingVacation ? "Save Changes" : "Submit Request"}
               </Button>
             </div>
           </div>
