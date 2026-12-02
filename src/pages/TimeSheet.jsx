@@ -550,7 +550,7 @@ export default function TimeSheet() {
     e.date <= format(weekEnd, "yyyy-MM-dd")
   ).reduce((s, e) => s + (e.hours_worked || 0), 0);
   const weekPtoTotal = employeeEntries.filter(e =>
-    e.entry_type !== "work" && e.entry_type !== "holiday" &&
+    (e.entry_type === "pto" || e.entry_type === "vacation") &&
     e.date >= format(weekStart, "yyyy-MM-dd") &&
     e.date <= format(weekEnd, "yyyy-MM-dd")
   ).reduce((s, e) => s + (e.hours_worked || 0), 0);

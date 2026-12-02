@@ -55,9 +55,10 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
   );
   const ptoHours = ptoEntries.filter(e => e.entry_type === "pto").reduce((s, e) => s + (e.hours_worked || 0), 0);
   const vacationHours = ptoEntries.filter(e => e.entry_type === "vacation").reduce((s, e) => s + (e.hours_worked || 0), 0);
-  const sickHours = ptoEntries.filter(e => e.entry_type === "sick").reduce((s, e) => s + (e.hours_worked || 0), 0);
   const holidayHours = ptoEntries.filter(e => e.entry_type === "holiday").reduce((s, e) => s + (e.hours_worked || 0), 0);
-  const totalPtoVacation = ptoHours + vacationHours + sickHours + holidayHours;
+  // Unpaid sick days are tracked on the day rows, never rolled into PTO/Vacation.
+  // Sick time covered by PTO is logged as a "pto" entry, so it counts here naturally.
+  const totalPtoVacation = ptoHours + vacationHours + holidayHours;
 
   // All entries (work + PTO/vacation) for the weekly breakdown
   const allPeriodEntries = employeeEntries.filter(e =>
@@ -144,9 +145,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
               {ptoHours > 0 && `PTO ${ptoHours.toFixed(1)}`}
               {ptoHours > 0 && vacationHours > 0 && " · "}
               {vacationHours > 0 && `Vac ${vacationHours.toFixed(1)}`}
-              {(ptoHours > 0 || vacationHours > 0) && sickHours > 0 && " · "}
-              {sickHours > 0 && `Sick ${sickHours.toFixed(1)}`}
-              {(ptoHours > 0 || vacationHours > 0 || sickHours > 0) && holidayHours > 0 && " · "}
+              {(ptoHours > 0 || vacationHours > 0) && holidayHours > 0 && " · "}
               {holidayHours > 0 && `Hol ${holidayHours.toFixed(1)}`}
             </p>
           )}
@@ -163,7 +162,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
             const weekEnd = new Date(weekStart);
             weekEnd.setDate(weekStart.getDate() + 6);
             const workTotal = entries.filter(e => e.entry_type === "work").reduce((s, e) => s + (e.hours_worked || 0), 0);
-            const ptoTotal = entries.filter(e => e.entry_type !== "work").reduce((s, e) => s + (e.hours_worked || 0), 0);
+            const ptoTotal = entries.filter(e => e.entry_type !== "work" && e.entry_type !== "sick").reduce((s, e) => s + (e.hours_worked || 0), 0);
             const weekTotal = workTotal;
             // OT per full calendar week — includes hours outside the pay period
             const fullWeekWorkTotal = employeeEntries.filter(e =>
