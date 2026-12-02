@@ -22,6 +22,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
   // true once the person typed their own PTO amount, so date changes stop overwriting it
   const [ptoManual, setPtoManual] = useState(false);
   const [formData, setFormData] = useState({
+    request_type: "vacation",
     start_date: "",
     end_date: "",
     use_pto: false,
@@ -62,7 +63,8 @@ export default function VacationRequestForm({ employee, currentUser }) {
       return workDays.includes(dow);
     });
 
-    const entryType = vacation.use_pto ? "pto" : "vacation";
+    // PTO-covered days are always "pto"; otherwise a sick day logs as sick, a vacation day as vacation
+    const entryType = vacation.use_pto ? "pto" : (vacation.request_type === "sick" ? "sick" : "vacation");
     const perDayHours = vacation.use_pto && workDayList.length > 0
       ? (vacation.pto_hours_used || 0) / workDayList.length
       : hoursPerDay;
@@ -157,7 +159,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
   const resetDialog = () => {
     setShowDialog(false);
     setEditingVacation(null);
-    setFormData({ start_date: "", end_date: "", use_pto: false, notes: "" });
+    setFormData({ request_type: "vacation", start_date: "", end_date: "", use_pto: false, notes: "" });
     setPtoHoursInput("");
     setPtoManual(false);
   };
@@ -165,6 +167,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
   const openEdit = (vacation) => {
     setEditingVacation(vacation);
     setFormData({
+      request_type: vacation.request_type || "vacation",
       start_date: vacation.start_date || "",
       end_date: vacation.end_date || "",
       use_pto: !!vacation.use_pto,
@@ -197,6 +200,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
 
     const usesPto = formData.use_pto && ptoHoursToUse > 0;
     const payload = {
+      request_type: formData.request_type,
       start_date: formData.start_date,
       end_date: formData.end_date,
       use_pto: usesPto,
@@ -285,10 +289,10 @@ export default function VacationRequestForm({ employee, currentUser }) {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Calendar className="w-5 h-5" />
-              Vacation Requests
+              Time Off Requests
             </CardTitle>
             <Button onClick={() => { setEditingVacation(null); setShowDialog(true); }} className="bg-amber-600 hover:bg-amber-700">
-              Request Vacation
+              Request Time Off
             </Button>
           </div>
         </CardHeader>
@@ -303,6 +307,9 @@ export default function VacationRequestForm({ employee, currentUser }) {
                     <div className="flex items-center gap-2 mb-1">
                       <Badge className={statusColors[vacation.status]}>
                         {vacation.status}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {vacation.request_type === "sick" ? "Sick day" : "Vacation"}
                       </Badge>
                       {vacation.use_pto ? (
                         <Badge variant="outline" className="text-xs">
@@ -354,9 +361,32 @@ export default function VacationRequestForm({ employee, currentUser }) {
       <Dialog open={showDialog} onOpenChange={(open) => (open ? setShowDialog(true) : resetDialog())}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingVacation ? "Edit Vacation" : "Request Vacation"}</DialogTitle>
+            <DialogTitle>{editingVacation ? "Edit Time Off" : "Request Time Off"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            <div>
+              <Label>Type</Label>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                {[
+                  { value: "vacation", label: "Vacation" },
+                  { value: "sick", label: "Sick Day" }
+                ].map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    variant="outline"
+                    onClick={() => setFormData({ ...formData, request_type: option.value })}
+                    className={
+                      formData.request_type === option.value
+                        ? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
+                        : "text-slate-700"
+                    }
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
             <div>
               <Label>Start Date</Label>
               <Input
@@ -396,7 +426,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
                 }}
               />
               <Label htmlFor="use_pto" className={`font-normal ${pto.eligible ? "cursor-pointer" : "text-slate-400"}`}>
-                Use PTO hours for this vacation
+                Use PTO hours for this {formData.request_type === "sick" ? "sick day" : "vacation"}
               </Label>
             </div>
             {!pto.eligible && (

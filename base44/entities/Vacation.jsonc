@@ -10,6 +10,19 @@
       "type": "string",
       "description": "Employee name"
     },
+    "request_type": {
+      "type": "string",
+      "enum": [
+        "vacation",
+        "sick"
+      ],
+      "enumColors": [
+        "blue",
+        "orange"
+      ],
+      "default": "vacation",
+      "description": "What kind of time off this request is: vacation days or sick days. Both can be covered with PTO or taken unpaid."
+    },
     "start_date": {
       "type": "string",
       "format": "date",
