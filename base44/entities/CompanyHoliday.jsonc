@@ -13,8 +13,8 @@
     },
     "paid_hours": {
       "type": "number",
-      "default": 8,
-      "description": "Paid hours given for the holiday (hourly employees)"
+      "default": 10,
+      "description": "Paid hours given for the holiday (hourly employees) \u2014 the shop runs 10-hour days"
     },
     "notes": {
       "type": "string",

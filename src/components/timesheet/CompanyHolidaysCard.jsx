@@ -10,7 +10,7 @@ import { CalendarDays, Plus, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 
-const emptyForm = { name: "", date: "", paid_hours: "8", notes: "" };
+const emptyForm = { name: "", date: "", paid_hours: "10", notes: "" };
 
 export default function CompanyHolidaysCard({ isAdmin }) {
   const queryClient = useQueryClient();
@@ -54,7 +54,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
     setForm({
       name: holiday.name || "",
       date: holiday.date || "",
-      paid_hours: String(holiday.paid_hours ?? 8),
+      paid_hours: String(holiday.paid_hours ?? 10),
       notes: holiday.notes || "",
     });
     setShowDialog(true);
@@ -65,7 +65,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
     saveMutation.mutate({
       name: form.name.trim(),
       date: form.date,
-      paid_hours: parseFloat(form.paid_hours) || 8,
+      paid_hours: parseFloat(form.paid_hours) || 10,
       notes: form.notes.trim() || undefined,
     });
   };
@@ -96,7 +96,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold text-slate-900">{holiday.name}</span>
                     <Badge variant="outline" className="text-xs bg-teal-50 text-teal-700 border-teal-200">
-                      Paid · {holiday.paid_hours ?? 8} hrs
+                      Paid · {holiday.paid_hours ?? 10} hrs
                     </Badge>
                   </div>
                   <p className="text-sm text-slate-600">
