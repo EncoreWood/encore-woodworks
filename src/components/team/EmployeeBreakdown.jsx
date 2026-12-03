@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { format, differenceInMonths } from "date-fns";
 import {
-  Award, Briefcase, CalendarDays, CheckCircle2, Clock, DollarSign, Thermometer, TrendingUp,
+  Award, Briefcase, CalendarDays, CheckCircle2, Clock, DollarSign, Target, Thermometer, TrendingUp,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import GradeBadge from "@/components/productivity/GradeBadge";
+import GoalSummary from "@/components/goals/GoalSummary";
 import { SKILL_AREAS, SKILL_LABELS } from "./skillLevels";
 
 function Tile({ icon: Icon, label, children, className = "" }) {
@@ -19,7 +20,7 @@ function Tile({ icon: Icon, label, children, className = "" }) {
 }
 
 /** Breakdown page for one employee: productivity, skills, pay, hours, time off and tenure. */
-export default function EmployeeBreakdown({ employee, timeEntries = [], productivity, checklist, grade }) {
+export default function EmployeeBreakdown({ employee, timeEntries = [], productivity, checklist, grade, goals = [] }) {
   const time = useMemo(() => {
     const year = String(new Date().getFullYear());
     const ofType = (types) => timeEntries.filter((e) => types.includes(e.entry_type || "work"));
@@ -82,6 +83,10 @@ export default function EmployeeBreakdown({ employee, timeEntries = [], producti
             </p>
           </div>
         </div>
+      </Tile>
+
+      <Tile icon={Target} label="Goals" className="sm:col-span-2">
+        <GoalSummary goals={goals} />
       </Tile>
 
       <Tile icon={Award} label="Skill Levels">

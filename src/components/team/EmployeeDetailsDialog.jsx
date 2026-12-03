@@ -18,7 +18,7 @@ import EmployeeBreakdown from "./EmployeeBreakdown";
 import TrainingResultDetailDialog from "@/components/trainings/TrainingResultDetailDialog";
 import { SKILL_AREAS, SKILL_LABELS } from "./skillLevels";
 
-export default function EmployeeDetailsDialog({ open, onOpenChange, employee, tasks = [], presenters = [], bathroomCleanings = [], productivity = null, checklist = null, grade = null, onEdit, onAssignTask, onArchive, archivePending }) {
+export default function EmployeeDetailsDialog({ open, onOpenChange, employee, tasks = [], presenters = [], bathroomCleanings = [], productivity = null, checklist = null, grade = null, goals = [], onEdit, onAssignTask, onArchive, archivePending }) {
   const navigate = usePaneNavigate();
   const queryClient = useQueryClient();
   const [notesDraft, setNotesDraft] = useState("");
@@ -173,6 +173,7 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
               productivity={productivity}
               checklist={checklist}
               grade={grade}
+              goals={goals}
             />
           ) : (
           <div className="space-y-6">

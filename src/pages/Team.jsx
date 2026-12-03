@@ -74,6 +74,11 @@ export default function Team() {
     queryFn: () => base44.entities.EndOfDayReview.list("-date", 1000)
   });
 
+  const { data: employeeGoals = [] } = useQuery({
+    queryKey: ["employeeGoals"],
+    queryFn: () => base44.entities.EmployeeGoal.list("-created_date", 500)
+  });
+
   // This week's productivity, daily checklist and A–F grade for one employee
   const productivityFor = (employee) => {
     const stats = productivityStats(tasksForEmployee(productivityTasks, employee), "week");
@@ -585,6 +590,7 @@ export default function Team() {
           productivity={viewingProductivity?.stats || null}
           checklist={viewingProductivity?.checklist || null}
           grade={viewingProductivity?.grade || null}
+          goals={employeeGoals.filter(g => g.employee_id === viewingEmployee?.id)}
           onEdit={handleEdit}
           onAssignTask={handleAssignTask}
           onArchive={(emp) => {

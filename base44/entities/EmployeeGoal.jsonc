@@ -1,0 +1,128 @@
+{
+  "name": "EmployeeGoal",
+  "type": "object",
+  "properties": {
+    "employee_id": {
+      "type": "string",
+      "description": "Employee this goal belongs to"
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Employee name at the time the goal was created"
+    },
+    "employee_email": {
+      "type": "string",
+      "description": "Login email of the employee this goal belongs to. Drives who can see it: that employee and admins only."
+    },
+    "title": {
+      "type": "string",
+      "description": "The goal, e.g. 'Reach 5 points a day on Cut'"
+    },
+    "description": {
+      "type": "string",
+      "description": "Breakdown of the goal: what it means, why it matters and how it will be measured"
+    },
+    "target_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the goal should be reached by"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "completed"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "default": "active",
+      "description": "Whether the goal is still being worked on or has been completed"
+    },
+    "checklist": {
+      "type": "array",
+      "description": "Steps that make up the plan to reach the goal. The goal completes when every step is checked.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable step id"
+          },
+          "text": {
+            "type": "string",
+            "description": "Step description"
+          },
+          "done": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether this step is checked off"
+          }
+        }
+      }
+    },
+    "completed_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the goal was completed"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the person who set the goal"
+    }
+  },
+  "required": [
+    "employee_id",
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.employee_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.employee_email": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.employee_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.employee_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
