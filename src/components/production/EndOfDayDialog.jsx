@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Sun, Smile, Meh, Frown, AlertCircle, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import EndOfDayReportSection from "./EndOfDayReportSection";
@@ -58,11 +58,20 @@ const RATINGS = [
   },
 ];
 
+// The daily habits every employee checks off before submitting.
+const DAILY_CHECKLIST = [
+  { key: "lean_improvement_time", label: "Lean Improvement Time" },
+  { key: "stayed_productive", label: "Stayed Productive" },
+  { key: "area_clean", label: "Clean Area" },
+];
+
 const emptyForm = () => ({
   day_rating: "",
   pts_completed: "",
   reason: "",
-  area_clean: true,
+  lean_improvement_time: false,
+  stayed_productive: false,
+  area_clean: false,
   area_notes: "",
   comments: "",
 });
@@ -236,17 +245,30 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
           />
         </div>
 
-        {/* Area clean */}
-        <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-3 bg-slate-50 dark:bg-slate-900/60">
-          <div>
-            <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Is the work area clean?</Label>
-            <p className="text-xs text-slate-400 mt-0.5">Shop floor, tools put away, dust collected</p>
+        {/* Daily checklist */}
+        <div>
+          <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 block">Daily checklist</Label>
+          <p className="text-xs text-slate-400 mb-2">Check off what you did today</p>
+          <div className="space-y-2">
+            {DAILY_CHECKLIST.map(({ key, label }) => (
+              <label
+                key={key}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border px-4 py-3 cursor-pointer transition-colors",
+                  form[key]
+                    ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40"
+                    : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60"
+                )}
+              >
+                <Checkbox
+                  checked={form[key]}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, [key]: !!v }))}
+                  className="data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
+                />
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</span>
+              </label>
+            ))}
           </div>
-          <Switch
-            checked={form.area_clean}
-            onCheckedChange={(v) => setForm((f) => ({ ...f, area_clean: v }))}
-            className="data-[state=checked]:bg-emerald-500"
-          />
         </div>
         {!form.area_clean && (
           <div>

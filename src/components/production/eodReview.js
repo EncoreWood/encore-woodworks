@@ -80,6 +80,8 @@ export async function submitReview({ user, form, reports, now = new Date() }) {
       ? null
       : Number(form.pts_completed),
     reason: form.reason.trim(),
+    lean_improvement_time: !!form.lean_improvement_time,
+    stayed_productive: !!form.stayed_productive,
     area_clean: form.area_clean,
     area_notes: form.area_clean ? "" : form.area_notes.trim(),
     comments: form.comments.trim(),

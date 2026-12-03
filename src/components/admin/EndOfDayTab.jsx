@@ -21,6 +21,13 @@ const RATING_ORDER = ["great", "good", "fuck_alright", "okay", "bad", "terrible"
 // Reviews submitted without a rating show as not rated instead of a wrong mood
 const NOT_RATED = { label: "Not rated", icon: Meh, color: "bg-slate-100 text-slate-600 border-slate-200", dot: "bg-slate-300" };
 
+// The daily habits checked off on the End of Day Review
+const DAILY_CHECKLIST = [
+  { key: "lean_improvement_time", label: "Lean Improvement Time" },
+  { key: "stayed_productive", label: "Stayed Productive" },
+  { key: "area_clean", label: "Clean Area" },
+];
+
 function StatCard({ label, value, sub, accent }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 px-5 py-4 shadow-sm">
@@ -63,15 +70,20 @@ function ReviewCard({ review, onDelete, onArchive }) {
             <Badge className={cn("text-xs border", cfg.color)}>
               <Icon className="w-3 h-3 mr-1" />{cfg.label}
             </Badge>
-            {review.area_clean ? (
-              <Badge className="text-xs bg-green-100 text-green-700 border border-green-200">
-                <CheckCircle2 className="w-3 h-3 mr-1" /> Clean
+            {DAILY_CHECKLIST.map(({ key, label }) => (
+              <Badge
+                key={key}
+                className={cn(
+                  "text-xs border",
+                  review[key]
+                    ? "bg-green-100 text-green-700 border-green-200"
+                    : "bg-slate-100 text-slate-500 border-slate-200"
+                )}
+              >
+                {review[key] ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <XCircle className="w-3 h-3 mr-1" />}
+                {label}
               </Badge>
-            ) : (
-              <Badge className="text-xs bg-red-100 text-red-700 border border-red-200">
-                <XCircle className="w-3 h-3 mr-1" /> Not Clean
-              </Badge>
-            )}
+            ))}
             {review.archived && <Badge className="text-xs bg-slate-100 text-slate-500 border border-slate-200">Archived</Badge>}
           </div>
           {localTime && <p className="text-xs text-slate-400 mt-0.5">{localTime}</p>}
