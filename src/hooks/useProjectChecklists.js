@@ -48,7 +48,7 @@ export function useSaveChecklistTask(projectId) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  return async ({ stage, task, item, patch }) => {
+  return async ({ stage, task, item, patch, project }) => {
     const who = user?.full_name || user?.email || "";
     const merged = { ...(item || {}), ...patch };
     const complete = isTaskComplete(task, merged);
@@ -72,6 +72,29 @@ export function useSaveChecklistTask(projectId) {
     } else {
       await base44.entities.ProjectChecklistItem.create(payload);
     }
+    // A file attached to a task also belongs in the project's files, so it can be
+    // found from the project card without hunting through the checklist.
+    if (patch.files && project?.id) {
+      const fresh = await base44.entities.Project.get(project.id);
+      const existing = fresh?.files || [];
+      const known = new Set(existing.map((f) => f.url || f.uri));
+      const added = (patch.files || [])
+        .filter((f) => f.uri && !known.has(f.uri))
+        .map((f) => ({
+          name: f.name,
+          url: f.uri,
+          tag: "checklist",
+          uploaded_date: new Date().toISOString(),
+        }));
+      if (added.length > 0) {
+        await base44.entities.Project.update(project.id, {
+          files: [...existing, ...added],
+        });
+        queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
+      }
+    }
+
     queryClient.invalidateQueries({ queryKey: ["checklistItems"] });
   };
 }

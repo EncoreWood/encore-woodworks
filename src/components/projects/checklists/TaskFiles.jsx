@@ -2,7 +2,13 @@ import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
 
-/** Attach files to a file task. Files are stored privately and opened with a signed link. */
+/** True when the stored value is already a link rather than a private file uri. */
+const isLink = (value) => /^https?:\/\//i.test(value || "");
+
+/**
+ * Attach files to a file task. Uploads are public so the same file can also be
+ * listed in the project's files, and opened directly from there.
+ */
 export default function TaskFiles({ files = [], onChange }) {
   const [uploading, setUploading] = useState(false);
   const [opening, setOpening] = useState(null);
@@ -14,8 +20,8 @@ export default function TaskFiles({ files = [], onChange }) {
     try {
       const uploaded = [];
       for (const file of list) {
-        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-        uploaded.push({ name: file.name, uri: file_uri });
+        const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+        uploaded.push({ name: file.name, uri: file_url });
       }
       onChange([...files, ...uploaded]);
     } finally {
@@ -24,6 +30,10 @@ export default function TaskFiles({ files = [], onChange }) {
   };
 
   const openFile = async (file) => {
+    if (isLink(file.uri)) {
+      window.open(file.uri, "_blank", "noopener");
+      return;
+    }
     setOpening(file.uri);
     try {
       const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
@@ -58,7 +68,7 @@ export default function TaskFiles({ files = [], onChange }) {
         </div>
       ))}
 
-      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-amber-700 cursor-pointer">
+      <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-amber-700 cursor-pointer">
         {uploading ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
@@ -69,6 +79,7 @@ export default function TaskFiles({ files = [], onChange }) {
           type="file"
           multiple
           className="hidden"
+          disabled={uploading}
           onChange={(e) => {
             handleFiles(e.target.files);
             e.target.value = "";

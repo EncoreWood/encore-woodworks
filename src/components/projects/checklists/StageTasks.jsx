@@ -39,7 +39,7 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
     return <p className="text-xs text-slate-400 italic">No tasks in this stage yet.</p>;
   }
 
-  const save = (task, item, patch) => onSave({ stage, task, item, patch });
+  const save = (task, item, patch) => onSave({ stage, task, item, patch, project });
   const setPicker = (taskId, open) =>
     setPicking((prev) => ({ ...prev, [taskId]: open }));
 
