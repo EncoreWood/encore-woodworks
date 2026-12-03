@@ -23,6 +23,7 @@ import ClockInModal from "../components/timesheet/ClockInModal";
 import TimePicker from "../components/timesheet/TimePicker";
 import TimeDataTab from "../components/timesheet/TimeDataTab";
 import PayPeriodsView from "../components/timesheet/PayPeriodsView";
+import UsePtoButton from "../components/timesheet/UsePtoButton";
 import PayrollTab from "../components/timesheet/PayrollTab";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
@@ -71,7 +72,7 @@ const typeColors = {
   holiday: "bg-teal-100 text-teal-800"
 };
 
-function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLunch, editRequests = [], onRequestEdit, onMarkTimeOff }) {
+function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLunch, editRequests = [], onRequestEdit, onMarkTimeOff, ptoRequests = [] }) {
   const [expanded, setExpanded] = useState(isToday);
   const dateStr = format(date, "yyyy-MM-dd");
   const pendingRequest = editRequests.find(r => r.status === "pending");
@@ -231,11 +232,23 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
                 </span>
                 {entry.notes && <p className="text-xs text-slate-500 mt-0.5 ml-1">{entry.notes}</p>}
               </div>
-              {isAdmin && (
-                <Button size="sm" variant="ghost" onClick={() => onDelete(entry.id)} className="text-red-500 hover:bg-red-50 h-7 w-7 p-0">
-                  <Trash2 className="w-3 h-3" />
-                </Button>
-              )}
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {entry.entry_type === "sick" && (
+                  <UsePtoButton
+                    entry={entry}
+                    isAdmin={isAdmin}
+                    pending={ptoRequests.some(r =>
+                      r.status === "pending" && r.request_type === "sick" && r.use_pto &&
+                      r.start_date <= entry.date && r.end_date >= entry.date
+                    )}
+                  />
+                )}
+                {isAdmin && (
+                  <Button size="sm" variant="ghost" onClick={() => onDelete(entry.id)} className="text-red-500 hover:bg-red-50 h-7 w-7 p-0">
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -773,6 +786,7 @@ export default function TimeSheet() {
                             onDelete={(id) => deleteEntryMutation.mutate(id)}
                             onDeductLunch={handleDeductLunch}
                             editRequests={editRequests.filter(r => r.employee_id === selectedEmployee.id && r.date === ds)}
+                            ptoRequests={allVacations.filter(v => v.employee_id === selectedEmployee.id)}
                             onRequestEdit={setRequestEditDate}
                             onMarkTimeOff={(ds) => setTimeOffDialog({ date: ds, type: "vacation", hours: "10", use_pto: false, notes: "" })}
                           />
@@ -789,6 +803,7 @@ export default function TimeSheet() {
                       isAdmin={isAdmin}
                       onEditEntry={handleOpenEdit}
                       onDeleteEntry={(e) => deleteEntryMutation.mutate(e.id)}
+                      ptoRequests={allVacations.filter(v => v.employee_id === selectedEmployee.id)}
                     />
                   </CardContent>
                 </Card>

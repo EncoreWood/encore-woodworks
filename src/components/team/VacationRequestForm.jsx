@@ -80,16 +80,42 @@ export default function VacationRequestForm({ employee, currentUser }) {
       approved: true
     }));
 
-    if (entries.length > 0) {
-      await base44.entities.TimeEntry.bulkCreate(entries);
-      queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
+    // A sick day covered by PTO converts that day's existing sick entry instead of adding a second one
+    let entriesToCreate = entries;
+    if (vacation.request_type === "sick" && vacation.use_pto) {
+      const existing = await base44.entities.TimeEntry.filter({ employee_id: vacation.employee_id });
+      const sickEntries = existing.filter(e =>
+        e.entry_type === "sick" && e.date >= vacation.start_date && e.date <= vacation.end_date
+      );
+      for (const entry of sickEntries) {
+        await base44.entities.TimeEntry.update(entry.id, {
+          entry_type: "pto",
+          notes: `${entry.notes ? `${entry.notes} · ` : ""}PTO ${vacation.id}`
+        });
+      }
+      const convertedDates = new Set(sickEntries.map(e => e.date));
+      entriesToCreate = entries.filter(e => !convertedDates.has(e.date));
     }
+
+    if (entriesToCreate.length > 0) {
+      await base44.entities.TimeEntry.bulkCreate(entriesToCreate);
+    }
+    queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
   };
 
   const deleteTimeEntriesForVacation = async (vacation) => {
     const allEntries = await base44.entities.TimeEntry.filter({ employee_id: vacation.employee_id });
     const noteStr = `Vacation ${vacation.id}`;
-    const toDelete = allEntries.filter(e => e.notes === noteStr && (e.entry_type === "pto" || e.entry_type === "vacation"));
+    const marker = `PTO ${vacation.id}`;
+    // Sick days this request turned into PTO go back to being sick days
+    const converted = allEntries.filter(e => e.entry_type === "pto" && e.notes?.includes(marker));
+    for (const entry of converted) {
+      await base44.entities.TimeEntry.update(entry.id, {
+        entry_type: "sick",
+        notes: entry.notes.replace(marker, "").replace(/·\s*$/, "").trim()
+      });
+    }
+    const toDelete = allEntries.filter(e => e.notes === noteStr && (e.entry_type === "pto" || e.entry_type === "vacation" || e.entry_type === "sick"));
     for (const entry of toDelete) {
       await base44.entities.TimeEntry.delete(entry.id);
     }

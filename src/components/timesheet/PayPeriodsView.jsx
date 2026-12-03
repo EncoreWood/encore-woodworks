@@ -10,6 +10,7 @@ function to12hr(time24) {
 }
 import { ChevronLeft, ChevronRight, Clock, TrendingUp, Calendar, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import UsePtoButton from "@/components/timesheet/UsePtoButton";
 import { calcWeeklyOT } from "@/lib/weeklyOT";
 
 /**
@@ -33,7 +34,7 @@ function getPeriodLabel(start, end) {
   return `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
 }
 
-export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEditEntry, onDeleteEntry }) {
+export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEditEntry, onDeleteEntry, ptoRequests = [] }) {
   const today = new Date();
   const [periodOffset, setPeriodOffset] = useState(0); // 0 = current period, -1 = prev, etc.
 
@@ -239,20 +240,33 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                               )}
                             </span>
                           ) : (
-                            <span key={e.id} className={`inline-flex items-center gap-1 text-xs border px-2 py-0.5 rounded-full font-medium ${typeColors[e.entry_type] || "bg-slate-50 text-slate-700 border-slate-200"}`}>
-                              <span>
-                                {typeLabels[e.entry_type] || e.entry_type}{e.hours_worked ? ` · ${e.hours_worked.toFixed(1)}h` : ""}
+                            <React.Fragment key={e.id}>
+                              <span className={`inline-flex items-center gap-1 text-xs border px-2 py-0.5 rounded-full font-medium ${typeColors[e.entry_type] || "bg-slate-50 text-slate-700 border-slate-200"}`}>
+                                <span>
+                                  {typeLabels[e.entry_type] || e.entry_type}{e.hours_worked ? ` · ${e.hours_worked.toFixed(1)}h` : ""}
+                                </span>
+                                {isAdmin && (
+                                  <button
+                                    onClick={() => onDeleteEntry?.(e)}
+                                    title="Delete this entry"
+                                    className="text-red-400 hover:text-red-700 hover:bg-red-100 rounded-full p-0.5"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                )}
                               </span>
-                              {isAdmin && (
-                                <button
-                                  onClick={() => onDeleteEntry?.(e)}
-                                  title="Delete this entry"
-                                  className="text-red-400 hover:text-red-700 hover:bg-red-100 rounded-full p-0.5"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
+                              {e.entry_type === "sick" && (
+                                <UsePtoButton
+                                  entry={e}
+                                  isAdmin={isAdmin}
+                                  className="h-6 text-[11px]"
+                                  pending={ptoRequests.some(r =>
+                                    r.status === "pending" && r.request_type === "sick" && r.use_pto &&
+                                    r.start_date <= e.date && r.end_date >= e.date
+                                  )}
+                                />
                               )}
-                            </span>
+                            </React.Fragment>
                           ))}
                         </div>
                         {dayTotal > 0 && (
