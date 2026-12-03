@@ -1,0 +1,50 @@
+{
+  "name": "ProjectChecklistItem",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this checked-off task belongs to"
+    },
+    "stage_id": {
+      "type": "string",
+      "description": "ChecklistStage this row tracks"
+    },
+    "task_key": {
+      "type": "string",
+      "description": "Template task id this row tracks"
+    },
+    "text": {
+      "type": "string",
+      "description": "Task text snapshot at the time it was checked"
+    },
+    "done": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the task is checked off for this project"
+    },
+    "done_by": {
+      "type": "string",
+      "description": "Name of the person who checked it off"
+    },
+    "done_at": {
+      "type": "string",
+      "description": "ISO timestamp of when it was checked off"
+    }
+  },
+  "required": [
+    "project_id",
+    "stage_id",
+    "task_key"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

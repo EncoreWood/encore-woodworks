@@ -58,6 +58,7 @@ import ProjectOverviewCards from "../components/projects/ProjectOverviewCards";
 import ProjectMeetingsTab from "../components/projects/ProjectMeetingsTab";
 import { useProjectNotifications, countsFor } from "@/hooks/useProjectNotifications";
 import UnreadBadge from "@/components/projects/UnreadBadge";
+import ProjectChecklistsTab from "@/components/projects/checklists/ProjectChecklistsTab";
 import RoomProgressBar from "@/components/production/RoomProgressBar";
 import { roomProgress } from "@/lib/roomProgress";
 import { progressBand } from "@/lib/stagePalette";
@@ -447,6 +448,7 @@ export default function ProjectDetails() {
             {[
               { key: "project", label: "Project", count: unread.notes, channel: "note_read_at" },
               { key: "info", label: "Project Info" },
+              { key: "checklists", label: "Checklists" },
               { key: "onsite", label: "Onsite" },
               { key: "financials", label: "Financials" },
               { key: "client_relations", label: "Client Relations", count: (unread.meetings || 0) + (unread.messages || 0) },
@@ -480,10 +482,19 @@ export default function ProjectDetails() {
             <ProjectEmailsTab project={project} />
           </div>
         )}
+        {activeTab === "checklists" && currentUser?.role === "admin" && (
+          <ProjectChecklistsTab project={project} currentUser={currentUser} />
+        )}
         {(activeTab === "project" || activeTab === "info" || currentUser?.role !== "admin") && (
         <>
         {(activeTab === "project" || currentUser?.role !== "admin") && (
           <ProjectTimelineSection project={project} />
+        )}
+
+        {currentUser?.role !== "admin" && (
+          <div className="mb-6">
+            <ProjectChecklistsTab project={project} currentUser={currentUser} />
+          </div>
         )}
 
         {activeTab === "project" && currentUser?.role === "admin" && (

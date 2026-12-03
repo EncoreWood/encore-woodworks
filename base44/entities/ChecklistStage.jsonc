@@ -1,0 +1,61 @@
+{
+  "name": "ChecklistStage",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Stage name shown on the project card and project checklists, e.g. Order Materials"
+    },
+    "status_key": {
+      "type": "string",
+      "description": "Optional project status this stage belongs to (matches Project.status). While a project is in that status, its card shows this stage's checklist. Leave empty for a free-standing stage that only appears on the project's Checklists tab."
+    },
+    "tasks": {
+      "type": "array",
+      "description": "Ordered tasks for this stage",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable task id, used to match a project's checked-off rows back to this task"
+          },
+          "text": {
+            "type": "string",
+            "description": "Task text, e.g. Confirm hardware order"
+          }
+        }
+      }
+    },
+    "sort_order": {
+      "type": "number",
+      "description": "Order the stages appear in"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Inactive stages are hidden from projects"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
