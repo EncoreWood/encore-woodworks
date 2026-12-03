@@ -98,6 +98,16 @@ export const formatShortDate = (value) => {
   return isNaN(d) ? "" : format(d, "MMM d");
 };
 
+/** "14:30" → "2:30 PM" — the time of day a task is scheduled for. */
+export const formatTime = (value) => {
+  if (!value) return "";
+  const [h, m] = String(value).split(":").map(Number);
+  if (isNaN(h)) return "";
+  const d = new Date();
+  d.setHours(h, m || 0, 0, 0);
+  return format(d, "h:mm a");
+};
+
 /**
  * Where a task stands against its due date.
  * state: none | later | soon | today | overdue | done

@@ -56,6 +56,44 @@
       "format": "date",
       "description": "Day this task is due on this project. Empty means the task follows its stage template's lead time before the project's due date."
     },
+    "due_time": {
+      "type": "string",
+      "description": "Time of day this task is scheduled for on this project, as HH:MM (24-hour). Empty means no time of day."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-text notes for this task on this project, typed straight onto the task row."
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Name of the employee this task is assigned to on this project"
+    },
+    "assigned_to_email": {
+      "type": "string",
+      "description": "Login email of the employee assigned to this task on this project"
+    },
+    "extra_subtasks": {
+      "type": "array",
+      "description": "Sub-tasks added to this task on this project, on top of the stage template's own sub-tasks",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id for this added sub-task"
+          },
+          "text": {
+            "type": "string",
+            "description": "What the sub-task is"
+          },
+          "done": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether this added sub-task is checked off"
+          }
+        }
+      }
+    },
     "done_by": {
       "type": "string",
       "description": "Name of the person who completed it"

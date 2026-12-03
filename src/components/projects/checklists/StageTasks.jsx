@@ -13,10 +13,14 @@ import {
   dueState,
   findChecklistItem,
   formatShortDate,
+  formatTime,
   isTaskComplete,
 } from "@/lib/projectChecklists";
 import TaskField from "./TaskField";
 import TaskFiles from "./TaskFiles";
+import TaskAssignee from "./TaskAssignee";
+import TaskNoteField from "./TaskNoteField";
+import TaskSubtasks from "./TaskSubtasks";
 
 const BADGE = {
   overdue: "bg-red-100 text-red-700",
@@ -25,11 +29,12 @@ const BADGE = {
   later: "bg-slate-100 text-slate-500",
 };
 
-const dueLabel = (due) => {
-  if (due.state === "overdue") return `Overdue ${Math.abs(due.days)}d`;
-  if (due.state === "today") return "Due today";
-  if (due.state === "soon") return `Due in ${due.days}d`;
-  return `Due ${formatShortDate(due.due)}`;
+const dueLabel = (due, item) => {
+  const at = item?.due_time ? ` ${formatTime(item.due_time)}` : "";
+  if (due.state === "overdue") return `Overdue ${Math.abs(due.days)}d${at}`;
+  if (due.state === "today") return `Due today${at}`;
+  if (due.state === "soon") return `Due in ${due.days}d${at}`;
+  return `Due ${formatShortDate(due.due)}${at}`;
 };
 
 /** Task list for one stage, answerable in place (checkbox, dropdown, note, file, sub-tasks). */
@@ -129,10 +134,54 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                     ) : (
                       <Clock className="w-2.5 h-2.5" />
                     )}
-                    {dueLabel(due)}
+                    {dueLabel(due, item)}
                   </button>
                 )}
+
+                {/* Phones: assignment and notes sit under the task text */}
+                {!dense && (
+                  <div
+                    className="lg:hidden mt-1 flex items-center gap-1.5"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                  >
+                    <TaskAssignee
+                      value={item?.assigned_to}
+                      onCommit={(patch) => save(task, item, patch)}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <TaskNoteField
+                        value={item?.notes}
+                        onCommit={(notes) => save(task, item, { notes })}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* Wide screens: use the empty space for the assignee and notes */}
+              {!dense && (
+                <div
+                  className="hidden lg:flex items-center gap-1.5 flex-shrink-0"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                >
+                  <TaskAssignee
+                    value={item?.assigned_to}
+                    onCommit={(patch) => save(task, item, patch)}
+                  />
+                  <div className="w-44 xl:w-60">
+                    <TaskNoteField
+                      value={item?.notes}
+                      onCommit={(notes) => save(task, item, { notes })}
+                    />
+                  </div>
+                </div>
+              )}
 
               {task.type !== "file" && (
                 <button
@@ -165,6 +214,13 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                   value={item?.due_date || ""}
                   className="h-7 w-[132px] px-1.5 text-[11px]"
                   onChange={(e) => save(task, item, { due_date: e.target.value })}
+                />
+                <Input
+                  type="time"
+                  value={item?.due_time || ""}
+                  title="Scheduled time"
+                  className="h-7 w-[104px] px-1.5 text-[11px]"
+                  onChange={(e) => save(task, item, { due_time: e.target.value })}
                 />
                 <button
                   type="button"
@@ -228,44 +284,19 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
               </div>
             )}
 
-            {subtasks.length > 0 && (
-              <div className="pl-6 space-y-1 pt-0.5">
-                {subtasks.map((sub) => {
-                  const checked = (item?.subtasks_done || []).includes(sub.id);
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const done = item?.subtasks_done || [];
-                        save(task, item, {
-                          subtasks_done: checked
-                            ? done.filter((id) => id !== sub.id)
-                            : [...done, sub.id],
-                        });
-                      }}
-                      className="flex w-full items-start gap-2 text-left"
-                    >
-                      {checked ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                      ) : (
-                        <Circle className="w-3.5 h-3.5 text-slate-300 flex-shrink-0 mt-0.5" />
-                      )}
-                      <span
-                        className={cn(
-                          "text-xs leading-snug",
-                          checked ? "line-through text-slate-400" : "text-slate-600"
-                        )}
-                      >
-                        {sub.text}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div
+              className="pl-6 pt-0.5"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <TaskSubtasks
+                task={task}
+                item={item}
+                onSave={(patch) => save(task, item, patch)}
+              />
+            </div>
           </div>
         );
       })}
