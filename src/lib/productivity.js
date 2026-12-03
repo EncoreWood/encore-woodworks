@@ -169,11 +169,9 @@ export function gradeFor({
   const taskRate = hasTasks ? tasksDone / (tasksDone + tasksOpen) : null;
 
   const expectedReviews = key === "all" ? 0 : Math.max(workdaysSince(rangeStart(key)), 1);
-  const reviewRate = expectedReviews
-    ? Math.min(reviews / expectedReviews, 1)
-    : reviews > 0
-      ? 1
-      : null;
+  // Nothing submitted yet is neutral, not a zero — grading just started, so an
+  // employee with no End of Day reviews on record still starts at an A.
+  const reviewRate = reviews > 0 ? (expectedReviews ? Math.min(reviews / expectedReviews, 1) : 1) : null;
 
   const checklistRate = reviews > 0 ? checklistTicks / (reviews * 3) : null;
 
