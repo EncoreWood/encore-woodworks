@@ -26,7 +26,8 @@
       "type": "string",
       "enum": [
         "image",
-        "pdf"
+        "pdf",
+        "video"
       ],
       "description": "Type of file"
     },

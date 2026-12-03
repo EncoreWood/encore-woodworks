@@ -7,24 +7,36 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Upload, FileText, Image, Pencil, Trash2, Save, CheckCircle2,
-  Loader2, RefreshCw, Plus, X, ZoomIn, Camera
+  Loader2, RefreshCw, Plus, X, ZoomIn, Camera, Play, Files
 } from "lucide-react";
 import ImageAnnotator from "./ImageAnnotator";
 import PDFAnnotator from "@/components/production/PDFAnnotator";
+import { combineFilesToPdf } from "@/lib/combineFilesToPdf";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
+import { useToast } from "@/components/ui/use-toast";
 
 const AUTO_SAVE_DELAY = 2500; // ms
+const VIDEO_EXTENSIONS = ["mp4", "mov", "webm", "m4v", "avi", "mkv"];
 
-function FileThumbnail({ measurement, onAnnotate, onDelete, onLabelChange, isSaving }) {
+function FileThumbnail({ measurement, onAnnotate, onView, onDelete, onLabelChange, isSaving }) {
   const isImage = measurement.file_type === "image";
+  const isVideo = measurement.file_type === "video";
   const annotations = (() => { try { return JSON.parse(measurement.annotations || "[]"); } catch { return []; } })();
   const hasAnnotations = annotations.length > 0;
 
   return (
     <div className="relative group bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
       {/* Thumbnail */}
-      <div className="relative aspect-[4/3] bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer" onClick={onAnnotate}>
+      <div className="relative aspect-[4/3] bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer" onClick={isVideo ? onView : onAnnotate}>
         {isImage ? (
           <img src={measurement.file_url} alt={measurement.file_name} className="w-full h-full object-cover" />
+        ) : isVideo ? (
+          <div className="relative w-full h-full bg-slate-900">
+            <video src={measurement.file_url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+              <Play className="w-11 h-11 text-white drop-shadow" fill="currentColor" />
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-2 text-slate-400">
             <FileText className="w-10 h-10" />
@@ -35,7 +47,7 @@ function FileThumbnail({ measurement, onAnnotate, onDelete, onLabelChange, isSav
         <div className="absolute inset-0 bg-black/0 group-active:bg-black/10 transition-colors flex items-center justify-center">
           <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
             <span className="bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1 shadow">
-              <Pencil className="w-3 h-3" /> Annotate
+              {isVideo ? <><Play className="w-3 h-3" /> Play</> : <><Pencil className="w-3 h-3" /> Annotate</>}
             </span>
           </div>
         </div>
@@ -55,9 +67,9 @@ function FileThumbnail({ measurement, onAnnotate, onDelete, onLabelChange, isSav
           placeholder="Add label..."
         />
         <div className="flex items-center justify-between gap-1">
-          <button onClick={onAnnotate}
+          <button onClick={isVideo ? onView : onAnnotate}
             className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold transition-colors min-h-[36px]">
-            <Pencil className="w-3.5 h-3.5" /> Annotate
+            {isVideo ? <><Play className="w-3.5 h-3.5" /> View Video</> : <><Pencil className="w-3.5 h-3.5" /> Annotate</>}
           </button>
           <button onClick={onDelete}
             className="flex items-center justify-center p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors min-h-[36px] min-w-[36px]">
@@ -78,7 +90,11 @@ function FileThumbnail({ measurement, onAnnotate, onDelete, onLabelChange, isSav
 export default function JobMeasurementsTab({ project }) {
   const queryClient = useQueryClient();
   const projectId = project.id;
+  const { openFilePreview } = useFilePreview();
+  const { toast } = useToast();
 
+  const [combining, setCombining] = useState(false);
+  const [combineProgress, setCombineProgress] = useState("");
   const [uploading, setUploading] = useState(false);
   const [savingId, setSavingId] = useState(null);
   const [lastSaved, setLastSaved] = useState(null);
@@ -200,7 +216,9 @@ export default function JobMeasurementsTab({ project }) {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const ext = file.name.split(".").pop().toLowerCase();
-      const fileType = ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext) ? "image" : "pdf";
+      const fileType = VIDEO_EXTENSIONS.includes(ext)
+        ? "video"
+        : ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext) ? "image" : "pdf";
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       await base44.entities.JobMeasurement.create({
         project_id: projectId,
@@ -254,6 +272,39 @@ export default function JobMeasurementsTab({ project }) {
     await deleteMutation.mutateAsync(id);
   };
 
+  // Combine every measurement photo and PDF into one downloadable PDF.
+  // Videos and files that can't be rendered are skipped.
+  const handleCombine = async () => {
+    if (combining || measurements.length === 0) return;
+    setCombining(true);
+    setCombineProgress(`1/${measurements.length}`);
+    try {
+      const items = measurements.map(m => ({ name: m.file_name, url: m.file_url }));
+      const { blob, pages, skipped } = await combineFilesToPdf(items, {
+        onProgress: ({ index, total }) => setCombineProgress(`${index}/${total}`),
+      });
+      if (!blob) {
+        toast({ title: "Nothing to combine", description: "These files could not be turned into a PDF.", variant: "destructive" });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${project.project_name || "Project"} - Job Measurements.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast({
+        title: "Combined PDF ready",
+        description: `${pages} page${pages === 1 ? "" : "s"} downloaded${skipped ? ` · ${skipped} file${skipped === 1 ? "" : "s"} skipped` : ""}.`,
+      });
+    } finally {
+      setCombining(false);
+      setCombineProgress("");
+    }
+  };
+
   const formatLastSaved = (date) => {
     if (!date) return null;
     const diff = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -289,6 +340,26 @@ export default function JobMeasurementsTab({ project }) {
             {manualSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save All
           </Button>
+          <Button
+            onClick={handleCombine}
+            disabled={combining || measurements.length === 0}
+            size="sm"
+            variant="outline"
+            className="gap-1.5 min-h-[40px] border-slate-300 text-slate-700 hover:bg-slate-50"
+            title="Combine all files into one PDF"
+          >
+            {combining ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                {combineProgress || "Combining..."}
+              </>
+            ) : (
+              <>
+                <Files className="w-4 h-4" />
+                Combine to PDF
+              </>
+            )}
+          </Button>
           <label className="cursor-pointer">
             <input
               ref={cameraInputRef}
@@ -307,7 +378,7 @@ export default function JobMeasurementsTab({ project }) {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.pdf"
+              accept="image/*,video/*,.pdf"
               multiple
               className="hidden"
               onChange={handleFileUpload}
@@ -323,11 +394,11 @@ export default function JobMeasurementsTab({ project }) {
       {/* Upload drop zone (shown when empty) */}
       {!isLoading && measurements.length === 0 && (
         <label className="cursor-pointer block">
-          <input type="file" accept="image/*,.pdf" multiple className="hidden" onChange={handleFileUpload} />
+          <input type="file" accept="image/*,video/*,.pdf" multiple className="hidden" onChange={handleFileUpload} />
           <div className="border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-2xl p-12 text-center transition-colors bg-white">
             <Upload className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-500 font-medium mb-1">Tap to upload photos or PDFs</p>
-            <p className="text-xs text-slate-400">Images and PDF floor plans supported • Annotate with pen, arrows, and text</p>
+            <p className="text-slate-500 font-medium mb-1">Tap to upload photos, videos or PDFs</p>
+            <p className="text-xs text-slate-400">Images, videos and PDF floor plans supported • Annotate photos and plans with pen, arrows, and text</p>
           </div>
         </label>
       )}
@@ -347,6 +418,7 @@ export default function JobMeasurementsTab({ project }) {
                 measurement={{ ...m, label: labelMap[m.id] ?? m.label ?? "" }}
                 isSaving={savingId === m.id}
                 onAnnotate={() => setAnnotatingItem({ measurement: m, type: m.file_type })}
+                onView={() => openFilePreview({ url: m.file_url, name: m.file_name })}
                 onDelete={() => handleDelete(m.id)}
                 onLabelChange={val => handleLabelChange(m.id, val)}
               />
@@ -362,7 +434,7 @@ export default function JobMeasurementsTab({ project }) {
 
           {/* Add more button */}
           <label className="cursor-pointer flex flex-col">
-            <input type="file" accept="image/*,.pdf" multiple className="hidden" onChange={handleFileUpload} />
+            <input type="file" accept="image/*,video/*,.pdf" multiple className="hidden" onChange={handleFileUpload} />
             <div className="aspect-[4/3] rounded-xl border-2 border-dashed border-slate-200 hover:border-amber-400 flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-amber-500 transition-colors bg-white min-h-[80px]">
               {uploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <><Plus className="w-6 h-6" /><span className="text-xs font-medium">Add More</span></>}
             </div>
