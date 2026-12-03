@@ -173,21 +173,19 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                 )}
               </div>
 
-              {/* Wide screens: use the empty space for the task's notes */}
+              {/* Wide screens: the task's notes take the rest of the row */}
               {!dense && (
                 <div
-                  className="hidden lg:flex items-center flex-shrink-0"
+                  className="hidden lg:block flex-1 min-w-[12rem] max-w-[30rem]"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                   }}
                 >
-                  <div className="w-44 xl:w-60">
-                    <TaskNoteField
-                      value={item?.notes}
-                      onCommit={(notes) => save(task, item, { notes })}
-                    />
-                  </div>
+                  <TaskNoteField
+                    value={item?.notes}
+                    onCommit={(notes) => save(task, item, { notes })}
+                  />
                 </div>
               )}
 
