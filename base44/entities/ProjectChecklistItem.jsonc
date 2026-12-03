@@ -1,0 +1,134 @@
+{
+  "name": "ProjectChecklistItem",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this checked-off task belongs to"
+    },
+    "stage_id": {
+      "type": "string",
+      "description": "ChecklistStage this row tracks"
+    },
+    "task_key": {
+      "type": "string",
+      "description": "Template task id this row tracks"
+    },
+    "text": {
+      "type": "string",
+      "description": "Task text snapshot at the time it was answered"
+    },
+    "done": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the task is complete for this project"
+    },
+    "value": {
+      "type": "string",
+      "description": "Answer for dropdown, custom text and note tasks"
+    },
+    "files": {
+      "type": "array",
+      "description": "Files attached to a file task, kept in private storage",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "File name"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Private file uri, resolved with a signed URL when opened"
+          }
+        }
+      }
+    },
+    "subtasks_done": {
+      "type": "array",
+      "description": "IDs of the sub-tasks checked off for this project",
+      "items": {
+        "type": "string"
+      }
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day this task is due on this project. Empty means the task follows its stage template's lead time before the project's due date."
+    },
+    "due_time": {
+      "type": "string",
+      "description": "Time of day this task is scheduled for on this project, as HH:MM (24-hour). Empty means no time of day."
+    },
+    "meeting_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day a meeting for this task is scheduled on this project"
+    },
+    "meeting_time": {
+      "type": "string",
+      "description": "Time of day the task's meeting is scheduled for, as HH:MM (24-hour)"
+    },
+    "meeting_note": {
+      "type": "string",
+      "description": "Who / where / what the task's meeting is about"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-text notes for this task on this project, typed straight onto the task row."
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Name of the employee this task is assigned to on this project"
+    },
+    "assigned_to_email": {
+      "type": "string",
+      "description": "Login email of the employee assigned to this task on this project"
+    },
+    "extra_subtasks": {
+      "type": "array",
+      "description": "Sub-tasks added to this task on this project, on top of the stage template's own sub-tasks",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id for this added sub-task"
+          },
+          "text": {
+            "type": "string",
+            "description": "What the sub-task is"
+          },
+          "done": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether this added sub-task is checked off"
+          }
+        }
+      }
+    },
+    "done_by": {
+      "type": "string",
+      "description": "Name of the person who completed it"
+    },
+    "done_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the task was passed off"
+    }
+  },
+  "required": [
+    "project_id",
+    "stage_id",
+    "task_key"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

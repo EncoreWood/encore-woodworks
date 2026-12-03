@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { LayoutDashboard, Hammer, Kanban as KanbanIcon, Calendar, Factory, Coffee, Users, MessageSquare, ChevronDown, ChevronLeft, Settings, Trash2, ArrowUp, ArrowDown, Play, Square,   Package, Clipboard, ShoppingCart, FileText, Wrench, Truck, Home, Building2, PieChart, BarChart3, FileText as FileTextIcon, Archive, StickyNote, UserCircle, Menu, X as XIcon, ArrowLeftRight, ArchiveX, ShoppingCart as ShoppingCartIcon, ListTodo, GraduationCap, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, Workflow, Pin, PinOff } from "lucide-react";
+import { LayoutDashboard, Hammer, Kanban as KanbanIcon, Calendar, Factory, Coffee, Users, MessageSquare, ChevronDown, ChevronLeft, Settings, Trash2, ArrowUp, ArrowDown, Play, Square,   Package, Clipboard, ShoppingCart, FileText, Wrench, Truck, Home, Building2, PieChart, BarChart3, FileText as FileTextIcon, Archive, StickyNote, UserCircle, Menu, X as XIcon, ArrowLeftRight, ArchiveX, ShoppingCart as ShoppingCartIcon, ListTodo, GraduationCap, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, Workflow, Pin, PinOff, TrendingUp, Target } from "lucide-react";
 import MobileTabBar from "@/components/MobileTabBar";
 import MobileNavDrawer from "@/components/MobileNavDrawer";
 import TopPageTabs from "@/components/TopPageTabs";
@@ -143,6 +143,8 @@ export default function Layout({ children, currentPageName }) {
       items: [
         { name: "Morning Meeting", icon: Coffee, iconName: "Coffee", page: "MorningMeeting" },
         { name: "Team", icon: Users, iconName: "Users", page: "Team" },
+        { name: "Productivity", icon: TrendingUp, iconName: "TrendingUp", page: "Productivity" },
+        { name: "Goals", icon: Target, iconName: "Target", page: "EmployeeGoals" },
         { name: "Time Sheet", icon: Coffee, iconName: "Coffee", page: "TimeSheet" },
         { name: "Chat", icon: MessageSquare, iconName: "MessageSquare", page: "ChatBoard" },
         { name: "Forms", icon: FileText, iconName: "FileText", page: "Forms" },
@@ -179,7 +181,7 @@ export default function Layout({ children, currentPageName }) {
   const iconMap = {
     KanbanIcon, LayoutDashboard, Calendar, Factory, Coffee, Users, MessageSquare,
     Package, Clipboard, ShoppingCart, FileText: FileTextIcon, Wrench, Truck, Home, Building2, 
-    PieChart, BarChart3, Hammer, Archive, StickyNote, ArchiveX, ShoppingCart: ShoppingCartIcon, ListTodo, GraduationCap, Workflow, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen
+    PieChart, BarChart3, Hammer, Archive, StickyNote, ArchiveX, ShoppingCart: ShoppingCartIcon, ListTodo, GraduationCap, Workflow, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, TrendingUp, Target
   };
 
   const loadNavGroups = () => {
@@ -669,7 +671,7 @@ export default function Layout({ children, currentPageName }) {
     _layoutCache.currentProjectName = null;
   };
 
-  const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet"]);
+  const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "EmployeeGoals"]);
 
   // Groups shown in the phone menu, already filtered by role and allowed pages
   const mobileNavGroups = currentUser

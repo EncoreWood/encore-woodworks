@@ -11,6 +11,13 @@ import EmployeeDetailsDialog from "../components/team/EmployeeDetailsDialog";
 import EmployeeForm from "../components/team/EmployeeForm";
 import AssignTaskDialog from "../components/team/AssignTaskDialog";
 import MyProfileView from "../components/team/MyProfileView";
+import {
+  checklistStats,
+  eodReviewsForEmployee,
+  gradeFor,
+  productivityStats,
+  tasksForEmployee,
+} from "@/lib/productivity";
 import { toast } from "sonner";
 
 export default function Team() {
@@ -57,6 +64,35 @@ export default function Team() {
     queryFn: () => base44.entities.MeetingTask.list("-date")
   });
 
+  const { data: productivityTasks = [] } = useQuery({
+    queryKey: ["productivityTasks"],
+    queryFn: () => base44.entities.Task.list("-created_date", 500)
+  });
+
+  const { data: eodReviews = [] } = useQuery({
+    queryKey: ["eodReviews"],
+    queryFn: () => base44.entities.EndOfDayReview.list("-date", 1000)
+  });
+
+  const { data: employeeGoals = [] } = useQuery({
+    queryKey: ["employeeGoals"],
+    queryFn: () => base44.entities.EmployeeGoal.list("-created_date", 500)
+  });
+
+  // This week's productivity, daily checklist and A–F grade for one employee
+  const productivityFor = (employee) => {
+    const stats = productivityStats(tasksForEmployee(productivityTasks, employee), "week");
+    const checklist = checklistStats(eodReviewsForEmployee(eodReviews, employee), "week");
+    const grade = gradeFor({
+      tasksDone: stats.done,
+      tasksOpen: stats.open,
+      reviews: checklist.reviews,
+      checklistTicks: checklist.lean + checklist.productive + checklist.clean,
+      key: "week",
+    });
+    return { stats, checklist, grade };
+  };
+
   const { data: presenters = [] } = useQuery({
     queryKey: ["presenters"],
     queryFn: () => base44.entities.MeetingPresenter.list("-date")
@@ -101,7 +137,26 @@ export default function Team() {
 
   const updateEmployeeMutation = useMutation({
     mutationFn: async ({ id, data, originalEmployee }) => {
-      const employee = await base44.entities.Employee.update(id, data);
+      // Keep a record of the pay rate being replaced, so the breakdown can show past rates
+      const rateFields = ["pay_type", "hourly_rate", "monthly_salary"];
+      const rateChanged = rateFields.some(f => data[f] !== undefined && data[f] !== originalEmployee[f]);
+      const hadRate = originalEmployee?.hourly_rate || originalEmployee?.monthly_salary;
+      const payload = rateChanged && hadRate
+        ? {
+            ...data,
+            pay_rate_history: [
+              ...(originalEmployee.pay_rate_history || []),
+              {
+                pay_type: originalEmployee.pay_type || "hourly",
+                hourly_rate: originalEmployee.hourly_rate ?? null,
+                monthly_salary: originalEmployee.monthly_salary ?? null,
+                changed_at: new Date().toISOString(),
+              },
+            ],
+          }
+        : data;
+
+      const employee = await base44.entities.Employee.update(id, payload);
       
       // If user_email is newly added, invite them
       if (data.user_email && data.user_email !== originalEmployee.user_email) {
@@ -255,6 +310,8 @@ export default function Team() {
     }
   };
 
+  const viewingProductivity = viewingEmployee ? productivityFor(viewingEmployee) : null;
+
   if (isLoading || currentUser === undefined) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -363,7 +420,8 @@ export default function Team() {
             const employeeTasks = tasks.filter(task => task.assignee === employee.full_name && !task.completed);
             const employeePresentations = presenters.filter(p => p.presenter_name === employee.full_name);
             const employeeCleanings = bathroomCleanings.filter(c => c.assigned_to?.includes(employee.full_name));
-            
+            const { stats: productivity, grade } = productivityFor(employee);
+
             return (
               <EmployeeCard
                 key={employee.id}
@@ -371,6 +429,8 @@ export default function Team() {
                 tasks={employeeTasks}
                 presentations={employeePresentations}
                 cleanings={employeeCleanings}
+                productivity={productivity}
+                grade={grade}
                 onClick={() => {
                   setViewingEmployee(employee);
                   setShowEmployeeDetails(true);
@@ -527,6 +587,10 @@ export default function Team() {
           tasks={tasks}
           presenters={presenters}
           bathroomCleanings={bathroomCleanings}
+          productivity={viewingProductivity?.stats || null}
+          checklist={viewingProductivity?.checklist || null}
+          grade={viewingProductivity?.grade || null}
+          goals={employeeGoals.filter(g => g.employee_id === viewingEmployee?.id)}
           onEdit={handleEdit}
           onAssignTask={handleAssignTask}
           onArchive={(emp) => {

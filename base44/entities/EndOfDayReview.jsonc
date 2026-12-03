@@ -31,6 +31,20 @@
       ],
       "description": "Overall day rating. Null when the employee skipped the rating."
     },
+    "pts_completed": {
+      "type": "number",
+      "description": "Production points the employee says they completed that day, typed in on the End of Day Review"
+    },
+    "lean_improvement_time": {
+      "type": "boolean",
+      "default": false,
+      "description": "Daily checklist: did the employee spend time on lean improvement today?"
+    },
+    "stayed_productive": {
+      "type": "boolean",
+      "default": false,
+      "description": "Daily checklist: did the employee stay productive through the day?"
+    },
     "reason": {
       "type": "string",
       "description": "Why was it good or bad?"

@@ -54,6 +54,26 @@
     "notes": {
       "type": "string",
       "description": "Additional notes"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Email of the person who created the task \u2014 used to tell an employee's own task apart from an assigned one"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the person who created the task"
+    },
+    "assigned_by_name": {
+      "type": "string",
+      "description": "Name of the admin who assigned the task. Empty when the employee created it themselves."
+    },
+    "completed_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the task was checked off \u2014 drives the day / week / month productivity tallies"
+    },
+    "completed_by": {
+      "type": "string",
+      "description": "Name of the person who checked the task off"
     }
   },
   "required": [

@@ -3,10 +3,13 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, ListTodo, Loader2, Pencil } from "lucide-react";
-import { format, isPast, parseISO } from "date-fns";
+import { CalendarPlus, CheckCircle2, Circle, ListTodo, Loader2, Pencil, Plus } from "lucide-react";
+import { addDays, format, isPast, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
+import { Button } from "@/components/ui/button";
+import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
+import { RANGE_OPTIONS, completedInRange } from "@/lib/productivity";
 
 const PRIORITY_STYLES = {
   low: "bg-slate-100 text-slate-600",
@@ -16,6 +19,7 @@ const PRIORITY_STYLES = {
 
 export default function MyAssignments() {
   const [currentUser, setCurrentUser] = useState(null);
+  const [showTaskDialog, setShowTaskDialog] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -56,8 +60,31 @@ export default function MyAssignments() {
   const pendingCount = pendingTasks.length + myDrawingsProjects.length;
 
   const handleToggle = (task) => {
-    const next = task.status === "completed" ? "todo" : "completed";
-    updateMutation.mutate({ id: task.id, data: { status: next } });
+    const completing = task.status !== "completed";
+    updateMutation.mutate({
+      id: task.id,
+      data: {
+        status: completing ? "completed" : "todo",
+        completed_at: completing ? new Date().toISOString() : "",
+        completed_by: completing ? currentUser?.full_name || currentUser?.email || "" : "",
+      },
+    });
+  };
+
+  // Drops the task on the employee's own Google Calendar as an all-day event.
+  const addToCalendar = (task) => {
+    const day = task.due_date || format(new Date(), "yyyy-MM-dd");
+    const params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: task.title,
+      dates: `${day.replace(/-/g, "")}/${format(addDays(parseISO(day), 1), "yyyyMMdd")}`,
+      details: task.description || "",
+    });
+    window.open(
+      `https://calendar.google.com/calendar/render?${params.toString()}`,
+      "_blank",
+      "noopener"
+    );
   };
 
   if (!currentUser) {
@@ -84,6 +111,28 @@ export default function MyAssignments() {
             <h1 className="text-2xl font-bold text-slate-900">My Assignments</h1>
             <p className="text-sm text-slate-500">{pendingCount} pending task{pendingCount !== 1 ? 's' : ''}</p>
           </div>
+          <Button
+            onClick={() => setShowTaskDialog(true)}
+            className="ml-auto bg-indigo-600 hover:bg-indigo-700 gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            New Task
+          </Button>
+        </div>
+
+        {/* Day / week / month productivity */}
+        <div className="grid grid-cols-3 gap-2 mb-5">
+          {RANGE_OPTIONS.filter((option) => option.key !== "all").map((option) => (
+            <div
+              key={option.key}
+              className="rounded-xl bg-white border border-slate-200 px-3 py-2 shadow-sm"
+            >
+              <p className="text-xl font-bold text-slate-900 leading-none">
+                {myTasks.filter((t) => completedInRange(t, option.key)).length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">{option.label} done</p>
+            </div>
+          ))}
         </div>
 
         {isLoading ? (
@@ -161,6 +210,15 @@ export default function MyAssignments() {
                           {task.priority}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => addToCalendar(task)}
+                        className="text-xs inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800"
+                        title="Add to my calendar"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        Calendar
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -194,6 +252,14 @@ export default function MyAssignments() {
           </div>
         )}
       </div>
+
+      <TaskCreateDialog
+        open={showTaskDialog}
+        onOpenChange={setShowTaskDialog}
+        fixedEmployee={myEmployee}
+        currentUser={currentUser}
+        onCreated={() => queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] })}
+      />
     </div>
   );
 }
