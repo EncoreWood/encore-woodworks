@@ -16,9 +16,11 @@ import {
 import { cn } from "@/lib/utils";
 import EmployeeAdminPanel from "./EmployeeAdminPanel";
 import ChecklistSummary from "./ChecklistSummary";
+import GradeBadge from "./GradeBadge";
 import MistakesList from "./MistakesList";
 import {
   checklistStats,
+  gradeFor,
   completedInRange,
   completedStamp,
   formStats,
@@ -51,6 +53,13 @@ export default function EmployeeProductivityCard({
   const formInfo = formStats(forms, range);
   const checklist = checklistStats(eodReviews, range);
   const rangeMistakes = mistakesInRange(mistakes, range);
+  const grade = gradeFor({
+    tasksDone: stats.done,
+    tasksOpen: stats.open,
+    reviews: checklist.reviews,
+    checklistTicks: checklist.lean + checklist.productive + checklist.clean,
+    key: range,
+  });
   const filledForms = formsInRange(forms, range).sort(
     (a, b) => new Date(b.stamp) - new Date(a.stamp)
   );
@@ -83,17 +92,21 @@ export default function EmployeeProductivityCard({
           </p>
         </div>
 
-        {onAssign && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="text-slate-400 hover:text-amber-700 flex-shrink-0"
-            title="Assign a task"
-            onClick={() => onAssign(employee)}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
-        )}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <GradeBadge grade={grade.grade} score={grade.score} />
+
+          {onAssign && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="text-slate-400 hover:text-amber-700"
+              title="Assign a task"
+              onClick={() => onAssign(employee)}
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 mt-3">

@@ -129,6 +129,61 @@ export function formStats(forms, key) {
   };
 }
 
+/* ---- Grade (A–F) ---- */
+
+const GRADE_STEPS = [
+  { grade: "A", min: 90 },
+  { grade: "B", min: 80 },
+  { grade: "C", min: 70 },
+  { grade: "D", min: 60 },
+  { grade: "F", min: 0 },
+];
+
+/** Weekdays from the start of the range through today — the daily-review expectation. */
+function workdaysSince(start) {
+  if (!start) return 0;
+  const day = new Date(start);
+  const today = startOfDay(new Date());
+  let count = 0;
+  while (day <= today) {
+    const weekday = day.getDay();
+    if (weekday !== 0 && weekday !== 6) count += 1;
+    day.setDate(day.getDate() + 1);
+  }
+  return count;
+}
+
+/**
+ * A–F grade from tasks checked off, End of Day reviews submitted and the daily
+ * checklist ticked off. An area with nothing logged yet counts as neutral, so a
+ * brand-new employee starts at an A until real activity moves the grade.
+ */
+export function gradeFor({
+  tasksDone = 0,
+  tasksOpen = 0,
+  reviews = 0,
+  checklistTicks = 0,
+  key,
+}) {
+  const hasTasks = tasksDone + tasksOpen > 0;
+  const taskRate = hasTasks ? tasksDone / (tasksDone + tasksOpen) : null;
+
+  const expectedReviews = key === "all" ? 0 : Math.max(workdaysSince(rangeStart(key)), 1);
+  const reviewRate = expectedReviews
+    ? Math.min(reviews / expectedReviews, 1)
+    : reviews > 0
+      ? 1
+      : null;
+
+  const checklistRate = reviews > 0 ? checklistTicks / (reviews * 3) : null;
+
+  const score = Math.round(
+    100 * (0.4 * (taskRate ?? 1) + 0.3 * (reviewRate ?? 1) + 0.3 * (checklistRate ?? 1))
+  );
+  const grade = GRADE_STEPS.find((step) => score >= step.min)?.grade || "F";
+  return { grade, score };
+}
+
 /* ---- End of Day daily checklist ---- */
 
 /** Every End of Day Review one employee submitted. */
