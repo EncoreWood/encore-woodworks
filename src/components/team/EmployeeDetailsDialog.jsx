@@ -18,6 +18,10 @@ import EmployeeBreakdown from "./EmployeeBreakdown";
 import TrainingResultDetailDialog from "@/components/trainings/TrainingResultDetailDialog";
 import { SKILL_AREAS, SKILL_LABELS } from "./skillLevels";
 
+// First day the shop used the app to clock in and out — nothing before it can be a missed day.
+const CLOCK_IN_TRACKING_START = "2026-03-16";
+const CLOCK_IN_TRACKING_LABEL = "March 16";
+
 export default function EmployeeDetailsDialog({ open, onOpenChange, employee, tasks = [], presenters = [], bathroomCleanings = [], productivity = null, checklist = null, grade = null, goals = [], onEdit, onAssignTask, onArchive, archivePending }) {
   const navigate = usePaneNavigate();
   const queryClient = useQueryClient();
@@ -45,6 +49,12 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
     queryKey: ["employeeTime", employee?.id],
     queryFn: () => base44.entities.TimeEntry.filter({ employee_id: employee.id }),
     enabled: open && !!employee
+  });
+
+  const { data: companyHolidays = [] } = useQuery({
+    queryKey: ["companyHolidays"],
+    queryFn: () => base44.entities.CompanyHoliday.list(),
+    enabled: open
   });
 
   const { data: reviews = [] } = useQuery({
@@ -88,22 +98,38 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
 
   const isHourly = (employee?.pay_type || "hourly") !== "salary";
 
-  // Days Missed: Mon-Thu workdays this year (up to yesterday) with no time entry of any kind,
-  // counting from the later of Jan 1 and the employee's hire date. Hourly employees only.
+  // Days Missed: Mon-Thu workdays with no clock-in and no paid time off.
+  // Only days since the shop started using the app for clocking in/out are judged,
+  // never before the employee's hire date or after they were archived.
   const missedDays = useMemo(() => {
     if (!employee || !isHourly) return [];
     const year = new Date().getFullYear();
-    const entryDates = new Set(timeEntries.map(e => e.date));
-    const startDate = employee.hire_date && employee.hire_date > `${year}-01-01` ? employee.hire_date : `${year}-01-01`;
     const yesterday = format(new Date(Date.now() - 86400000), "yyyy-MM-dd");
+    const endDate = employee.archived && employee.archived_date && employee.archived_date < yesterday
+      ? employee.archived_date
+      : yesterday;
+
+    let startDate = `${year}-01-01` > CLOCK_IN_TRACKING_START ? `${year}-01-01` : CLOCK_IN_TRACKING_START;
+    if (employee.hire_date && employee.hire_date > startDate) startDate = employee.hire_date;
+    if (startDate > endDate) return [];
+
+    // Days the employee was not expected to work: clocked in, logged hours,
+    // took paid time off, or the shop was closed for a company holiday.
+    const excusedDates = new Set(companyHolidays.map(h => h.date).filter(Boolean));
+    timeEntries.forEach((e) => {
+      if (!e.date) return;
+      const tookPaidLeave = ["pto", "vacation", "sick", "holiday"].includes(e.entry_type);
+      if (e.clock_in || (e.hours_worked || 0) > 0 || tookPaidLeave) excusedDates.add(e.date);
+    });
+
     const missed = [];
-    for (let d = new Date(startDate + "T12:00:00"); format(d, "yyyy-MM-dd") <= yesterday; d.setDate(d.getDate() + 1)) {
+    for (let d = new Date(startDate + "T12:00:00"); format(d, "yyyy-MM-dd") <= endDate; d.setDate(d.getDate() + 1)) {
       const dow = d.getDay();
       const dateStr = format(d, "yyyy-MM-dd");
-      if (dow >= 1 && dow <= 4 && !entryDates.has(dateStr)) missed.push(dateStr);
+      if (dow >= 1 && dow <= 4 && !excusedDates.has(dateStr)) missed.push(dateStr);
     }
     return missed;
-  }, [employee, timeEntries, isHourly]);
+  }, [employee, timeEntries, isHourly, companyHolidays]);
 
   const submittedReviews = reviews.filter(r => r.is_submitted)
     .sort((a, b) => (b.year || 0) - (a.year || 0) || (b.review_period || "").localeCompare(a.review_period || ""));
@@ -282,8 +308,8 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
                 </h4>
                 <p className="text-sm text-slate-600">
                   {missedDays.length === 0
-                    ? "No missed workdays this year — clocked in every Monday–Thursday."
-                    : `${missedDays.length} Monday–Thursday workday${missedDays.length !== 1 ? "s" : ""} this year without a clock-in.`}
+                    ? `No missed workdays — clocked in every Monday–Thursday since ${CLOCK_IN_TRACKING_LABEL}.`
+                    : `${missedDays.length} Monday–Thursday workday${missedDays.length !== 1 ? "s" : ""} since ${CLOCK_IN_TRACKING_LABEL} without a clock-in.`}
                 </p>
                 {missedDays.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
