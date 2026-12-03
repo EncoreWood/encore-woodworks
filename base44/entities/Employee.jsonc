@@ -79,6 +79,31 @@
       "type": "number",
       "description": "Monthly salary amount (for salaried employees)"
     },
+    "pay_rate_history": {
+      "type": "array",
+      "description": "Previous pay rates, newest last. Each entry keeps the rate that was in effect until it was changed, plus when the change was made.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pay_type": {
+            "type": "string",
+            "description": "Pay type of the previous rate (hourly or salary)"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "description": "Previous hourly rate"
+          },
+          "monthly_salary": {
+            "type": "number",
+            "description": "Previous monthly salary"
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "ISO timestamp of when this rate was replaced by the new one"
+          }
+        }
+      }
+    },
     "overtime_rate_multiplier": {
       "type": "number",
       "default": 1.5,

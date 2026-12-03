@@ -54,6 +54,14 @@ export default function EmployeeBreakdown({ employee, timeEntries = [], producti
     return parts.length ? parts.join(", ") : "Less than a month";
   }, [employee]);
 
+  const payHistory = useMemo(
+    () =>
+      [...(employee?.pay_rate_history || [])].sort((a, b) =>
+        (b.changed_at || "").localeCompare(a.changed_at || "")
+      ),
+    [employee]
+  );
+
   const reviews = checklist?.reviews || 0;
   const ticks = (checklist?.lean || 0) + (checklist?.productive || 0) + (checklist?.clean || 0);
   const skillFor = (area) => employee?.skill_levels?.find((s) => s.area === area)?.level ?? 0;
@@ -111,6 +119,25 @@ export default function EmployeeBreakdown({ employee, timeEntries = [], producti
               : `$${(employee?.hourly_rate || 0).toFixed(2)} / hr`}
           </span>
         </div>
+        {payHistory.length > 0 && (
+          <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              Previous rates
+            </p>
+            {payHistory.map((rate, index) => (
+              <div key={index} className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600">
+                  {rate.pay_type === "salary"
+                    ? `$${(rate.monthly_salary || 0).toLocaleString()} / mo`
+                    : `$${(rate.hourly_rate || 0).toFixed(2)} / hr`}
+                </span>
+                <span className="text-slate-400">
+                  {rate.changed_at ? `Changed ${format(new Date(rate.changed_at), "MMM d, yyyy")}` : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Tile>
 
       <Tile icon={Clock} label="Time Worked">

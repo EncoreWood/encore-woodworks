@@ -132,7 +132,26 @@ export default function Team() {
 
   const updateEmployeeMutation = useMutation({
     mutationFn: async ({ id, data, originalEmployee }) => {
-      const employee = await base44.entities.Employee.update(id, data);
+      // Keep a record of the pay rate being replaced, so the breakdown can show past rates
+      const rateFields = ["pay_type", "hourly_rate", "monthly_salary"];
+      const rateChanged = rateFields.some(f => data[f] !== undefined && data[f] !== originalEmployee[f]);
+      const hadRate = originalEmployee?.hourly_rate || originalEmployee?.monthly_salary;
+      const payload = rateChanged && hadRate
+        ? {
+            ...data,
+            pay_rate_history: [
+              ...(originalEmployee.pay_rate_history || []),
+              {
+                pay_type: originalEmployee.pay_type || "hourly",
+                hourly_rate: originalEmployee.hourly_rate ?? null,
+                monthly_salary: originalEmployee.monthly_salary ?? null,
+                changed_at: new Date().toISOString(),
+              },
+            ],
+          }
+        : data;
+
+      const employee = await base44.entities.Employee.update(id, payload);
       
       // If user_email is newly added, invite them
       if (data.user_email && data.user_email !== originalEmployee.user_email) {
