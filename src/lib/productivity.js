@@ -70,3 +70,61 @@ export function leanFinishedInRange(records, key) {
     (r) => r.status === "Complete" && withinRange(r.date || r.updated_date, key)
   ).length;
 }
+
+/* ---- Forms filled out ---- */
+
+const FORM_SOURCES = [
+  { key: "eod", label: "End of Day Review", emailField: "submitted_by_email", nameField: "submitted_by" },
+  { key: "mistake", label: "Mistake Report", emailField: "submitted_by_email", nameField: "submitted_by" },
+  { key: "wellDone", label: "Well Done", emailField: "from_email", nameField: "from" },
+  { key: "struggle", label: "Struggle", emailField: "reported_by_email", nameField: "reported_by" },
+];
+
+/** A plain day ("2026-12-02") is read in shop time, not UTC. */
+const parseStamp = (value) => {
+  if (!value) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00`)
+    : new Date(value);
+};
+
+/** Every form one employee filled out, across the four report entities. */
+export function formsForEmployee(records, employee) {
+  if (!employee) return [];
+  const email = (employee.email || employee.user_email || "").toLowerCase();
+  const forms = [];
+
+  FORM_SOURCES.forEach((source) => {
+    (records[source.key] || []).forEach((record) => {
+      const mine =
+        (email && (record[source.emailField] || "").toLowerCase() === email) ||
+        (!!employee.full_name && record[source.nameField] === employee.full_name);
+      if (!mine) return;
+      forms.push({
+        id: `${source.key}-${record.id}`,
+        key: source.key,
+        label: source.label,
+        project_name: record.project_name || "",
+        stamp: parseStamp(record.date || record.submitted_at || record.created_date),
+      });
+    });
+  });
+
+  return forms;
+}
+
+export function formsInRange(forms, key) {
+  return forms.filter((form) => withinRange(form.stamp, key));
+}
+
+export function formStats(forms, key) {
+  const filled = formsInRange(forms, key);
+  const count = (kind) => filled.filter((f) => f.key === kind).length;
+  return {
+    total: filled.length,
+    eod: count("eod"),
+    mistakes: count("mistake"),
+    wellDones: count("wellDone"),
+    struggles: count("struggle"),
+  };
+}

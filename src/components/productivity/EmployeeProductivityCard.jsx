@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
+  FileText,
   Leaf,
   Plus,
   User,
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 import {
   completedInRange,
   completedStamp,
+  formStats,
+  formsInRange,
   isOpen,
   leanFinishedInRange,
   productivityStats,
@@ -29,12 +32,17 @@ export default function EmployeeProductivityCard({
   employee,
   tasks,
   leanProjects,
+  forms = [],
   range,
   rangeName,
   onAssign,
 }) {
   const [open, setOpen] = useState(false);
   const stats = productivityStats(tasks, range);
+  const formInfo = formStats(forms, range);
+  const filledForms = formsInRange(forms, range).sort(
+    (a, b) => new Date(b.stamp) - new Date(a.stamp)
+  );
   const doneTasks = tasks
     .filter((t) => completedInRange(t, range))
     .sort((a, b) => new Date(completedStamp(b)) - new Date(completedStamp(a)));
@@ -112,6 +120,16 @@ export default function EmployeeProductivityCard({
         <span className="font-medium text-teal-700">{leanDone} in {rangeName.toLowerCase()}</span>
       </div>
 
+      <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
+        <span className="inline-flex items-center gap-1">
+          <FileText className="w-3 h-3 text-indigo-600" />
+          {formInfo.total} form{formInfo.total === 1 ? "" : "s"} filled
+        </span>
+        <span className="font-medium text-indigo-700">
+          {formInfo.eod} end of day in {rangeName.toLowerCase()}
+        </span>
+      </div>
+
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -123,9 +141,12 @@ export default function EmployeeProductivityCard({
 
       {open && (
         <div className="mt-2 space-y-2 max-h-72 overflow-y-auto pr-1">
-          {doneTasks.length === 0 && openTasks.length === 0 && (
-            <p className="text-xs text-slate-400 italic">No tasks yet.</p>
-          )}
+          {doneTasks.length === 0 &&
+            openTasks.length === 0 &&
+            filledForms.length === 0 &&
+            finishedLean.length === 0 && (
+              <p className="text-xs text-slate-400 italic">Nothing logged yet.</p>
+            )}
 
           {doneTasks.map((task) => (
             <div key={task.id} className="flex items-start gap-2">
@@ -177,6 +198,28 @@ export default function EmployeeProductivityCard({
                       {project.date
                         ? `Finished ${format(new Date(project.date + "T00:00:00"), "MMM d, yyyy")}`
                         : "Finished"}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+
+          {filledForms.length > 0 && (
+            <>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 pt-1">
+                Forms filled
+              </p>
+              {filledForms.map((form) => (
+                <div key={form.id} className="flex items-start gap-2">
+                  <FileText className="w-3.5 h-3.5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-700 truncate">
+                      {form.label}
+                      {form.project_name ? ` · ${form.project_name}` : ""}
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      {form.stamp ? format(form.stamp, "MMM d, h:mm a") : ""}
                     </p>
                   </div>
                 </div>

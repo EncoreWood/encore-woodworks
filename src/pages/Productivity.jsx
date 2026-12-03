@@ -9,6 +9,8 @@ import EmployeeProductivityCard from "@/components/productivity/EmployeeProducti
 import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import {
   RANGE_OPTIONS,
+  formStats,
+  formsForEmployee,
   leanFinishedInRange,
   leanProjectsFor,
   productivityStats,
@@ -43,6 +45,33 @@ export default function Productivity() {
     queryFn: () => base44.entities.ShopAreaRecord.filter({ section: "lean" }),
   });
 
+  const { data: eodReviews = [] } = useQuery({
+    queryKey: ["productivityForms", "eod"],
+    queryFn: () => base44.entities.EndOfDayReview.list("-created_date", 500),
+  });
+
+  const { data: mistakeReports = [] } = useQuery({
+    queryKey: ["productivityForms", "mistakes"],
+    queryFn: () => base44.entities.MistakeReport.list("-created_date", 500),
+  });
+
+  const { data: compliments = [] } = useQuery({
+    queryKey: ["productivityForms", "wellDones"],
+    queryFn: () => base44.entities.Compliment.list("-created_date", 500),
+  });
+
+  const { data: struggles = [] } = useQuery({
+    queryKey: ["productivityForms", "struggles"],
+    queryFn: () => base44.entities.Struggle.list("-created_date", 500),
+  });
+
+  const formRecords = {
+    eod: eodReviews,
+    mistake: mistakeReports,
+    wellDone: compliments,
+    struggle: struggles,
+  };
+
   const activeEmployees = employees.filter((e) => !e.archived);
 
   const totals = activeEmployees.reduce(
@@ -54,9 +83,10 @@ export default function Productivity() {
       acc.open += stats.open;
       acc.overdue += stats.overdue;
       acc.lean += leanFinishedInRange(empLean, range);
+      acc.forms += formStats(formsForEmployee(formRecords, employee), range).total;
       return acc;
     },
-    { done: 0, open: 0, overdue: 0, lean: 0 }
+    { done: 0, open: 0, overdue: 0, lean: 0, forms: 0 }
   );
 
   const refresh = () =>
@@ -82,7 +112,7 @@ export default function Productivity() {
               Productivity
             </h1>
             <p className="text-sm text-slate-500">
-              Tasks checked off and lean projects finished, by employee.
+              Tasks checked off, forms filled out and lean projects finished, by employee.
             </p>
           </div>
 
@@ -130,6 +160,7 @@ export default function Productivity() {
                 employee={employee}
                 tasks={tasksForEmployee(tasks, employee)}
                 leanProjects={leanProjectsFor(leanRecords, employee)}
+                forms={formsForEmployee(formRecords, employee)}
                 range={range}
                 rangeName={rangeLabel(range)}
                 onAssign={openAssign}
