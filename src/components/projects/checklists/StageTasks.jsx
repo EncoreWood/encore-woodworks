@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Paperclip,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ import {
   isTaskComplete,
 } from "@/lib/projectChecklists";
 import TaskField from "./TaskField";
+import TaskFiles from "./TaskFiles";
 
 const BADGE = {
   overdue: "bg-red-100 text-red-700",
@@ -33,6 +35,7 @@ const dueLabel = (due) => {
 /** Task list for one stage, answerable in place (checkbox, dropdown, note, file, sub-tasks). */
 export default function StageTasks({ stage, items, onSave, project, dense = false }) {
   const [picking, setPicking] = useState({});
+  const [filePanels, setFilePanels] = useState({});
   const tasks = stage?.tasks || [];
 
   if (tasks.length === 0) {
@@ -42,6 +45,8 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
   const save = (task, item, patch) => onSave({ stage, task, item, patch, project });
   const setPicker = (taskId, open) =>
     setPicking((prev) => ({ ...prev, [taskId]: open }));
+  const setFilePanel = (taskId, open) =>
+    setFilePanels((prev) => ({ ...prev, [taskId]: open }));
 
   const toggleParent = (task, item, subtasks) => {
     if (subtasks.length > 0) {
@@ -66,6 +71,8 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
         const passedOff = item?.done_at
           ? `Passed off ${formatShortDate(item.done_at)}`
           : "Passed off";
+        const taskFiles = item?.files || [];
+        const fileOpen = !!filePanels[task.id];
 
         return (
           <div key={task.id} className="space-y-1">
@@ -126,6 +133,26 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                   </button>
                 )}
               </div>
+
+              {task.type !== "file" && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setFilePanel(task.id, !fileOpen);
+                  }}
+                  title={taskFiles.length > 0 ? "Files attached" : "Attach a file"}
+                  className="flex-shrink-0 mt-0.5 inline-flex items-center gap-0.5 text-slate-300 hover:text-amber-600 transition-colors"
+                >
+                  <Paperclip className="w-3.5 h-3.5" />
+                  {taskFiles.length > 0 && (
+                    <span className="text-[10px] font-semibold text-amber-700">
+                      {taskFiles.length}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
             {!complete && showPicker && (
@@ -182,6 +209,21 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                   task={task}
                   item={item}
                   onSave={(patch) => save(task, item, patch)}
+                />
+              </div>
+            )}
+
+            {task.type !== "file" && (fileOpen || taskFiles.length > 0) && (
+              <div
+                className="pl-6"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                <TaskFiles
+                  files={taskFiles}
+                  onChange={(next) => save(task, item, { files: next })}
                 />
               </div>
             )}
