@@ -68,6 +68,9 @@ export function useSaveChecklistTask(projectId) {
       assigned_to_email: merged.assigned_to_email || "",
       due_date: merged.due_date || "",
       due_time: merged.due_time || "",
+      meeting_date: merged.meeting_date || "",
+      meeting_time: merged.meeting_time || "",
+      meeting_note: merged.meeting_note || "",
       done_by: complete ? item?.done_by || who : "",
       done_at: complete ? item?.done_at || new Date().toISOString() : "",
     };

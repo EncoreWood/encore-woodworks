@@ -1,11 +1,11 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  CalendarDays,
+  CalendarClock,
   CheckCircle2,
   Circle,
   Clock,
-  Paperclip,
+  User,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/projectChecklists";
 import TaskField from "./TaskField";
 import TaskFiles from "./TaskFiles";
-import TaskAssignee from "./TaskAssignee";
+import TaskActionsMenu from "./TaskActionsMenu";
 import TaskNoteField from "./TaskNoteField";
 import TaskSubtasks from "./TaskSubtasks";
 
@@ -138,42 +138,50 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                   </button>
                 )}
 
-                {/* Phones: assignment and notes sit under the task text */}
+                {item?.assigned_to && (
+                  <span className="ml-1.5 inline-flex items-center gap-1 align-middle rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                    <User className="w-2.5 h-2.5" />
+                    {item.assigned_to.split(" ")[0]}
+                  </span>
+                )}
+
+                {item?.meeting_date && (
+                  <span
+                    title={item.meeting_note || "Scheduled meeting"}
+                    className="ml-1.5 inline-flex items-center gap-1 align-middle rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700"
+                  >
+                    <CalendarClock className="w-2.5 h-2.5" />
+                    {`Meeting ${formatShortDate(item.meeting_date)}`}
+                    {item.meeting_time ? ` ${formatTime(item.meeting_time)}` : ""}
+                  </span>
+                )}
+
+                {/* Phones: notes sit under the task text */}
                 {!dense && (
                   <div
-                    className="lg:hidden mt-1 flex items-center gap-1.5"
+                    className="lg:hidden mt-1"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
                     }}
                   >
-                    <TaskAssignee
-                      value={item?.assigned_to}
-                      onCommit={(patch) => save(task, item, patch)}
+                    <TaskNoteField
+                      value={item?.notes}
+                      onCommit={(notes) => save(task, item, { notes })}
                     />
-                    <div className="flex-1 min-w-0">
-                      <TaskNoteField
-                        value={item?.notes}
-                        onCommit={(notes) => save(task, item, { notes })}
-                      />
-                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Wide screens: use the empty space for the assignee and notes */}
+              {/* Wide screens: use the empty space for the task's notes */}
               {!dense && (
                 <div
-                  className="hidden lg:flex items-center gap-1.5 flex-shrink-0"
+                  className="hidden lg:flex items-center flex-shrink-0"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                   }}
                 >
-                  <TaskAssignee
-                    value={item?.assigned_to}
-                    onCommit={(patch) => save(task, item, patch)}
-                  />
                   <div className="w-44 xl:w-60">
                     <TaskNoteField
                       value={item?.notes}
@@ -183,28 +191,25 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                 </div>
               )}
 
-              {task.type !== "file" && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setFilePanel(task.id, !fileOpen);
-                  }}
-                  title={taskFiles.length > 0 ? "Files attached" : "Attach a file"}
-                  className="flex-shrink-0 mt-0.5 inline-flex items-center gap-0.5 text-slate-300 hover:text-amber-600 transition-colors"
-                >
-                  <Paperclip className="w-3.5 h-3.5" />
-                  {taskFiles.length > 0 && (
-                    <span className="text-[10px] font-semibold text-amber-700">
-                      {taskFiles.length}
-                    </span>
-                  )}
-                </button>
-              )}
+              <div
+                className="flex-shrink-0"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                <TaskActionsMenu
+                  item={item}
+                  onSave={(patch) => save(task, item, patch)}
+                  onEditDueDate={() => setPicker(task.id, !showPicker)}
+                  showAttachments={task.type !== "file"}
+                  filesCount={taskFiles.length}
+                  onToggleFiles={() => setFilePanel(task.id, !fileOpen)}
+                />
+              </div>
             </div>
 
-            {!complete && showPicker && (
+            {showPicker && (
               <div
                 className="pl-6 flex items-center gap-1.5"
                 onClick={(e) => e.stopPropagation()}
@@ -228,19 +233,6 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                   className="text-[10px] text-slate-400 hover:text-slate-600"
                 >
                   Done
-                </button>
-              </div>
-            )}
-
-            {!complete && !showPicker && due.state === "none" && (
-              <div className="pl-6" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={() => setPicker(task.id, true)}
-                  className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-amber-600"
-                >
-                  <CalendarDays className="w-3 h-3" />
-                  Set due date
                 </button>
               </div>
             )}

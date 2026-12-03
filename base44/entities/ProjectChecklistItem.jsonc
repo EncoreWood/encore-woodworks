@@ -60,6 +60,19 @@
       "type": "string",
       "description": "Time of day this task is scheduled for on this project, as HH:MM (24-hour). Empty means no time of day."
     },
+    "meeting_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day a meeting for this task is scheduled on this project"
+    },
+    "meeting_time": {
+      "type": "string",
+      "description": "Time of day the task's meeting is scheduled for, as HH:MM (24-hour)"
+    },
+    "meeting_note": {
+      "type": "string",
+      "description": "Who / where / what the task's meeting is about"
+    },
     "notes": {
       "type": "string",
       "description": "Free-text notes for this task on this project, typed straight onto the task row."
