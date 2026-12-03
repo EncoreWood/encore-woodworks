@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { isTaskComplete } from "@/lib/projectChecklists";
 
 /** All active checklist stage templates (shared by every project). */
 export function useChecklistStages() {
@@ -13,7 +14,7 @@ export function useChecklistStages() {
   });
 }
 
-/** The checked-off rows for one project. */
+/** The saved rows for one project. */
 export function useProjectChecklistItems(projectId) {
   return useQuery({
     queryKey: ["checklistItems", projectId],
@@ -28,30 +29,48 @@ export function useProjectChecklistItems(projectId) {
   });
 }
 
-/** Check or uncheck a task for a project, creating its row on first check. */
-export function useToggleChecklistTask(projectId) {
+/** Every project's saved rows in one request — used by the project board cards. */
+export function useBoardChecklistItems() {
+  return useQuery({
+    queryKey: ["checklistItems", "board"],
+    queryFn: async () => {
+      const page = await base44.entities.ProjectChecklistItem.filter({}, { limit: 2000 });
+      return Array.isArray(page) ? page : page.items || [];
+    },
+  });
+}
+
+/**
+ * Save an answer for one task on one project. Creates the row on first answer,
+ * then stamps who/when once the task becomes complete.
+ */
+export function useSaveChecklistTask(projectId) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  return async ({ stage, task, item, nextDone }) => {
+  return async ({ stage, task, item, patch }) => {
     const who = user?.full_name || user?.email || "";
+    const merged = { ...(item || {}), ...patch };
+    const complete = isTaskComplete(task, merged);
+
+    const payload = {
+      project_id: projectId,
+      stage_id: stage.id,
+      task_key: task.id,
+      text: task.text,
+      done: complete,
+      value: merged.value || "",
+      files: merged.files || [],
+      subtasks_done: merged.subtasks_done || [],
+      done_by: complete ? item?.done_by || who : "",
+      done_at: complete ? item?.done_at || new Date().toISOString() : "",
+    };
+
     if (item) {
-      await base44.entities.ProjectChecklistItem.update(item.id, {
-        done: nextDone,
-        done_by: nextDone ? who : "",
-        done_at: nextDone ? new Date().toISOString() : "",
-      });
-    } else if (nextDone) {
-      await base44.entities.ProjectChecklistItem.create({
-        project_id: projectId,
-        stage_id: stage.id,
-        task_key: task.id,
-        text: task.text,
-        done: true,
-        done_by: who,
-        done_at: new Date().toISOString(),
-      });
+      await base44.entities.ProjectChecklistItem.update(item.id, payload);
+    } else {
+      await base44.entities.ProjectChecklistItem.create(payload);
     }
-    queryClient.invalidateQueries({ queryKey: ["checklistItems", projectId] });
+    queryClient.invalidateQueries({ queryKey: ["checklistItems"] });
   };
 }

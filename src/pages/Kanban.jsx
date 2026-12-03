@@ -27,6 +27,7 @@ import TimelineModal from "../components/projects/TimelineModal";
 import { BarChart3 } from "lucide-react";
 import { useProjectNotifications, countsFor } from "@/hooks/useProjectNotifications";
 import UnreadBadge from "@/components/projects/UnreadBadge";
+import ProjectStageChecklist from "@/components/projects/checklists/ProjectStageChecklist";
 
 const allStatusOptions = [
   { id: "inquiry", label: "Inquiry" },
@@ -646,6 +647,9 @@ export default function Kanban() {
                                              </div>
                                            </Card>
                                          </Link>
+                                         <div className="mt-2">
+                                           <ProjectStageChecklist project={project} />
+                                         </div>
                                          <div className="flex gap-1 mt-2 flex-wrap">
                                            <Button
                                              variant="outline"

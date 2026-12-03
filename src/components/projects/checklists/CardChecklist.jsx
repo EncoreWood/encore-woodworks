@@ -5,7 +5,7 @@ import StageTasks from "./StageTasks";
 import { stageProgress } from "@/lib/projectChecklists";
 
 /** Compact checklist for the stage a project is currently in, shown on its card. */
-export default function CardChecklist({ stage, items, onToggle }) {
+export default function CardChecklist({ stage, items, onSave, project }) {
   const [open, setOpen] = useState(true);
   const { done, total, pct } = stageProgress(stage, items);
 
@@ -36,7 +36,7 @@ export default function CardChecklist({ stage, items, onToggle }) {
 
       {open && (
         <div className="mt-2.5">
-          <StageTasks stage={stage} items={items} onToggle={onToggle} dense />
+          <StageTasks stage={stage} items={items} onSave={onSave} project={project} dense />
         </div>
       )}
     </div>

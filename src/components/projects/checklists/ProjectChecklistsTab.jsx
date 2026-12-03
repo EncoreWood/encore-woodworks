@@ -9,7 +9,7 @@ import StageEditorDialog from "./StageEditorDialog";
 import {
   useChecklistStages,
   useProjectChecklistItems,
-  useToggleChecklistTask,
+  useSaveChecklistTask,
 } from "@/hooks/useProjectChecklists";
 import {
   checklistProgress,
@@ -22,7 +22,7 @@ export default function ProjectChecklistsTab({ project, currentUser }) {
   const isAdmin = currentUser?.role === "admin";
   const { data: stages = [] } = useChecklistStages();
   const { data: items = [] } = useProjectChecklistItems(project.id);
-  const toggleTask = useToggleChecklistTask(project.id);
+  const saveTask = useSaveChecklistTask(project.id);
   const [showEditor, setShowEditor] = useState(false);
 
   const ordered = sortStages(stages);
@@ -115,7 +115,7 @@ export default function ProjectChecklistsTab({ project, currentUser }) {
               value={pct}
               className={`h-1.5 mb-3 ${complete ? "bg-emerald-100" : "bg-slate-100"}`}
             />
-            <StageTasks stage={stage} items={items} onToggle={toggleTask} />
+            <StageTasks stage={stage} items={items} onSave={saveTask} project={project} />
           </Card>
         );
       })}

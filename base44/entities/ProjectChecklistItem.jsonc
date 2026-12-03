@@ -16,20 +16,48 @@
     },
     "text": {
       "type": "string",
-      "description": "Task text snapshot at the time it was checked"
+      "description": "Task text snapshot at the time it was answered"
     },
     "done": {
       "type": "boolean",
       "default": false,
-      "description": "Whether the task is checked off for this project"
+      "description": "Whether the task is complete for this project"
+    },
+    "value": {
+      "type": "string",
+      "description": "Answer for dropdown, custom text, date and note tasks"
+    },
+    "files": {
+      "type": "array",
+      "description": "Files attached to a file task, kept in private storage",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "File name"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Private file uri, resolved with a signed URL when opened"
+          }
+        }
+      }
+    },
+    "subtasks_done": {
+      "type": "array",
+      "description": "IDs of the sub-tasks checked off for this project",
+      "items": {
+        "type": "string"
+      }
     },
     "done_by": {
       "type": "string",
-      "description": "Name of the person who checked it off"
+      "description": "Name of the person who completed it"
     },
     "done_at": {
       "type": "string",
-      "description": "ISO timestamp of when it was checked off"
+      "description": "ISO timestamp of when it was completed"
     }
   },
   "required": [

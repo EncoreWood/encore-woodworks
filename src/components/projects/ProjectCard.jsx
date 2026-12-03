@@ -16,9 +16,6 @@ import UnreadBadge from "@/components/projects/UnreadBadge";
 import TaskForm from "./TaskForm";
 import PickupItemForm from "../pickup/PickupItemForm";
 import TimelineModal from "./TimelineModal";
-import CardChecklist from "./checklists/CardChecklist";
-import { useChecklistStages, useProjectChecklistItems, useToggleChecklistTask } from "@/hooks/useProjectChecklists";
-import { stageForStatus } from "@/lib/projectChecklists";
 
 const statusConfig = {
   inquiry: { label: "Inquiry", color: "bg-slate-100 text-slate-700" },
@@ -60,12 +57,6 @@ export default function ProjectCard({ project }) {
   const priority = priorityConfig[project.priority] || priorityConfig.medium;
   const { data: notifData } = useProjectNotifications();
   const unread = countsFor(project, notifData);
-
-  // Stage checklist for the status this project is currently in
-  const { data: checklistStages = [] } = useChecklistStages();
-  const { data: checklistItems = [] } = useProjectChecklistItems(project.id);
-  const toggleChecklistTask = useToggleChecklistTask(project.id);
-  const checklistStage = stageForStatus(checklistStages, project.status);
 
   // Fetch tasks for this project
   const { data: installAppts = [] } = useQuery({
@@ -261,15 +252,6 @@ export default function ProjectCard({ project }) {
             <p className="text-xs text-slate-400">No tasks yet</p>
           )}
         </div>
-
-        {/* Stage checklist for the current stage */}
-        {checklistStage && (checklistStage.tasks || []).length > 0 && (
-          <CardChecklist
-            stage={checklistStage}
-            items={checklistItems}
-            onToggle={toggleChecklistTask}
-          />
-        )}
 
         {/* Rooms List */}
         {project.rooms && project.rooms.length > 0 && (

@@ -18,11 +18,50 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable task id, used to match a project's checked-off rows back to this task"
+            "description": "Stable task id, used to match a project's rows back to this task"
           },
           "text": {
             "type": "string",
             "description": "Task text, e.g. Confirm hardware order"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "check",
+              "dropdown",
+              "text",
+              "date",
+              "note",
+              "file"
+            ],
+            "default": "check",
+            "description": "How the task is completed: check = checkbox, dropdown = pick one option, text = type a custom answer, date = pick a date, note = write a note, file = attach files"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Choices offered by a dropdown task"
+          },
+          "subtasks": {
+            "type": "array",
+            "description": "Smaller steps inside this task; the task completes when all are checked",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "reminder_days": {
+            "type": "number",
+            "description": "Flag this task as due this many days before the project's estimated completion date"
           }
         }
       }

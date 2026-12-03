@@ -17,10 +17,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import TaskEditorRow from "./TaskEditorRow";
 import { PROJECT_STATUS_OPTIONS, statusLabel } from "@/lib/projectChecklists";
 
-const newId = () => `t_${Math.random().toString(36).slice(2, 9)}`;
+const newId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+
+const normalizeTask = (task) => ({
+  ...task,
+  type: task.type || "check",
+  options: task.options || [],
+  subtasks: task.subtasks || [],
+  reminder_days: task.reminder_days ?? null,
+});
 
 const blankDraft = (sortOrder) => ({
   id: null,
@@ -60,7 +69,7 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
       name: stage.name || "",
       status_key: stage.status_key || "",
       sort_order: stage.sort_order ?? 0,
-      tasks: (stage.tasks || []).map((t) => ({ ...t })),
+      tasks: (stage.tasks || []).map(normalizeTask),
     });
     setNewTask("");
   };
@@ -68,19 +77,33 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
   const addTask = () => {
     const text = newTask.trim();
     if (!text || !draft) return;
-    setDraft({ ...draft, tasks: [...draft.tasks, { id: newId(), text }] });
+    setDraft({
+      ...draft,
+      tasks: [
+        ...draft.tasks,
+        { id: newId("t"), text, type: "check", options: [], subtasks: [], reminder_days: null },
+      ],
+    });
     setNewTask("");
   };
 
-  const updateTask = (id, text) => {
+  const updateTask = (id, patch) => {
     setDraft({
       ...draft,
-      tasks: draft.tasks.map((t) => (t.id === id ? { ...t, text } : t)),
+      tasks: draft.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
     });
   };
 
   const removeTask = (id) => {
     setDraft({ ...draft, tasks: draft.tasks.filter((t) => t.id !== id) });
+  };
+
+  const moveTask = (index, direction) => {
+    const target = direction === "up" ? index - 1 : index + 1;
+    if (target < 0 || target >= draft.tasks.length) return;
+    const tasks = [...draft.tasks];
+    [tasks[index], tasks[target]] = [tasks[target], tasks[index]];
+    setDraft({ ...draft, tasks });
   };
 
   const save = async () => {
@@ -92,7 +115,18 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
         status_key: draft.status_key || "",
         tasks: draft.tasks
           .filter((t) => t.text.trim())
-          .map((t) => ({ id: t.id, text: t.text.trim() })),
+          .map((t) => ({
+            id: t.id,
+            text: t.text.trim(),
+            type: t.type || "check",
+            options: (t.options || []).filter((o) => o.trim()),
+            subtasks: (t.subtasks || [])
+              .filter((s) => s.text.trim())
+              .map((s) => ({ id: s.id, text: s.text.trim() })),
+            ...(t.reminder_days === "" || t.reminder_days == null
+              ? {}
+              : { reminder_days: Number(t.reminder_days) }),
+          })),
         sort_order: draft.sort_order ?? stages.length,
         active: true,
       };
@@ -130,7 +164,9 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{draft ? (draft.id ? "Edit Stage" : "New Stage") : "Checklist Stages"}</DialogTitle>
+          <DialogTitle>
+            {draft ? (draft.id ? "Edit Stage" : "New Stage") : "Checklist Stages"}
+          </DialogTitle>
         </DialogHeader>
 
         {!draft ? (
@@ -250,22 +286,16 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
                 {draft.tasks.length === 0 && (
                   <p className="text-xs text-slate-400 italic">No tasks yet.</p>
                 )}
-                {draft.tasks.map((task) => (
-                  <div key={task.id} className="flex items-center gap-2">
-                    <Input
-                      value={task.text}
-                      onChange={(e) => updateTask(task.id, e.target.value)}
-                      className="h-9 text-sm"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-slate-400 hover:text-red-600"
-                      onClick={() => removeTask(task.id)}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
+                {draft.tasks.map((task, index) => (
+                  <TaskEditorRow
+                    key={task.id}
+                    task={task}
+                    index={index}
+                    total={draft.tasks.length}
+                    onChange={(patch) => updateTask(task.id, patch)}
+                    onRemove={() => removeTask(task.id)}
+                    onMove={moveTask}
+                  />
                 ))}
                 <div className="flex items-center gap-2">
                   <Input
@@ -290,6 +320,9 @@ export default function StageEditorDialog({ open, onOpenChange, stages = [] }) {
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
+                <p className="text-[10px] text-slate-400">
+                  Use the chevron on a task for its type, options, sub-tasks and reminder.
+                </p>
               </div>
             </div>
 
