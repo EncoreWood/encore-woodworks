@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Sun, Smile, Meh, Frown, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -59,6 +60,7 @@ const RATINGS = [
 
 const emptyForm = () => ({
   day_rating: "",
+  pts_completed: "",
   reason: "",
   area_clean: true,
   area_notes: "",
@@ -186,6 +188,26 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
               );
             })}
           </div>
+        </div>
+
+        {/* Points completed */}
+        <div>
+          <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 block">
+            Pts completed
+          </Label>
+          <Input
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            value={form.pts_completed}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                pts_completed: e.target.value.replace(/[^0-9.]/g, ""),
+              }))
+            }
+            className="h-10 text-sm w-32"
+          />
         </div>
 
         {/* Reason */}

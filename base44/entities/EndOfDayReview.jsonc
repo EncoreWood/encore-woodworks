@@ -31,6 +31,10 @@
       ],
       "description": "Overall day rating. Null when the employee skipped the rating."
     },
+    "pts_completed": {
+      "type": "number",
+      "description": "Production points the employee says they completed that day, typed in on the End of Day Review"
+    },
     "reason": {
       "type": "string",
       "description": "Why was it good or bad?"

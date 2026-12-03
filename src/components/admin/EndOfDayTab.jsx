@@ -94,6 +94,12 @@ function ReviewCard({ review, onDelete, onArchive }) {
             <p className="text-slate-700">{review.last_cabinet}</p>
           </div>
         )}
+        {review.pts_completed != null && (
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-0.5">Pts Completed</p>
+            <p className="text-slate-700 font-semibold">{review.pts_completed}</p>
+          </div>
+        )}
         {review.reason && (
           <div className="sm:col-span-2">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-0.5">Why</p>

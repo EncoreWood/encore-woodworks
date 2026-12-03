@@ -76,6 +76,9 @@ export async function submitReview({ user, form, reports, now = new Date() }) {
     submitted_at: now.toISOString(),
     date,
     day_rating: form.day_rating || null,
+    pts_completed: form.pts_completed === "" || form.pts_completed == null
+      ? null
+      : Number(form.pts_completed),
     reason: form.reason.trim(),
     area_clean: form.area_clean,
     area_notes: form.area_clean ? "" : form.area_notes.trim(),
