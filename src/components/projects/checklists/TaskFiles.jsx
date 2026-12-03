@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
 
@@ -12,6 +12,7 @@ const isLink = (value) => /^https?:\/\//i.test(value || "");
 export default function TaskFiles({ files = [], onChange }) {
   const [uploading, setUploading] = useState(false);
   const [opening, setOpening] = useState(null);
+  const inputRef = useRef(null);
 
   const handleFiles = async (fileList) => {
     const list = Array.from(fileList || []);
@@ -68,24 +69,30 @@ export default function TaskFiles({ files = [], onChange }) {
         </div>
       ))}
 
-      <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-amber-700 cursor-pointer">
+      <button
+        type="button"
+        disabled={uploading}
+        onClick={() => inputRef.current?.click()}
+        className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-amber-700 disabled:opacity-60"
+      >
         {uploading ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
           <Paperclip className="w-3.5 h-3.5" />
         )}
         {uploading ? "Uploading…" : "Attach file"}
-        <input
-          type="file"
-          multiple
-          className="hidden"
-          disabled={uploading}
-          onChange={(e) => {
-            handleFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </label>
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        className="hidden"
+        disabled={uploading}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }

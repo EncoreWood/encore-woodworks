@@ -244,13 +244,7 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
             )}
 
             {hasInput && (
-              <div
-                className="pl-6"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-              >
+              <div className="pl-6" onClick={(e) => e.stopPropagation()}>
                 <TaskField
                   task={task}
                   item={item}
@@ -260,13 +254,7 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
             )}
 
             {task.type !== "file" && (fileOpen || taskFiles.length > 0) && (
-              <div
-                className="pl-6"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-              >
+              <div className="pl-6" onClick={(e) => e.stopPropagation()}>
                 <TaskFiles
                   files={taskFiles}
                   onChange={(next) => save(task, item, { files: next })}
