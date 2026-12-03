@@ -65,6 +65,29 @@ export default function Productivity() {
     queryFn: () => base44.entities.Struggle.list("-created_date", 500),
   });
 
+  const { data: adminNotes = [] } = useQuery({
+    queryKey: ["employeeProductivityNotes"],
+    queryFn: () => base44.entities.EmployeeProductivityNote.list("-updated_date", 300),
+  });
+
+  // One admin record per employee: update it when it exists, create it otherwise.
+  const saveAdminNote = async (employee, patch) => {
+    const existing = adminNotes.find((n) => n.employee_id === employee.id);
+    const payload = {
+      employee_id: employee.id,
+      employee_name: employee.full_name,
+      updated_by: currentUser?.full_name || currentUser?.email || "",
+      updated_at: new Date().toISOString(),
+      ...patch,
+    };
+    if (existing) {
+      await base44.entities.EmployeeProductivityNote.update(existing.id, payload);
+    } else {
+      await base44.entities.EmployeeProductivityNote.create(payload);
+    }
+    await queryClient.invalidateQueries({ queryKey: ["employeeProductivityNotes"] });
+  };
+
   const formRecords = {
     eod: eodReviews,
     mistake: mistakeReports,
@@ -164,6 +187,8 @@ export default function Productivity() {
                 range={range}
                 rangeName={rangeLabel(range)}
                 onAssign={openAssign}
+                adminNote={adminNotes.find((n) => n.employee_id === employee.id)}
+                onSaveAdmin={saveAdminNote}
               />
             ))}
           </div>

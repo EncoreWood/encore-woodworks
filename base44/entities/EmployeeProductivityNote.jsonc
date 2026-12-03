@@ -1,0 +1,69 @@
+{
+  "name": "EmployeeProductivityNote",
+  "type": "object",
+  "properties": {
+    "employee_id": {
+      "type": "string",
+      "description": "Employee this admin record belongs to"
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Employee name at the time of the note"
+    },
+    "phone_usage": {
+      "type": "string",
+      "enum": [
+        "excellent",
+        "good",
+        "okay",
+        "needs_work",
+        "poor"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "red",
+        "red"
+      ],
+      "description": "Admin's phone usage rating for this employee, best to worst. Empty means not rated."
+    },
+    "admin_notes": {
+      "type": "string",
+      "description": "Private admin notes about this employee. Admins only \u2014 never shown to the employee."
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Name or email of the admin who last updated this record"
+    },
+    "updated_at": {
+      "type": "string",
+      "description": "ISO timestamp of the last update"
+    }
+  },
+  "required": [
+    "employee_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

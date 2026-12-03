@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import EmployeeAdminPanel from "./EmployeeAdminPanel";
 import {
   completedInRange,
   completedStamp,
@@ -36,6 +37,8 @@ export default function EmployeeProductivityCard({
   range,
   rangeName,
   onAssign,
+  adminNote,
+  onSaveAdmin,
 }) {
   const [open, setOpen] = useState(false);
   const stats = productivityStats(tasks, range);
@@ -129,6 +132,13 @@ export default function EmployeeProductivityCard({
           {formInfo.eod} end of day in {rangeName.toLowerCase()}
         </span>
       </div>
+
+      {onSaveAdmin && (
+        <EmployeeAdminPanel
+          note={adminNote}
+          onSave={(patch) => onSaveAdmin(employee, patch)}
+        />
+      )}
 
       <button
         type="button"
