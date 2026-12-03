@@ -3,10 +3,12 @@ import { FileIcon, ExternalLink } from "lucide-react";
 import DxfViewer from "@/components/cad/DxfViewer";
 import GlbViewer from "@/components/cad/GlbViewer";
 import PdfViewer from "@/components/PdfViewer";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 export default function FileViewer({ file, className = "" }) {
   const [viewingDxf, setViewingDxf] = useState(false);
   const [viewingGlb, setViewingGlb] = useState(false);
+  const { openFilePreview } = useFilePreview();
 
   const getFileType = (url, name) => {
     const ext = (name || url).toLowerCase().split('.').pop();
@@ -22,7 +24,7 @@ export default function FileViewer({ file, className = "" }) {
   if (fileType === 'image') {
     return (
       <div className={className}>
-        <a href={file.url} target="_blank" rel="noopener noreferrer" className="block group">
+        <button type="button" onClick={() => openFilePreview(file)} className="block group w-full text-left">
           <img 
             src={file.url} 
             alt={file.name}
@@ -33,7 +35,7 @@ export default function FileViewer({ file, className = "" }) {
             <span className="flex-1 truncate">{file.name}</span>
             <ExternalLink className="w-3 h-3" />
           </div>
-        </a>
+        </button>
       </div>
     );
   }
@@ -89,17 +91,16 @@ export default function FileViewer({ file, className = "" }) {
   }
 
   return (
-    <a
-      href={file.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100 hover:border-amber-200 hover:bg-amber-50 transition-all group"
+    <button
+      type="button"
+      onClick={() => openFilePreview(file)}
+      className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100 hover:border-amber-200 hover:bg-amber-50 transition-all group w-full text-left"
     >
       <FileIcon className="w-5 h-5 text-slate-400 group-hover:text-amber-500" />
       <span className="flex-1 text-sm text-slate-700 group-hover:text-amber-700 truncate">
         {file.name}
       </span>
       <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-amber-500" />
-    </a>
+    </button>
   );
 }

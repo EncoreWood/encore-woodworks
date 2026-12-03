@@ -7,6 +7,7 @@ const getFileType = (url, name) => {
   const ext = (name || url || "").toLowerCase().split(".").pop();
   if (["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp"].includes(ext)) return "image";
   if (ext === "pdf") return "pdf";
+  if (["mp4", "mov", "webm", "m4v"].includes(ext)) return "video";
   return "other";
 };
 
@@ -33,26 +34,25 @@ export default function ProjectFilePreviewDialog({ file, onClose, elevated = fal
                   <PdfViewer url={file.url} continuous />
                 </div>
               )}
+              {fileType === "video" && (
+                <video src={file.url} controls className="max-h-full max-w-full" />
+              )}
               {fileType === "other" && (
                 <div className="text-center p-8">
                   <p className="text-sm text-slate-600 mb-3">
                     This file type can't be previewed here.
                   </p>
-                  <Button asChild className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5">
-                    <a href={file.url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="w-4 h-4" /> Open file
-                    </a>
+                  <Button
+                    onClick={() => window.open(file.url, "_blank", "noopener,noreferrer")}
+                    className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+                  >
+                    <ExternalLink className="w-4 h-4" /> Open file
                   </Button>
                 </div>
               )}
             </div>
 
             <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-white">
-              <Button asChild variant="outline" size="sm" className="gap-1.5">
-                <a href={file.url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="w-3.5 h-3.5" /> Open in new tab
-                </a>
-              </Button>
               <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5">
                 <a href={file.url} download={file.name}>
                   <Download className="w-3.5 h-3.5" /> Download

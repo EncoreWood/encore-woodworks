@@ -24,6 +24,7 @@ import usePacingTargets from "@/hooks/usePacingTargets";
 import { TabsContext } from "@/components/tabs/TabContext";
 import { TODAY_FOCUS_PATH } from "@/lib/todayScope";
 import WellDoneWidget from "@/components/meeting/WellDoneWidget";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import WeeklyTopicPopup from "@/components/meeting/WeeklyTopicPopup";
 import TodaysScheduleDropdown from "@/components/meeting/TodaysScheduleDropdown";
 import { format, addDays, subDays } from "date-fns";
@@ -46,6 +47,7 @@ const motivationalQuotes = [
 ];
 
 export default function MorningMeeting() {
+  const { openFilePreview } = useFilePreview();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showPresenterDialog, setShowPresenterDialog] = useState(false);
   const [presenterName, setPresenterName] = useState("");
@@ -885,7 +887,7 @@ export default function MorningMeeting() {
                               {pdfFiles.map((f, i) => (
                                 <button
                                   key={i}
-                                  onClick={() => window.open(f.url, "_blank", "noopener,noreferrer")}
+                                  onClick={() => openFilePreview(f)}
                                   className="flex items-center gap-1 text-xs text-red-600 hover:text-red-800 bg-red-50 border border-red-200 rounded px-2 py-1 hover:bg-red-100 transition-colors"
                                   title={f.name}
                                 >

@@ -36,20 +36,15 @@ export function SignedImage({ fileUri, alt = "", className = "", onClick }) {
   return <img src={url} alt={alt} className={className} onClick={onClick} />;
 }
 
-// Opens a privately-stored file in a new tab via a signed URL
+// Opens a privately-stored file in the in-app preview via a signed URL
 export function SignedFileLink({ fileUri, name, className = "" }) {
-  const open = async (e) => {
+  const open = (e) => {
     e.preventDefault();
-    try {
-      const url = await resolveSignedUrl(fileUri);
-      window.open(url, "_blank");
-    } catch (err) {
-      console.error("Failed to open file:", err);
-    }
+    window.dispatchEvent(new CustomEvent("encore:preview-file", { detail: { url: fileUri, name } }));
   };
   return (
-    <a href="#" onClick={open} className={className}>
+    <button type="button" onClick={open} className={className}>
       📎 {name}
-    </a>
+    </button>
   );
 }

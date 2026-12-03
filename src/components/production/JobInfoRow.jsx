@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileText, ClipboardList } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cardPoints } from "@/lib/cardPoints";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 function PdfPreviewTooltip({ url, visible, anchorRef }) {
   if (!visible || !anchorRef.current) return null;
@@ -34,6 +35,7 @@ function PdfPreviewTooltip({ url, visible, anchorRef }) {
 }
 
 function JobPacket({ item, index, getProjectColor, onPickup }) {
+  const { openFilePreview } = useFilePreview();
   const [hoveredFileIdx, setHoveredFileIdx] = useState(null);
   const [anchorRefs] = useState(() => ({}));
 
@@ -111,7 +113,7 @@ function JobPacket({ item, index, getProjectColor, onPickup }) {
                         ref={(el) => { ref.current = el; }}
                         onMouseEnter={() => setHoveredFileIdx(idx)}
                         onMouseLeave={() => setHoveredFileIdx(null)}
-                        onClick={(e) => { e.stopPropagation(); window.open(file.url, "_blank", "noopener,noreferrer"); }}
+                        onClick={(e) => { e.stopPropagation(); openFilePreview(file); }}
                         className="flex items-center gap-1 px-1.5 py-1 bg-red-50 border border-red-200 rounded cursor-pointer hover:bg-red-100 transition-colors"
                       >
                         <FileText className="w-3 h-3 text-red-500 flex-shrink-0" />

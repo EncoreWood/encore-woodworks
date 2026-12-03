@@ -2,6 +2,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronUp, ArrowRight, FileText } from "lucide-react";
 import ProductionCard from "@/components/production/ProductionCard";
 import { useOpenPdfTab } from "@/hooks/useOpenPdfTab";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import RoomInfoIcon from "@/components/production/RoomInfoIcon";
 import StageChip from "@/components/production/StageChip";
 import { cardPts } from "@/lib/roomPts";
@@ -23,6 +24,7 @@ const TYPE_LABELS = {
  */
 export default function RoomCardTile({ item, expanded, onToggleExpand, checked, onToggleCheck, onSend, cardProps }) {
   const openPdfTab = useOpenPdfTab();
+  const { openFilePreview } = useFilePreview();
 
   const staged = !item.stage;
   const pts = cardPts(item);
@@ -112,7 +114,7 @@ export default function RoomCardTile({ item, expanded, onToggleExpand, checked, 
               onClick={(e) => {
                 e.stopPropagation();
                 if (isPdf) openPdfTab(firstFile, item);
-                else window.open(firstFile.url, "_blank", "noopener,noreferrer");
+                else openFilePreview(firstFile);
               }}
               className="flex items-center justify-center gap-1 w-full min-w-0 h-6 px-1.5 rounded border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
               title={firstFile.name}

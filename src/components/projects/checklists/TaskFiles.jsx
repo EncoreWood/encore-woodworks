@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
-
-/** True when the stored value is already a link rather than a private file uri. */
-const isLink = (value) => /^https?:\/\//i.test(value || "");
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 /**
  * Attach files to a file task. Uploads are public so the same file can also be
@@ -11,8 +9,8 @@ const isLink = (value) => /^https?:\/\//i.test(value || "");
  */
 export default function TaskFiles({ files = [], onChange }) {
   const [uploading, setUploading] = useState(false);
-  const [opening, setOpening] = useState(null);
   const inputRef = useRef(null);
+  const { openFilePreview } = useFilePreview();
 
   const handleFiles = async (fileList) => {
     const list = Array.from(fileList || []);
@@ -30,21 +28,7 @@ export default function TaskFiles({ files = [], onChange }) {
     }
   };
 
-  const openFile = async (file) => {
-    if (isLink(file.uri)) {
-      window.open(file.uri, "_blank", "noopener");
-      return;
-    }
-    setOpening(file.uri);
-    try {
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
-        file_uri: file.uri,
-      });
-      window.open(signed_url, "_blank", "noopener");
-    } finally {
-      setOpening(null);
-    }
-  };
+  const openFile = (file) => openFilePreview({ url: file.uri, name: file.name });
 
   return (
     <div className="space-y-1.5">
@@ -58,7 +42,6 @@ export default function TaskFiles({ files = [], onChange }) {
           >
             {file.name}
           </button>
-          {opening === file.uri && <Loader2 className="w-3 h-3 animate-spin text-slate-400" />}
           <button
             type="button"
             onClick={() => onChange(files.filter((f) => f.uri !== file.uri))}

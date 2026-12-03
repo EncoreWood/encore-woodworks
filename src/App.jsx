@@ -48,6 +48,7 @@ import MyProfile from './pages/MyProfile';
 import PdfViewer from './pages/PdfViewer';
 import TabShell from './components/tabs/TabShell';
 import AppUpdateWatcher from '@/components/AppUpdateWatcher';
+import { FilePreviewProvider } from '@/components/files/FilePreviewProvider';
 
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -127,7 +128,11 @@ const AuthenticatedApp = () => {
   }
 
   // Render the app inside browser-style tabs
-  return <TabShell RouteView={TabRouteView} LayoutWrapper={LayoutWrapper} />;
+  return (
+    <FilePreviewProvider>
+      <TabShell RouteView={TabRouteView} LayoutWrapper={LayoutWrapper} />
+    </FilePreviewProvider>
+  );
 };
 
 

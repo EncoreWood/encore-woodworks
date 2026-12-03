@@ -20,6 +20,7 @@ import DxfViewer from "@/components/cad/DxfViewer";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import SketchPad from "@/components/production/SketchPad";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import RoomFilesModal from "@/components/production/RoomFilesModal";
 import { useOpenPdfTab } from "@/hooks/useOpenPdfTab";
 import { cardPoints } from "@/lib/cardPoints";
@@ -68,6 +69,7 @@ export default function ProductionCard({
   onOpenRoomInfo,        // called with item to open the combined room workspace for its room
 }) {
   const [showGlb, setShowGlb] = useState(false);
+  const { openFilePreview } = useFilePreview();
   const [showCardGlb, setShowCardGlb] = useState(false);
   const [showSketch, setShowSketch] = useState(false);
   // { title, subtitle, body } for the note reader dialog (card note or misc sub-item note)
@@ -499,7 +501,7 @@ export default function ProductionCard({
               return (
                 <button
                   key={i}
-                  onClick={(e) => { e.stopPropagation(); if (isViewable) setViewingCad(f); else window.open(f.url, "_blank"); }}
+                  onClick={(e) => { e.stopPropagation(); if (isViewable) setViewingCad(f); else openFilePreview(f); }}
                   className="flex items-center gap-1 text-[10px] bg-cyan-50 border border-cyan-200 text-cyan-700 rounded px-1.5 py-0 hover:bg-cyan-100 transition-colors"
                   title={f.name}
                 >

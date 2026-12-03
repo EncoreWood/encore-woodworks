@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FileText } from "lucide-react";
 import CutlistFilesDialog from "@/components/production/CutlistFilesDialog";
 import { cardPoints } from "@/lib/cardPoints";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 /**
  * Compact stand-in for a card's stacked file rows: one Cutlist button, the PTS
@@ -14,6 +15,7 @@ export default function CutlistRow({
   onOpenPdf,
 }) {
   const [showPicker, setShowPicker] = useState(false);
+  const { openFilePreview } = useFilePreview();
 
   const files = (item.files || [])
     .map((file, idx) => ({ file, idx }))
@@ -30,7 +32,7 @@ export default function CutlistRow({
     const isPdf = /\.pdf($|\?)/i.test(file.url);
     if (isPdf && onAnnotate) return onAnnotate(item, idx);
     if (isPdf && onOpenPdf) return onOpenPdf(file);
-    window.open(file.url, "_blank");
+    openFilePreview(file);
   };
 
   const onCutlistClick = (e) => {

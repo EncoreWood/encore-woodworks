@@ -12,8 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FileText, Plus, Trash2, Search, Upload, Download, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 export default function EncoreDocs() {
+  const { openFilePreview } = useFilePreview();
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [showUploadDialog, setShowUploadDialog] = useState(false);
@@ -209,7 +211,7 @@ export default function EncoreDocs() {
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
-                      onClick={() => window.open(doc.file_url, "_blank")}
+                      onClick={() => openFilePreview({ url: doc.file_url, name: doc.name })}
                       title="Open"
                     >
                       <ExternalLink className="w-4 h-4" />

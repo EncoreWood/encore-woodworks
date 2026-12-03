@@ -12,6 +12,7 @@ import PickupItemForm from "../components/pickup/PickupItemForm";
 import { cn } from "@/lib/utils";
 import { getPickupCardStyle } from "@/lib/pickupCardStyle";
 import { computeTotalPoints } from "@/lib/cardPoints";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 // Bridge MissingItem.status <-> the unified stage vocabulary so missing-item
 // reports (created from the production board) appear in this single list as
@@ -100,6 +101,7 @@ const priorityConfig = {
 };
 
 export default function PickupList() {
+  const { openFilePreview } = useFilePreview();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -582,7 +584,7 @@ export default function PickupList() {
                                             );
                                             return (
                                               <button key={idx}
-                                                onClick={() => window.open(file.url, "_blank", "noopener,noreferrer")}
+                                                onClick={() => openFilePreview(file)}
                                                 className="flex items-center gap-2 text-xs text-amber-600 hover:text-amber-800 underline">
                                                 <FileText className="w-3 h-3 text-red-500 flex-shrink-0" />
                                                 {file.name}

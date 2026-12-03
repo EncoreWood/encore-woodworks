@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Plus, Edit, Trash2, Package, Upload, X } from "lucide-react";
 import { format } from "date-fns";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
 
 const statusConfig = {
   pending: { label: "Pending", color: "bg-gray-100 text-gray-800" },
@@ -32,6 +33,7 @@ const statusConfig = {
 };
 
 export default function PurchaseOrders() {
+  const { openFilePreview } = useFilePreview();
   const [showDialog, setShowDialog] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -350,7 +352,7 @@ export default function PurchaseOrders() {
                                 variant="ghost"
                                 size="sm"
                                 className="flex-1 h-8 text-xs text-green-600"
-                                onClick={() => window.open(order.invoice_file, "_blank")}
+                                onClick={() => openFilePreview({ url: order.invoice_file, name: "Invoice" })}
                               >
                                 View Invoice
                               </Button>
