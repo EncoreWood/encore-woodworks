@@ -9,10 +9,12 @@ import EmployeeProductivityCard from "@/components/productivity/EmployeeProducti
 import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import {
   RANGE_OPTIONS,
+  eodReviewsForEmployee,
   formStats,
   formsForEmployee,
   leanFinishedInRange,
   leanProjectsFor,
+  mistakesForEmployee,
   productivityStats,
   rangeLabel,
   tasksForEmployee,
@@ -184,6 +186,8 @@ export default function Productivity() {
                 tasks={tasksForEmployee(tasks, employee)}
                 leanProjects={leanProjectsFor(leanRecords, employee)}
                 forms={formsForEmployee(formRecords, employee)}
+                eodReviews={eodReviewsForEmployee(eodReviews, employee)}
+                mistakes={mistakesForEmployee(mistakeReports, employee)}
                 range={range}
                 rangeName={rangeLabel(range)}
                 onAssign={openAssign}

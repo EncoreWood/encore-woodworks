@@ -15,13 +15,17 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import EmployeeAdminPanel from "./EmployeeAdminPanel";
+import ChecklistSummary from "./ChecklistSummary";
+import MistakesList from "./MistakesList";
 import {
+  checklistStats,
   completedInRange,
   completedStamp,
   formStats,
   formsInRange,
   isOpen,
   leanFinishedInRange,
+  mistakesInRange,
   productivityStats,
 } from "@/lib/productivity";
 
@@ -34,6 +38,8 @@ export default function EmployeeProductivityCard({
   tasks,
   leanProjects,
   forms = [],
+  eodReviews = [],
+  mistakes = [],
   range,
   rangeName,
   onAssign,
@@ -43,6 +49,8 @@ export default function EmployeeProductivityCard({
   const [open, setOpen] = useState(false);
   const stats = productivityStats(tasks, range);
   const formInfo = formStats(forms, range);
+  const checklist = checklistStats(eodReviews, range);
+  const rangeMistakes = mistakesInRange(mistakes, range);
   const filledForms = formsInRange(forms, range).sort(
     (a, b) => new Date(b.stamp) - new Date(a.stamp)
   );
@@ -133,6 +141,12 @@ export default function EmployeeProductivityCard({
         </span>
       </div>
 
+      <ChecklistSummary
+        stats={checklist}
+        mistakeCount={rangeMistakes.length}
+        rangeName={rangeName}
+      />
+
       {onSaveAdmin && (
         <EmployeeAdminPanel
           note={adminNote}
@@ -154,7 +168,8 @@ export default function EmployeeProductivityCard({
           {doneTasks.length === 0 &&
             openTasks.length === 0 &&
             filledForms.length === 0 &&
-            finishedLean.length === 0 && (
+            finishedLean.length === 0 &&
+            rangeMistakes.length === 0 && (
               <p className="text-xs text-slate-400 italic">Nothing logged yet.</p>
             )}
 
@@ -236,6 +251,8 @@ export default function EmployeeProductivityCard({
               ))}
             </>
           )}
+
+          <MistakesList mistakes={rangeMistakes} />
         </div>
       )}
     </Card>

@@ -128,3 +128,53 @@ export function formStats(forms, key) {
     struggles: count("struggle"),
   };
 }
+
+/* ---- End of Day daily checklist ---- */
+
+/** Every End of Day Review one employee submitted. */
+export function eodReviewsForEmployee(reviews, employee) {
+  if (!employee) return [];
+  const email = (employee.email || employee.user_email || "").toLowerCase();
+  return reviews.filter(
+    (r) =>
+      (email && (r.submitted_by_email || "").toLowerCase() === email) ||
+      (!!employee.full_name && r.submitted_by === employee.full_name)
+  );
+}
+
+/** How many reviews in the range ticked each daily habit. */
+export function checklistStats(reviews, key) {
+  const inRange = reviews.filter((r) =>
+    withinRange(parseStamp(r.date || r.submitted_at || r.created_date), key)
+  );
+  const count = (field) => inRange.filter((r) => !!r[field]).length;
+  return {
+    reviews: inRange.length,
+    lean: count("lean_improvement_time"),
+    productive: count("stayed_productive"),
+    clean: count("area_clean"),
+  };
+}
+
+/* ---- Mistakes from the Mistake Report ---- */
+
+/** Mistake reports an employee submitted, newest first. */
+export function mistakesForEmployee(reports, employee) {
+  if (!employee) return [];
+  const email = (employee.email || employee.user_email || "").toLowerCase();
+  return reports.filter(
+    (r) =>
+      (email && (r.submitted_by_email || "").toLowerCase() === email) ||
+      (!!employee.full_name && r.submitted_by === employee.full_name)
+  );
+}
+
+export function mistakesInRange(reports, key) {
+  return reports
+    .filter((r) => withinRange(parseStamp(r.date || r.created_date), key))
+    .sort(
+      (a, b) =>
+        (parseStamp(b.date || b.created_date) || 0) -
+        (parseStamp(a.date || a.created_date) || 0)
+    );
+}
