@@ -9,7 +9,9 @@ const STYLES = {
 };
 
 /** Letter grade badge for one employee's productivity. */
-export default function GradeBadge({ grade, score }) {
+export default function GradeBadge({ grade, score, size = "md" }) {
+  const small = size === "sm";
+
   return (
     <div
       title={
@@ -18,12 +20,20 @@ export default function GradeBadge({ grade, score }) {
           : `Grade ${grade} · ${score}% of tasks, daily checklist and reviews`
       }
       className={cn(
-        "w-10 h-10 rounded-lg border flex flex-col items-center justify-center flex-shrink-0",
+        "rounded-lg border flex flex-col items-center justify-center flex-shrink-0",
+        small ? "w-9 h-9" : "w-10 h-10",
         STYLES[grade] || STYLES.A
       )}
     >
-      <span className="text-base font-bold leading-none">{grade}</span>
-      <span className="text-[8px] uppercase tracking-wide opacity-80 mt-0.5">{score}%</span>
+      <span className={cn("font-bold leading-none", small ? "text-sm" : "text-base")}>{grade}</span>
+      <span
+        className={cn(
+          "uppercase tracking-wide opacity-80 mt-0.5",
+          small ? "text-[7px]" : "text-[8px]"
+        )}
+      >
+        {score}%
+      </span>
     </div>
   );
 }

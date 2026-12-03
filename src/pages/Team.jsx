@@ -11,7 +11,13 @@ import EmployeeDetailsDialog from "../components/team/EmployeeDetailsDialog";
 import EmployeeForm from "../components/team/EmployeeForm";
 import AssignTaskDialog from "../components/team/AssignTaskDialog";
 import MyProfileView from "../components/team/MyProfileView";
-import { productivityStats, tasksForEmployee } from "@/lib/productivity";
+import {
+  checklistStats,
+  eodReviewsForEmployee,
+  gradeFor,
+  productivityStats,
+  tasksForEmployee,
+} from "@/lib/productivity";
 import { toast } from "sonner";
 
 export default function Team() {
@@ -62,6 +68,25 @@ export default function Team() {
     queryKey: ["productivityTasks"],
     queryFn: () => base44.entities.Task.list("-created_date", 500)
   });
+
+  const { data: eodReviews = [] } = useQuery({
+    queryKey: ["eodReviews"],
+    queryFn: () => base44.entities.EndOfDayReview.list("-date", 1000)
+  });
+
+  // This week's productivity, daily checklist and A–F grade for one employee
+  const productivityFor = (employee) => {
+    const stats = productivityStats(tasksForEmployee(productivityTasks, employee), "week");
+    const checklist = checklistStats(eodReviewsForEmployee(eodReviews, employee), "week");
+    const grade = gradeFor({
+      tasksDone: stats.done,
+      tasksOpen: stats.open,
+      reviews: checklist.reviews,
+      checklistTicks: checklist.lean + checklist.productive + checklist.clean,
+      key: "week",
+    });
+    return { stats, checklist, grade };
+  };
 
   const { data: presenters = [] } = useQuery({
     queryKey: ["presenters"],
@@ -261,6 +286,8 @@ export default function Team() {
     }
   };
 
+  const viewingProductivity = viewingEmployee ? productivityFor(viewingEmployee) : null;
+
   if (isLoading || currentUser === undefined) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -369,7 +396,8 @@ export default function Team() {
             const employeeTasks = tasks.filter(task => task.assignee === employee.full_name && !task.completed);
             const employeePresentations = presenters.filter(p => p.presenter_name === employee.full_name);
             const employeeCleanings = bathroomCleanings.filter(c => c.assigned_to?.includes(employee.full_name));
-            
+            const { stats: productivity, grade } = productivityFor(employee);
+
             return (
               <EmployeeCard
                 key={employee.id}
@@ -377,7 +405,8 @@ export default function Team() {
                 tasks={employeeTasks}
                 presentations={employeePresentations}
                 cleanings={employeeCleanings}
-                productivity={productivityStats(tasksForEmployee(productivityTasks, employee), "week")}
+                productivity={productivity}
+                grade={grade}
                 onClick={() => {
                   setViewingEmployee(employee);
                   setShowEmployeeDetails(true);
@@ -534,6 +563,9 @@ export default function Team() {
           tasks={tasks}
           presenters={presenters}
           bathroomCleanings={bathroomCleanings}
+          productivity={viewingProductivity?.stats || null}
+          checklist={viewingProductivity?.checklist || null}
+          grade={viewingProductivity?.grade || null}
           onEdit={handleEdit}
           onAssignTask={handleAssignTask}
           onArchive={(emp) => {

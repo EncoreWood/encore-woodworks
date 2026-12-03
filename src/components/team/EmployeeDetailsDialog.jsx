@@ -14,12 +14,11 @@ import {
 } from "lucide-react";
 import EmployeeReviewViewer from "./EmployeeReviewViewer";
 import EmployeePtoDialog from "./EmployeePtoDialog";
+import EmployeeBreakdown from "./EmployeeBreakdown";
 import TrainingResultDetailDialog from "@/components/trainings/TrainingResultDetailDialog";
+import { SKILL_AREAS, SKILL_LABELS } from "./skillLevels";
 
-const SKILL_AREAS = ["Office", "Cut", "Face Frame", "Spray", "Build", "Install", "Custom"];
-const SKILL_LABELS = ["No experience", "Beginner", "Basic", "Competent", "Advanced", "Expert"];
-
-export default function EmployeeDetailsDialog({ open, onOpenChange, employee, tasks = [], presenters = [], bathroomCleanings = [], onEdit, onAssignTask, onArchive, archivePending }) {
+export default function EmployeeDetailsDialog({ open, onOpenChange, employee, tasks = [], presenters = [], bathroomCleanings = [], productivity = null, checklist = null, grade = null, onEdit, onAssignTask, onArchive, archivePending }) {
   const navigate = usePaneNavigate();
   const queryClient = useQueryClient();
   const [notesDraft, setNotesDraft] = useState("");
@@ -30,9 +29,11 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
   const [viewingResult, setViewingResult] = useState(null);
   const [showPto, setShowPto] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [tab, setTab] = useState("details");
 
   useEffect(() => {
     if (open && employee) {
+      setTab("details");
       setNotesDraft(employee.notes || "");
       setNotesEditing(false);
       setSkills(SKILL_AREAS.map(a => ({ area: a, level: employee.skill_levels?.find(s => s.area === a)?.level ?? 0 })));
@@ -146,6 +147,34 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
           <DialogHeader>
             <DialogTitle>Employee Details</DialogTitle>
           </DialogHeader>
+          <div className="flex gap-1 border-b border-slate-200">
+            {[
+              { key: "details", label: "Details" },
+              { key: "breakdown", label: "Breakdown" },
+            ].map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`px-4 py-2 text-sm font-medium -mb-px border-b-2 transition-colors ${
+                  tab === t.key
+                    ? "border-amber-600 text-amber-700"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "breakdown" ? (
+            <EmployeeBreakdown
+              employee={employee}
+              timeEntries={timeEntries}
+              productivity={productivity}
+              checklist={checklist}
+              grade={grade}
+            />
+          ) : (
           <div className="space-y-6">
             {/* Profile Section */}
             <div className="flex items-start gap-4">
@@ -605,6 +634,7 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
               )}
             </div>
           </div>
+          )}
         </DialogContent>
       </Dialog>
 
