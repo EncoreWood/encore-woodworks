@@ -11,9 +11,8 @@ import {
 } from "lucide-react";
 import ImageAnnotator from "./ImageAnnotator";
 import PDFAnnotator from "@/components/production/PDFAnnotator";
-import { combineFilesToPdf } from "@/lib/combineFilesToPdf";
 import { useFilePreview } from "@/components/files/FilePreviewProvider";
-import { useToast } from "@/components/ui/use-toast";
+import CombineMeasurementsDialog from "./CombineMeasurementsDialog";
 
 const AUTO_SAVE_DELAY = 2500; // ms
 const VIDEO_EXTENSIONS = ["mp4", "mov", "webm", "m4v", "avi", "mkv"];
@@ -91,10 +90,8 @@ export default function JobMeasurementsTab({ project }) {
   const queryClient = useQueryClient();
   const projectId = project.id;
   const { openFilePreview } = useFilePreview();
-  const { toast } = useToast();
 
-  const [combining, setCombining] = useState(false);
-  const [combineProgress, setCombineProgress] = useState("");
+  const [showCombine, setShowCombine] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [savingId, setSavingId] = useState(null);
   const [lastSaved, setLastSaved] = useState(null);
@@ -272,39 +269,6 @@ export default function JobMeasurementsTab({ project }) {
     await deleteMutation.mutateAsync(id);
   };
 
-  // Combine every measurement photo and PDF into one downloadable PDF.
-  // Videos and files that can't be rendered are skipped.
-  const handleCombine = async () => {
-    if (combining || measurements.length === 0) return;
-    setCombining(true);
-    setCombineProgress(`1/${measurements.length}`);
-    try {
-      const items = measurements.map(m => ({ name: m.file_name, url: m.file_url }));
-      const { blob, pages, skipped } = await combineFilesToPdf(items, {
-        onProgress: ({ index, total }) => setCombineProgress(`${index}/${total}`),
-      });
-      if (!blob) {
-        toast({ title: "Nothing to combine", description: "These files could not be turned into a PDF.", variant: "destructive" });
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${project.project_name || "Project"} - Job Measurements.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      toast({
-        title: "Combined PDF ready",
-        description: `${pages} page${pages === 1 ? "" : "s"} downloaded${skipped ? ` · ${skipped} file${skipped === 1 ? "" : "s"} skipped` : ""}.`,
-      });
-    } finally {
-      setCombining(false);
-      setCombineProgress("");
-    }
-  };
-
   const formatLastSaved = (date) => {
     if (!date) return null;
     const diff = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -341,24 +305,15 @@ export default function JobMeasurementsTab({ project }) {
             Save All
           </Button>
           <Button
-            onClick={handleCombine}
-            disabled={combining || measurements.length === 0}
+            onClick={() => setShowCombine(true)}
+            disabled={measurements.length === 0}
             size="sm"
             variant="outline"
             className="gap-1.5 min-h-[40px] border-slate-300 text-slate-700 hover:bg-slate-50"
-            title="Combine all files into one PDF"
+            title="Choose files to combine into one PDF"
           >
-            {combining ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                {combineProgress || "Combining..."}
-              </>
-            ) : (
-              <>
-                <Files className="w-4 h-4" />
-                Combine to PDF
-              </>
-            )}
+            <Files className="w-4 h-4" />
+            Combine to PDF
           </Button>
           <label className="cursor-pointer">
             <input
@@ -466,6 +421,13 @@ export default function JobMeasurementsTab({ project }) {
           hideDownload={false}
         />
       )}
+
+      <CombineMeasurementsDialog
+        open={showCombine}
+        onOpenChange={setShowCombine}
+        measurements={measurements}
+        projectName={project.project_name}
+      />
     </div>
   );
 }
