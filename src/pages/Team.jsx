@@ -11,6 +11,7 @@ import EmployeeDetailsDialog from "../components/team/EmployeeDetailsDialog";
 import EmployeeForm from "../components/team/EmployeeForm";
 import AssignTaskDialog from "../components/team/AssignTaskDialog";
 import MyProfileView from "../components/team/MyProfileView";
+import { productivityStats, tasksForEmployee } from "@/lib/productivity";
 import { toast } from "sonner";
 
 export default function Team() {
@@ -55,6 +56,11 @@ export default function Team() {
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks"],
     queryFn: () => base44.entities.MeetingTask.list("-date")
+  });
+
+  const { data: productivityTasks = [] } = useQuery({
+    queryKey: ["productivityTasks"],
+    queryFn: () => base44.entities.Task.list("-created_date", 500)
   });
 
   const { data: presenters = [] } = useQuery({
@@ -371,6 +377,7 @@ export default function Team() {
                 tasks={employeeTasks}
                 presentations={employeePresentations}
                 cleanings={employeeCleanings}
+                productivity={productivityStats(tasksForEmployee(productivityTasks, employee), "week")}
                 onClick={() => {
                   setViewingEmployee(employee);
                   setShowEmployeeDetails(true);

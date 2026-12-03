@@ -30,6 +30,7 @@ function RoleBasedHome() {
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Admin from './pages/Admin';
 import BillingTracker from './pages/BillingTracker';
+import Productivity from './pages/Productivity';
 import ArchivedProjects from './pages/ArchivedProjects';
 import StrugglesSolutions from './pages/StrugglesSolutions';
 import ProductionPlanning from './pages/ProductionPlanning';
@@ -66,6 +67,7 @@ const TabRouteView = ({ location }) => (
     ))}
     <Route path="/Admin" element={<Admin />} />
     <Route path="/BillingTracker" element={<BillingTracker />} />
+    <Route path="/Productivity" element={<Productivity />} />
     <Route path="/ArchivedProjects" element={<ArchivedProjects />} />
     <Route path="/StrugglesSolutions" element={<StrugglesSolutions />} />
     <Route path="/ProductionPlanning" element={<ProductionPlanning />} />

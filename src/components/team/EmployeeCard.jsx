@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, Users, Mail, Phone, Briefcase, Calendar, Cake, Pencil, ListTodo, ShieldCheck, FileText, Paperclip, Archive, ArchiveRestore } from "lucide-react";
+import { User, Users, Mail, Phone, Briefcase, Calendar, Cake, Pencil, ListTodo, ShieldCheck, FileText, Paperclip, Archive, ArchiveRestore, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
 
 const departmentColors = {
@@ -12,7 +12,7 @@ const departmentColors = {
   management: "bg-amber-100 text-amber-700"
 };
 
-export default function EmployeeCard({ employee, tasks = [], presentations = [], cleanings = [], onClick, onEdit, onAssignTask, onArchive }) {
+export default function EmployeeCard({ employee, tasks = [], presentations = [], cleanings = [], productivity = null, onClick, onEdit, onAssignTask, onArchive }) {
   const upcomingItems = [
     ...tasks.slice(0, 2).map(t => ({ type: 'task', data: t })),
     ...presentations.slice(0, 1).map(p => ({ type: 'presentation', data: p })),
@@ -111,6 +111,28 @@ export default function EmployeeCard({ employee, tasks = [], presentations = [],
             </Badge>
           )}
         </div>
+
+        {productivity && (
+          <div className="pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1 text-slate-500">
+                <TrendingUp className="w-3 h-3 text-amber-600" />
+                This week
+              </span>
+              <span className="font-semibold text-slate-800">{productivity.done} done</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              <span className="text-[11px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">
+                {productivity.open} open
+              </span>
+              {productivity.overdue > 0 && (
+                <span className="text-[11px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full">
+                  {productivity.overdue} overdue
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="pt-3 border-t border-slate-100 space-y-1">
           {employee.hire_date && (
