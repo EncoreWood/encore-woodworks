@@ -76,7 +76,7 @@ export default function TaskEditorRow({ task, index, total, onChange, onRemove, 
             {taskTypeLabel(type)}
           </span>
           {subtasks.length > 0 && <span>{subtasks.length} sub-tasks</span>}
-          {task.reminder_days ? <span>remind {task.reminder_days}d before due</span> : null}
+          {task.reminder_days ? <span>due {task.reminder_days}d before project due</span> : null}
         </div>
       )}
 
@@ -184,7 +184,7 @@ export default function TaskEditorRow({ task, index, total, onChange, onRemove, 
           </div>
 
           <div>
-            <Label className="text-xs">Reminder</Label>
+            <Label className="text-xs">Due date</Label>
             <div className="flex items-center gap-2 mt-1">
               <Input
                 type="number"
@@ -200,6 +200,10 @@ export default function TaskEditorRow({ task, index, total, onChange, onRemove, 
               />
               <span className="text-xs text-slate-500">days before the project's due date</span>
             </div>
+            <p className="text-[10px] text-slate-400 mt-1">
+              Shows as due on every project that far ahead of its completion date. Each project
+              can also set its own due date on the task.
+            </p>
           </div>
         </div>
       )}

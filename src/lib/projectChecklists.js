@@ -1,4 +1,5 @@
 // Helpers for project stage checklists (stage templates + per-project answers).
+import { format } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 
 export const PROJECT_STATUS_OPTIONS = [
@@ -19,7 +20,6 @@ export const TASK_TYPES = [
   { value: "check", label: "Checkbox" },
   { value: "dropdown", label: "Dropdown" },
   { value: "text", label: "Custom text" },
-  { value: "date", label: "Date picker" },
   { value: "note", label: "Note" },
   { value: "file", label: "File attachment" },
 ];
@@ -57,7 +57,6 @@ export function isTaskComplete(task, item) {
   switch (task?.type) {
     case "dropdown":
     case "text":
-    case "date":
     case "note":
       return !!String(item.value || "").trim();
     case "file":
@@ -81,12 +80,48 @@ export function reminderDate(task, project) {
   return due;
 }
 
-export function isReminderDue(task, project, item) {
-  const date = reminderDate(task, project);
-  if (!date || isTaskComplete(task, item)) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return date <= today;
+const startOfDay = (value) => {
+  const d = new Date(value);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+/** When this task is due on this project: its own date, else the template's lead time. */
+export function dueDateFor(task, project, item) {
+  if (item?.due_date) return parseDate(item.due_date);
+  return reminderDate(task, project);
+}
+
+export const formatShortDate = (value) => {
+  if (!value) return "";
+  const d = value instanceof Date ? value : parseDate(value);
+  return isNaN(d) ? "" : format(d, "MMM d");
+};
+
+/**
+ * Where a task stands against its due date.
+ * state: none | later | soon | today | overdue | done
+ */
+export function dueState(task, project, item) {
+  if (isTaskComplete(task, item)) return { state: "done", due: null, days: null };
+  const due = dueDateFor(task, project, item);
+  if (!due || isNaN(due)) return { state: "none", due: null, days: null };
+  const days = Math.round((startOfDay(due) - startOfDay(new Date())) / 86400000);
+  if (days < 0) return { state: "overdue", due, days };
+  if (days === 0) return { state: "today", due, days };
+  if (days <= 2) return { state: "soon", due, days };
+  return { state: "later", due, days };
+}
+
+export const isTaskUrgent = (state) =>
+  state === "overdue" || state === "today" || state === "soon";
+
+/** How many of a stage's tasks are past due on this project. */
+export function overdueCount(stage, items, project) {
+  return (stage?.tasks || []).filter((task) => {
+    const item = findChecklistItem(items, stage.id, task.id);
+    return dueState(task, project, item).state === "overdue";
+  }).length;
 }
 
 export function stageProgress(stage, items) {

@@ -72,17 +72,6 @@ export default function TaskField({ task, item, onSave }) {
     );
   }
 
-  if (task.type === "date") {
-    return (
-      <Input
-        type="date"
-        value={item?.value || ""}
-        className="h-8 text-sm w-full max-w-[160px]"
-        onChange={(e) => onSave({ value: e.target.value })}
-      />
-    );
-  }
-
   if (task.type === "text") {
     return (
       <LocalInput

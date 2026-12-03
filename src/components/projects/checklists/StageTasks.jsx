@@ -1,10 +1,38 @@
-import { CheckCircle2, Circle, Clock } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  Circle,
+  Clock,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { findChecklistItem, isReminderDue, isTaskComplete } from "@/lib/projectChecklists";
+import {
+  dueState,
+  findChecklistItem,
+  formatShortDate,
+  isTaskComplete,
+} from "@/lib/projectChecklists";
 import TaskField from "./TaskField";
 
-/** Task list for one stage, answerable in place (checkbox, dropdown, date, note, file, sub-tasks). */
+const BADGE = {
+  overdue: "bg-red-100 text-red-700",
+  today: "bg-amber-100 text-amber-800",
+  soon: "bg-amber-100 text-amber-700",
+  later: "bg-slate-100 text-slate-500",
+};
+
+const dueLabel = (due) => {
+  if (due.state === "overdue") return `Overdue ${Math.abs(due.days)}d`;
+  if (due.state === "today") return "Due today";
+  if (due.state === "soon") return `Due in ${due.days}d`;
+  return `Due ${formatShortDate(due.due)}`;
+};
+
+/** Task list for one stage, answerable in place (checkbox, dropdown, note, file, sub-tasks). */
 export default function StageTasks({ stage, items, onSave, project, dense = false }) {
+  const [picking, setPicking] = useState({});
   const tasks = stage?.tasks || [];
 
   if (tasks.length === 0) {
@@ -12,6 +40,8 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
   }
 
   const save = (task, item, patch) => onSave({ stage, task, item, patch });
+  const setPicker = (taskId, open) =>
+    setPicking((prev) => ({ ...prev, [taskId]: open }));
 
   const toggleParent = (task, item, subtasks) => {
     if (subtasks.length > 0) {
@@ -29,9 +59,13 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
         const item = findChecklistItem(items, stage.id, task.id);
         const complete = isTaskComplete(task, item);
         const subtasks = task.subtasks || [];
-        const hasInput = task.type && task.type !== "check";
-        const reminderDue = isReminderDue(task, project, item);
+        const hasInput = ["dropdown", "text", "note", "file"].includes(task.type);
         const canToggle = subtasks.length > 0 || !hasInput;
+        const due = dueState(task, project, item);
+        const showPicker = !!picking[task.id];
+        const passedOff = item?.done_at
+          ? `Passed off ${formatShortDate(item.done_at)}`
+          : "Passed off";
 
         return (
           <div key={task.id} className="space-y-1">
@@ -71,25 +105,70 @@ export default function StageTasks({ stage, items, onSave, project, dense = fals
                 >
                   {task.text}
                 </span>
-                {task.reminder_days ? (
-                  <span
+                {due.state !== "none" && due.state !== "done" && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPicker(task.id, !showPicker);
+                    }}
                     className={cn(
                       "ml-2 inline-flex items-center gap-1 align-middle rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-                      reminderDue ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"
+                      BADGE[due.state]
                     )}
                   >
-                    <Clock className="w-2.5 h-2.5" />
-                    {reminderDue ? "Remind now" : `${task.reminder_days}d before due`}
-                  </span>
-                ) : null}
+                    {due.state === "overdue" ? (
+                      <AlertTriangle className="w-2.5 h-2.5" />
+                    ) : (
+                      <Clock className="w-2.5 h-2.5" />
+                    )}
+                    {dueLabel(due)}
+                  </button>
+                )}
               </div>
-
-              {complete && item?.done_by && (
-                <span className="text-[10px] text-slate-400 flex-shrink-0 mt-0.5 hidden sm:inline">
-                  {item.done_by.split(" ")[0]}
-                </span>
-              )}
             </div>
+
+            {!complete && showPicker && (
+              <div
+                className="pl-6 flex items-center gap-1.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Input
+                  type="date"
+                  value={item?.due_date || ""}
+                  className="h-7 w-[132px] px-1.5 text-[11px]"
+                  onChange={(e) => save(task, item, { due_date: e.target.value })}
+                />
+                <button
+                  type="button"
+                  onClick={() => setPicker(task.id, false)}
+                  className="text-[10px] text-slate-400 hover:text-slate-600"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+
+            {!complete && !showPicker && due.state === "none" && (
+              <div className="pl-6" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setPicker(task.id, true)}
+                  className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-amber-600"
+                >
+                  <CalendarDays className="w-3 h-3" />
+                  Set due date
+                </button>
+              </div>
+            )}
+
+            {complete && (
+              <div className="pl-6 flex items-center gap-1 text-[10px] text-emerald-600">
+                <CheckCircle2 className="w-3 h-3" />
+                {passedOff}
+                {item?.done_by ? ` · ${item.done_by.split(" ")[0]}` : ""}
+              </div>
+            )}
 
             {hasInput && (
               <div

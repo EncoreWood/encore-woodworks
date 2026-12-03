@@ -25,7 +25,7 @@
     },
     "value": {
       "type": "string",
-      "description": "Answer for dropdown, custom text, date and note tasks"
+      "description": "Answer for dropdown, custom text and note tasks"
     },
     "files": {
       "type": "array",
@@ -51,13 +51,18 @@
         "type": "string"
       }
     },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day this task is due on this project. Empty means the task follows its stage template's lead time before the project's due date."
+    },
     "done_by": {
       "type": "string",
       "description": "Name of the person who completed it"
     },
     "done_at": {
       "type": "string",
-      "description": "ISO timestamp of when it was completed"
+      "description": "ISO timestamp of when the task was passed off"
     }
   },
   "required": [

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { ClipboardCheck, Plus, Settings2 } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, Plus, Settings2 } from "lucide-react";
 import StageTasks from "./StageTasks";
 import StageEditorDialog from "./StageEditorDialog";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/hooks/useProjectChecklists";
 import {
   checklistProgress,
+  overdueCount,
   sortStages,
   stageProgress,
   statusLabel,
@@ -87,6 +88,7 @@ export default function ProjectChecklistsTab({ project, currentUser }) {
       {ordered.map((stage) => {
         const { done, total, pct } = stageProgress(stage, items);
         const complete = total > 0 && done === total;
+        const overdue = overdueCount(stage, items, project);
         return (
           <Card key={stage.id} className="p-5 bg-white border-0 shadow-sm">
             <div className="flex items-start justify-between gap-3 mb-2">
@@ -95,6 +97,12 @@ export default function ProjectChecklistsTab({ project, currentUser }) {
                 {stage.status_key && (
                   <Badge variant="outline" className="text-xs font-normal text-slate-500">
                     {statusLabel(stage.status_key)}
+                  </Badge>
+                )}
+                {overdue > 0 && (
+                  <Badge className="text-xs bg-red-50 text-red-700 border-0 gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    {overdue} overdue
                   </Badge>
                 )}
                 {complete && (
