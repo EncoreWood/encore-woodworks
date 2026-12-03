@@ -93,6 +93,7 @@ export default function Kanban() {
       { id: "side_projects", label: "Side Projects", color: "bg-slate-200" },
       { id: "inquiry", label: "Inquiry", color: "bg-slate-100" },
       { id: "quoted", label: "Quoted", color: "bg-blue-50" },
+      { id: "likely_approved", label: "Likely to Be Approved", color: "bg-amber-50" },
       { id: "approved", label: "Approved", color: "bg-emerald-50" },
       { id: "in_design", label: "In Design", color: "bg-violet-50" },
       { id: "in_production", label: "In Production", color: "bg-amber-50" },
@@ -111,15 +112,19 @@ export default function Kanban() {
         // Migration: guarantee the default "Likely to Be Approved" column is present
         // in Pre Production for every browser, even ones with an older saved config.
         // Insert it right before "approved" if it's missing. Other customizations are kept.
-        const pp = Array.isArray(parsed["pre-production"]) ? parsed["pre-production"] : [];
-        if (!pp.some(c => c.id === "likely_approved")) {
-          const approvedIdx = pp.findIndex(c => c.id === "approved");
-          const newCol = { id: "likely_approved", label: "Likely to Be Approved", color: "bg-amber-50" };
-          if (approvedIdx >= 0) pp.splice(approvedIdx, 0, newCol);
-          else pp.push(newCol);
-          parsed["pre-production"] = pp;
-          localStorage.setItem("kanban_custom_columns", JSON.stringify(parsed));
-        }
+        // A Custom-type project lives on Side Projects, so that tab needs the same
+        // "Likely to Be Approved" column or the card lands in Uncategorized.
+        ["pre-production", "side-projects"].forEach((tabKey) => {
+          const cols = Array.isArray(parsed[tabKey]) ? parsed[tabKey] : [];
+          if (!cols.some(c => c.id === "likely_approved")) {
+            const approvedIdx = cols.findIndex(c => c.id === "approved");
+            const newCol = { id: "likely_approved", label: "Likely to Be Approved", color: "bg-amber-50" };
+            if (approvedIdx >= 0) cols.splice(approvedIdx, 0, newCol);
+            else cols.push(newCol);
+            parsed[tabKey] = cols;
+            localStorage.setItem("kanban_custom_columns", JSON.stringify(parsed));
+          }
+        });
         if (!parsed["archived"]) {
           parsed["archived"] = defaultColumnsByTab["archived"];
         }
@@ -193,6 +198,17 @@ export default function Kanban() {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       setShowProjectForm(false);
       setNewProjectStatus(null);
+      // Land on the tab that really holds this card: a Custom-type project only
+      // shows on Side Projects, so creating it elsewhere used to hide it.
+      const home = ["pre-production", "production", "completed", "side-projects"].find((tab) => {
+        const isSideProjects = tab === "side-projects";
+        if (newProject?.project_type === "custom" ? !isSideProjects : isSideProjects) return false;
+        return (customColumnsByTab[tab] || []).some((c) => c.id === newProject?.status);
+      });
+      if (home && home !== activeTab) {
+        setActiveTab(home);
+        localStorage.setItem("kanban_active_tab", home);
+      }
     },
     onError: (err) => {
       console.error("Failed to create project:", err);
