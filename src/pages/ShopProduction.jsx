@@ -785,6 +785,10 @@ export default function ShopProduction() {
     },
   };
 
+  // Production board and station queue cards: the column or station already names
+  // the card's stage, so the face drops the duplicate stage chip.
+  const boardCardProps = { ...sharedCardProps, hideStageChip: true };
+
   // Complete column renders through CompleteStageCards (grouped by completion
   // date), so it needs a card renderer without drag handles.
   const renderCompleteCard = (item) => {
@@ -793,29 +797,16 @@ export default function ShopProduction() {
     const card = (
       <SafeProductionCard
         item={item}
-        {...sharedCardProps}
+        {...boardCardProps}
         roomCadFiles={getRoomCadFiles(item.project_id, item.room_name)}
         onReturnToFolder={currentUser?.role === "admin" && hasRoom ? returnToFolder : undefined}
         roomFolderLabel={hasRoom ? item.room_name : undefined}
         onOpenRoomFolder={hasRoom ? () => { setOpenFolderContext({ projectId: item.project_id, roomName: item.room_name }); setActiveTab("job_packets"); } : undefined}
       />
     );
-    if (!isMobile) return card;
-    return (
-      <MobileCompactCard
-        jobName={item.project_name}
-        roomName={item.room_name}
-        cardName={item.name}
-        isUrgent={item.is_urgent}
-        isBeingWorked={item.is_being_worked}
-        expanded={expandedCardId === item.id}
-        onToggle={() => setExpandedCardId(expandedCardId === item.id ? null : item.id)}
-        moveStages={productionColumns.filter(c => c.id !== item.stage).map(c => ({ id: c.id, label: c.label.replace(/^\d+\.\s*/, "") }))}
-        onMove={(stageId) => handleMobileMove(item, stageId)}
-      >
-        {card}
-      </MobileCompactCard>
-    );
+    // Phone / iPad: the station queue shows the card face and its actions directly,
+    // so nothing has to be expanded to reach the hammer, Cutlist, Room Info or More.
+    return card;
   };
 
   return (
@@ -1034,7 +1025,7 @@ export default function ShopProduction() {
                                         >
                                           <SafeProductionCard
                                             item={item}
-                                            {...sharedCardProps}
+                                            {...boardCardProps}
                                             roomCadFiles={getRoomCadFiles(item.project_id, item.room_name)}
                                             onReturnToFolder={currentUser?.role === "admin" && hasRoom ? returnToFolder : undefined}
                                             roomFolderLabel={hasRoom ? item.room_name : undefined}
@@ -1045,7 +1036,7 @@ export default function ShopProduction() {
                                         <SafeProductionCard
                                           item={item}
                                           compact
-                                          {...sharedCardProps}
+                                          {...boardCardProps}
                                           roomCadFiles={getRoomCadFiles(item.project_id, item.room_name)}
                                           onReturnToFolder={currentUser?.role === "admin" && hasRoom ? returnToFolder : undefined}
                                           roomFolderLabel={hasRoom ? item.room_name : undefined}
@@ -1078,7 +1069,7 @@ export default function ShopProduction() {
                                              <SafeProductionCard
                                                item={item}
                                                isDragging={snapshot.isDragging}
-                                               {...sharedCardProps}
+                                               {...boardCardProps}
                                                roomCadFiles={getRoomCadFiles(item.project_id, item.room_name)}
                                                onReturnToFolder={currentUser?.role === "admin" && hasRoom ? returnToFolder : undefined}
                                                roomFolderLabel={hasRoom ? item.room_name : undefined}
@@ -1089,7 +1080,7 @@ export default function ShopProduction() {
                                            <SafeProductionCard
                                              item={item}
                                              isDragging={snapshot.isDragging}
-                                             {...sharedCardProps}
+                                             {...boardCardProps}
                                              roomCadFiles={getRoomCadFiles(item.project_id, item.room_name)}
                                              onReturnToFolder={currentUser?.role === "admin" && hasRoom ? returnToFolder : undefined}
                                              roomFolderLabel={hasRoom ? item.room_name : undefined}
