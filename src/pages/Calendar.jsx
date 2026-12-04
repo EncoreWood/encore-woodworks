@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   format, isSameDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  addMonths, addDays, isWithinInterval, startOfDay
+  addMonths, addDays, isWithinInterval, startOfDay, differenceInCalendarDays
 } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -94,6 +94,8 @@ export default function CalendarPage() {
   // choice is kept for the rest of the session.
   const [viewChoice, setViewChoice] = useState(null);
   const [section, setSection] = useState("calendar");
+  // Agenda: earlier dates in the period stay one tap away instead of sitting above today.
+  const [showEarlier, setShowEarlier] = useState(false);
   const tier = useViewportTier();
   const isPhone = tier === "narrow";
   const view = viewChoice ?? (isPhone ? "agenda" : "month");
@@ -441,16 +443,57 @@ export default function CalendarPage() {
   const todayNextActions = projects.filter(p => p.next_action_due && isSameDay(parseLocalDate(p.next_action_due), TODAY) && !todayActiveProjects.find(a => a.id === p.id));
   const next7Days = Array.from({ length: 7 }, (_, i) => addDays(TODAY, i + 1));
 
-  const getDateRange = () => {
-    switch (view) {
-      case "week": return { start: startOfWeek(currentMonth), end: endOfWeek(currentMonth) };
-      case "3months": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 2)) };
-      case "6months": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 5)) };
-      case "year": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 11)) };
-      default: return { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) };
+  const rangeFor = (viewName, month) => {
+    switch (viewName) {
+      case "week": return { start: startOfWeek(month), end: endOfWeek(month) };
+      case "3months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 2)) };
+      case "6months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 5)) };
+      case "year": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 11)) };
+      default: return { start: startOfMonth(month), end: endOfMonth(month) };
     }
   };
-  const { start: monthStart, end: monthEnd } = getDateRange();
+  const { start: monthStart, end: monthEnd } = rangeFor(view, currentMonth);
+
+  // Where focus lands when the visible period moves: the same day of the month
+  // (clamped to that month's end) inside the new range, so the selected-day heading
+  // always describes a day that is actually on screen.
+  const focusForRange = (viewName, month, from) => {
+    const base = startOfDay(from || TODAY);
+    if (viewName === "week") {
+      const offset = Math.min(Math.max(differenceInCalendarDays(base, startOfWeek(currentMonth)), 0), 6);
+      return addDays(startOfWeek(month), offset);
+    }
+    const first = startOfMonth(month);
+    return new Date(first.getFullYear(), first.getMonth(), Math.min(base.getDate(), endOfMonth(first).getDate()));
+  };
+
+  // Previous/next moves the range and the focus together.
+  const moveRange = (delta) => {
+    const next = view === "week" ? addDays(currentMonth, 7 * delta) : addMonths(currentMonth, delta);
+    setCurrentMonth(next);
+    setSelectedDate(focusForRange(view, next, selectedDate));
+    setShowEarlier(false);
+  };
+
+  const goToday = () => {
+    setCurrentMonth(TODAY);
+    setSelectedDate(TODAY);
+    setShowEarlier(false);
+  };
+
+  // Switching views changes the visible range, so the focus moves into it as well.
+  const changeView = (nextView) => {
+    setViewChoice(nextView);
+    setSelectedDate(focusForRange(nextView, currentMonth, selectedDate));
+    setShowEarlier(false);
+  };
+
+  // Tapping a day in the grid already moves both; the agenda reopens at that day.
+  const selectDay = (date) => {
+    setSelectedDate(date);
+    setCurrentMonth(date);
+    setShowEarlier(false);
+  };
 
   const projectsInMonth = projects.filter((p) => {
     const s = p.start_date ? parseLocalDate(p.start_date) : null;
@@ -718,18 +761,31 @@ export default function CalendarPage() {
   const monthsToRender = view === "3months" ? 3 : view === "6months" ? 6 : view === "year" ? 12 : 1;
   const monthDates = Array.from({ length: monthsToRender }, (_, i) => addMonths(currentMonth, i));
 
-  // Agenda: this month's days that have events, plus today so the current day is
-  // always visible with its (possibly empty) schedule.
-  const agendaDays = (() => {
+  // Agenda: the focused day (today unless another day was chosen) plus the rest of
+  // this month's days that have events, always including the focus so its (possibly
+  // empty) schedule is visible.
+  const agendaAnchor = (() => {
+    const inRange = (d) => d >= startOfMonth(currentMonth) && d <= endOfMonth(currentMonth);
+    const chosen = startOfDay(selectedDate || TODAY);
+    if (inRange(chosen)) return chosen;
+    if (inRange(TODAY)) return TODAY;
+    return startOfDay(startOfMonth(currentMonth));
+  })();
+
+  const agendaAll = (() => {
     const start = startOfDay(startOfMonth(currentMonth));
     const end = startOfDay(endOfMonth(currentMonth));
     const days = [];
     for (let d = start; d <= end; d = addDays(d, 1)) {
       const events = eventsForDay(d);
-      if (events.length > 0 || isSameDay(d, TODAY)) days.push({ date: d, events });
+      if (events.length > 0 || isSameDay(d, TODAY) || isSameDay(d, agendaAnchor)) days.push({ date: d, events });
     }
     return days;
   })();
+
+  // Nothing before the focus is dropped — it collapses behind one control.
+  const agendaEarlier = agendaAll.filter(({ date }) => date < agendaAnchor);
+  const agendaDays = agendaAll.filter(({ date }) => date >= agendaAnchor);
 
   const cellClass = isPhone ? "h-[54px]" : tier === "tablet" ? "h-[88px]" : "h-[104px]";
   const maxTitles = isPhone ? 0 : tier === "tablet" ? 2 : 3;
@@ -793,13 +849,10 @@ export default function CalendarPage() {
             onSection={setSection}
             heading={heading}
             view={view}
-            onView={setViewChoice}
-            onPrev={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
-            onNext={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
-            onToday={() => {
-              setCurrentMonth(new Date());
-              setSelectedDate(new Date());
-            }}
+            onView={changeView}
+            onPrev={() => moveRange(-1)}
+            onNext={() => moveRange(1)}
+            onToday={goToday}
             onAdd={handleOpenAdd}
             onAddCleaningSchedule={() => {
               setShowGenerateDialog(true);
@@ -816,7 +869,15 @@ export default function CalendarPage() {
               {/* One scroll region: the grid and the selected-day list share it on phone/tablet */}
               <div className="min-w-0 flex-1 overflow-y-auto">
                 {view === "agenda" ? (
-                  <AgendaList days={agendaDays} actions={dayActions} today={TODAY} overdueCount={overdueCount} />
+                  <AgendaList
+                    days={agendaDays}
+                    earlierDays={agendaEarlier}
+                    showEarlier={showEarlier}
+                    onToggleEarlier={() => setShowEarlier((v) => !v)}
+                    actions={dayActions}
+                    today={TODAY}
+                    overdueCount={overdueCount}
+                  />
                 ) : (
                   <>
                     <div className="p-2 sm:p-3">
@@ -826,10 +887,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={(date) => {
-                            setSelectedDate(date);
-                            setCurrentMonth(date);
-                          }}
+                          onSelectDate={selectDay}
                           compact={isPhone}
                           maxTitles={isPhone ? 1 : 4}
                           cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
@@ -840,10 +898,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={(date) => {
-                            setSelectedDate(date);
-                            setCurrentMonth(date);
-                          }}
+                          onSelectDate={selectDay}
                           compact={isPhone}
                           maxTitles={maxTitles}
                           cellClass={cellClass}
