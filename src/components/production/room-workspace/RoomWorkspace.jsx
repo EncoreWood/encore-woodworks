@@ -6,7 +6,13 @@ import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Package, Plus, ArrowRight, ArrowLeft, X, PanelRightOpen, PanelRightClose, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { Package, Plus, ArrowRight, ArrowLeft, X, PanelRightOpen, PanelRightClose, ChevronsDownUp, ChevronsUpDown, Layers, LayoutGrid, Info } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import TypeGroupedGrid from "@/components/production/TypeGroupedGrid";
 import ProductionItemForm from "@/components/production/ProductionItemForm";
 import RoomCardTile from "./RoomCardTile";
@@ -36,6 +42,8 @@ export default function RoomWorkspace({
   onSendToProduction,  // optional: parent handles the send (e.g. stage picker)
   onAddCard,           // optional: parent handles creating a card
   roomActions,         // optional: the room's usual action buttons (Pickup/Missing, Selections, 3D…)
+  backLabel,           // narrow screens: the single back action's label ("Back to Job Packets")
+  initialView = "cards", // narrow screens: which of the two views opens first
 }) {
   const queryClient = useQueryClient();
   // The workspace can switch to any other room of the same project without closing
@@ -67,6 +75,8 @@ export default function RoomWorkspace({
   // surface room info in that same tap: docked beside the cards when wide enough,
   // as a slide-over drawer over the cards when narrow. The top-bar toggle closes it.
   const [infoOpen, setInfoOpen] = useState(true);
+  // Narrow screens present Cards and Room Info as two clear views in one scrolling area
+  const [narrowView, setNarrowView] = useState(initialView);
   // Full-room card grid opened from the room info header; closing returns here
   const [showAllCards, setShowAllCards] = useState(false);
   useEffect(() => { setShowAllCards(false); }, [activeRoom]);
@@ -273,9 +283,9 @@ export default function RoomWorkspace({
           project={project}
           roomName={activeRoom}
           cardCount={count}
-          onViewCards={() => setShowAllCards(true)}
+          onViewCards={wide ? () => setShowAllCards(true) : undefined}
           onSelectRoom={(name) => { setActiveRoom(name); setSelected(new Set()); setExpanded(new Set()); }}
-          onClose={onClose}
+          onClose={wide ? onClose : undefined}
         />
       </div>
     </div>
@@ -292,16 +302,18 @@ export default function RoomWorkspace({
       }}
     >
       <div className="relative h-full w-full flex flex-col bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
-        {/* Pinned top bar — Exit View and the Room Info toggle stay visible at every width */}
+        {/* Pinned top bar — project, room and progress stay visible at every width.
+            Wide screens add the Room Info toggle; narrow ones show a single back action. */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0">
           <Button
             type="button"
             onClick={onClose}
             className="h-9 px-2.5 sm:px-3 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex-shrink-0"
-            title="Exit room view"
+            title={wide ? "Exit room view" : backLabel || "Back"}
+            aria-label={wide ? "Exit room view" : backLabel || "Back"}
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="whitespace-nowrap">Exit View</span>
+            <span className="whitespace-nowrap">{wide ? "Exit View" : backLabel || "Back"}</span>
           </Button>
           <div className="min-w-0 flex-1 basis-32">
             <p className="text-sm font-bold text-slate-900 truncate leading-tight">
@@ -318,44 +330,81 @@ export default function RoomWorkspace({
             {/* Room-level production progress — average stage of this room's cards */}
             <RoomProgressBar items={roomItems} className="mt-1 max-w-[220px]" />
           </div>
-          <button
-            type="button"
-            onClick={() => setInfoOpen(o => !o)}
-            className={`flex items-center gap-1 flex-shrink-0 h-8 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
-              infoOpen
-                ? "bg-amber-600 border-amber-600 text-white"
-                : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
-            }`}
-            title={infoOpen ? "Hide room info" : "Show room info"}
-            aria-pressed={infoOpen}
-          >
-            {infoOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
-            <span className="whitespace-nowrap">Room Info</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex-shrink-0"
-            title="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {wide && (
+            <button
+              type="button"
+              onClick={() => setInfoOpen(o => !o)}
+              className={`flex items-center gap-1 flex-shrink-0 h-8 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                infoOpen
+                  ? "bg-amber-600 border-amber-600 text-white"
+                  : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+              }`}
+              title={infoOpen ? "Hide room info" : "Show room info"}
+              aria-pressed={infoOpen}
+            >
+              {infoOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+              <span className="whitespace-nowrap">Room Info</span>
+            </button>
+          )}
+          {wide && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex-shrink-0"
+              title="Close"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {/* Row on wide screens (side-by-side), column on narrow ones (room info stacked above cards) */}
+        {/* Row on wide screens (side-by-side); on narrow ones a labelled switch between
+            the Cards view and the Room Info view, one scrolling area at a time */}
         <div className={wide ? "flex-1 flex min-h-0" : "flex-1 flex flex-col min-h-0"}>
-          {/* Production cards — full width beside the pane, the lower half when stacked */}
-          <div className="flex-1 flex flex-col min-w-0 min-h-0">
-            <div className="flex flex-wrap items-center gap-1.5 px-2 sm:px-3 py-1.5 border-b border-slate-100 flex-shrink-0">
-              <Button
-                size="sm"
-                className="h-7 px-2 text-xs gap-1 bg-slate-900 hover:bg-slate-800 text-white"
-                onClick={onClose}
-                title="Exit room view"
+          {!wide && (
+            <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-200 bg-white flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setNarrowView("cards")}
+                aria-pressed={narrowView === "cards"}
+                className={`flex items-center gap-1 h-9 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                  narrowView === "cards"
+                    ? "bg-slate-900 border-slate-900 text-white"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                }`}
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Exit</span>
-              </Button>
+                <LayoutGrid className="w-3.5 h-3.5" /> Cards ({count})
+              </button>
+              <button
+                type="button"
+                onClick={() => setNarrowView("info")}
+                aria-pressed={narrowView === "info"}
+                className={`flex items-center gap-1 h-9 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                  narrowView === "info"
+                    ? "bg-slate-900 border-slate-900 text-white"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <Info className="w-3.5 h-3.5" /> Room Info
+              </button>
+            </div>
+          )}
+
+          {/* Production cards — full width beside the pane, the only view on narrow screens */}
+          <div className={wide || narrowView === "cards" ? "flex-1 flex flex-col min-w-0 min-h-0" : "hidden"}>
+            <div className="flex flex-wrap items-center gap-1.5 px-2 sm:px-3 py-1.5 border-b border-slate-100 flex-shrink-0">
+              {wide && (
+                <Button
+                  size="sm"
+                  className="h-7 px-2 text-xs gap-1 bg-slate-900 hover:bg-slate-800 text-white"
+                  onClick={onClose}
+                  title="Exit room view"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Exit</span>
+                </Button>
+              )}
               {stagedItems.length > 0 && (
                 <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none mr-1">
                   <Checkbox
@@ -366,16 +415,18 @@ export default function RoomWorkspace({
                   Select all
                 </label>
               )}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={toggleExpandAll}
-                className="h-7 px-2 text-xs gap-1"
-                disabled={roomItems.length === 0}
-              >
-                {allExpanded ? <ChevronsDownUp className="w-3.5 h-3.5" /> : <ChevronsUpDown className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{allExpanded ? "Collapse All" : "Expand All"}</span>
-              </Button>
+              {wide && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={toggleExpandAll}
+                  className="h-7 px-2 text-xs gap-1"
+                  disabled={roomItems.length === 0}
+                >
+                  {allExpanded ? <ChevronsDownUp className="w-3.5 h-3.5" /> : <ChevronsUpDown className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">{allExpanded ? "Collapse All" : "Expand All"}</span>
+                </Button>
+              )}
               {selected.size > 0 && (
                 <span className="text-[11px] text-slate-400">{selected.size} selected</span>
               )}
@@ -390,7 +441,7 @@ export default function RoomWorkspace({
                   Send {selected.size}
                 </Button>
               )}
-              {stagedItems.length > 0 && (
+              {wide && stagedItems.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -402,6 +453,41 @@ export default function RoomWorkspace({
                   <span className="hidden md:inline">Send All to Production</span>
                   <span className="md:hidden">Send All</span>
                 </Button>
+              )}
+              {/* Narrow screens: bulk work lives in a labelled menu, not next to the
+                  day-to-day quick actions */}
+              {!wide && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs gap-1 border-slate-300 text-slate-700 hover:bg-slate-50"
+                      title="Bulk actions"
+                      aria-label="Bulk actions"
+                    >
+                      <Layers className="w-3.5 h-3.5" /> Bulk
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuItem
+                      onClick={handleSendAll}
+                      disabled={stagedItems.length === 0}
+                      className="gap-2"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                      Send all staged to production ({stagedItems.length})
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={toggleExpandAll}
+                      disabled={roomItems.length === 0}
+                      className="gap-2"
+                    >
+                      {allExpanded ? <ChevronsDownUp className="w-4 h-4" /> : <ChevronsUpDown className="w-4 h-4" />}
+                      {allExpanded ? "Collapse all cards" : "Expand all cards"}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
               <Button
                 size="sm"
@@ -431,17 +517,15 @@ export default function RoomWorkspace({
               room for both (iPad landscape / desktop), stacked above the cards with its
               own scroll region when narrower (iPad portrait). Tapping or scrolling the
               cards never hides it; the top-bar Room Info button collapses it. */}
-          {infoOpen && (
-            <aside
-              className={
-                wide
-                  ? "flex-shrink-0 flex flex-col w-[42%] xl:w-[44%] border-l border-slate-200 bg-white min-h-0 overflow-hidden"
-                  : "order-first flex-shrink-0 flex flex-col border-b border-slate-200 bg-white min-h-0 overflow-hidden"
-              }
-              style={wide ? undefined : { height: "45%" }}
-            >
+          {wide && infoOpen && (
+            <aside className="flex-shrink-0 flex flex-col w-[42%] xl:w-[44%] border-l border-slate-200 bg-white min-h-0 overflow-hidden">
               {paneContent}
             </aside>
+          )}
+
+          {/* Narrow screens: the Room Info view shares the same single scrolling area */}
+          {!wide && narrowView === "info" && (
+            <div className="flex-1 min-h-0 flex flex-col">{paneContent}</div>
           )}
         </div>
 

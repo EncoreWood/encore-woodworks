@@ -45,6 +45,8 @@ import PacingView from "../components/production/pacing/PacingView";
 import ProductionHeader from "../components/production/ProductionHeader";
 import ProductionTabStrip from "../components/production/ProductionTabStrip";
 import StageDetailCards from "../components/production/StageDetailCards";
+import StationQueue from "../components/production/StationQueue";
+import useStationStage from "@/hooks/useStationStage";
 
 const productionColumns = [
   { id: "cut", label: "1. Cut", color: "bg-orange-50" },
@@ -109,6 +111,27 @@ export default function ShopProduction() {
   const [focusStage, setFocusStage] = useState(null); // stage id when viewing a single stage
   const isMobile = useIsMobile();
   const [expandedCardId, setExpandedCardId] = useState(null); // phone view: which compact card is expanded
+
+  // Phone and tablet work one station at a time; the full board stays the default
+  // from 1024px up. The chosen station is remembered on this device.
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280
+  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
+  }, []);
+  const isCompact = viewportWidth < 1024;
+  const isPhoneWidth = viewportWidth < 640;
+  const [storedStage, selectStation] = useStationStage(productionColumns.map(c => c.id));
+  // "All Stages" is a tablet option; a phone always lands on a real stage
+  const queueStage = storedStage === "all" && isPhoneWidth ? productionColumns[0].id : storedStage;
+  const showAllStages = queueStage === "all";
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
@@ -561,6 +584,25 @@ export default function ShopProduction() {
   const completeCutoff = format(subDays(new Date(), 6), "yyyy-MM-dd");
   const stagePoints = todayPoints?.date === todayStr ? todayPoints.points : null;
 
+  // Stage picker counts for the phone / tablet queue — same scoping as the board columns
+  const stationStages = productionColumns.map(column => {
+    const colItems = boardItems.filter(i => i.stage === column.id && !i.is_job_info && !i.is_merged);
+    const count = column.id === "complete"
+      ? colItems.filter(i => !i.completed_date || i.completed_date >= completeCutoff).length
+      : colItems.length;
+    const pts = column.id === "on_hold" ? null : stagePoints?.[column.id];
+    return {
+      id: column.id,
+      label: column.label.replace(/^\d+\.\s*/, ""),
+      count,
+      ptsLabel: todayPointsError ? "Unavailable" : pts == null ? null : `${formatStagePoints(pts)} PTS`,
+    };
+  });
+
+  const queueItemsFor = (stageId) => boardItems
+    .filter(i => i.stage === stageId && !i.is_job_info && !i.is_merged)
+    .sort(sortColumnItems);
+
   const returnToFolder = async (item) => {
     const files = (item.files || []).map(f => ({ name: f.name, url: f.url, pts: f.pts, annotations: f.annotations }));
     const movedBy = currentUser?.full_name || currentUser?.email || "Unknown";
@@ -795,7 +837,7 @@ export default function ShopProduction() {
         />
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <ProductionTabStrip activeTab={activeTab} chatUnread={chatUnread} />
+          <ProductionTabStrip activeTab={activeTab} chatUnread={chatUnread} onSelectTab={setActiveTab} />
 
           {/* ── PRODUCTION TAB ── */}
           <TabsContent value="production" className="mt-0">
@@ -804,6 +846,31 @@ export default function ShopProduction() {
               pointsError={todayPointsError ? boardPoints.error?.message : null}
               onRetry={() => { refetchItems(); boardPoints.refetch(); }}
             />
+            {/* Phone / tablet: one station at a time, full width, no sideways scrolling */}
+            {isCompact && (
+              <StationQueue
+                stages={stationStages}
+                stage={queueStage}
+                onStageChange={selectStation}
+                allowAllStages={!isPhoneWidth}
+                showAll={showAllStages}
+                onShowAll={() => selectStation(showAllStages ? productionColumns[0].id : "all")}
+              >
+                {showAllStages ? null : queueStage === "complete" ? (
+                  <CompleteStageCards items={queueItemsFor("complete")} isFocused={false} renderCard={renderCompleteCard} />
+                ) : (
+                  <div className="space-y-2.5">
+                    {queueItemsFor(queueStage).map(item => (
+                      <div key={item.id}>{renderCompleteCard(item)}</div>
+                    ))}
+                  </div>
+                )}
+              </StationQueue>
+            )}
+
+            {/* The existing board stays mounted and untouched — it is the desktop view
+                and the tablet's All Stages option. */}
+            <div className={isCompact && !showAllStages ? "hidden" : undefined}>
             <DragDropContext onDragEnd={handleDragEnd}>
               {/* Today's production banner (opened from the Morning Meeting) */}
               {focusToday && (
@@ -1048,6 +1115,7 @@ export default function ShopProduction() {
                 })}
               </div>
             </DragDropContext>
+            </div>
           </TabsContent>
 
           {/* ── PACING TAB ── */}
@@ -1239,6 +1307,8 @@ export default function ShopProduction() {
             currentUser={currentUser}
             cardProps={sharedCardProps}
             onClose={() => setRoomWorkspace(null)}
+            backLabel="Back to Production"
+            initialView="info"
           />
         )}
       </div>
