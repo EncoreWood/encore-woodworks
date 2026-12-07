@@ -212,6 +212,24 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const visible = missingItems.filter(i => !i.archived);
   const activeVisible = visible.filter(i => !DONE_STATUSES.includes(i.status));
 
+  // Sections open once on first load so the list is scannable straight away;
+  // Collapse All still works from there.
+  const didInitExpansion = useRef(false);
+  useEffect(() => {
+    if (didInitExpansion.current || missingItems.length === 0) return;
+    didInitExpansion.current = true;
+    const jobs = new Set();
+    const rooms = new Set();
+    for (const i of missingItems) {
+      if (i.archived) continue;
+      const job = i.project_name || "No Job";
+      jobs.add(job);
+      rooms.add(`${job}||${i.room_name || "No Room"}`);
+    }
+    setExpandedJobs(jobs);
+    setExpandedRooms(rooms);
+  }, [missingItems]);
+
   // Default view hides completed items — lists, project rows and counts reflect
   // active items only; the summary pills above always count everything.
   const filtered = (showCompleted ? visible : activeVisible).filter(item => {
@@ -219,14 +237,20 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     if (filterProject !== "all" && item.project_id !== filterProject) return false;
     if (search) {
       const q = search.toLowerCase();
-      return (
-        (item.item_description || "").toLowerCase().includes(q) ||
-        (item.description || "").toLowerCase().includes(q) ||
-        (item.production_item_name || "").toLowerCase().includes(q) ||
-        (item.project_name || "").toLowerCase().includes(q) ||
-        (item.room_name || "").toLowerCase().includes(q) ||
-        (item.cabinet_name || "").toLowerCase().includes(q)
-      );
+      // Part, wood/material, finish, part type and card identifiers — every one of
+      // these is already recorded on the record, nothing is inferred.
+      return [
+        item.item_description,
+        item.description,
+        item.production_item_name,
+        item.project_name,
+        item.room_name,
+        item.cabinet_name,
+        item.material,
+        item.finish,
+        item.pickup_type,
+        item.missing_item_type,
+      ].some(v => (v || "").toLowerCase().includes(q));
     }
     return true;
   });
@@ -287,7 +311,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-44">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="pl-9 h-9" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search part, wood, finish, cabinet…" className="pl-9 h-9" />
         </div>
         <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
@@ -311,7 +335,6 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         <ActionQueueList
           items={filtered}
           cardById={cardById}
-          projects={projects}
           isAdmin={isAdmin}
           updating={updating}
           onStatus={handleStatus}

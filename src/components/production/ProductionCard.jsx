@@ -543,6 +543,22 @@ export default function ProductionCard({
           ) : null}
         />
 
+        {/* Report Missing — the quieter quick action on the card face, sitting right
+            under Cutlist and Room Info. Same dialog and handler as the More entry. */}
+        {onQuickReportMissing && (
+          <div className="mt-1.5 flex" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => onQuickReportMissing(item)}
+              className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-200 bg-white text-slate-600 text-[11px] font-semibold hover:bg-slate-50 hover:text-slate-800 active:bg-slate-100 transition-colors"
+              title="Report a missing item for this card"
+            >
+              <Flag className="w-3.5 h-3.5 flex-shrink-0 text-orange-500" />
+              <span>Report Missing</span>
+            </button>
+          </div>
+        )}
+
         {/* Direct Move Stage control — labelled, with the existing stage options */}
         {item.stage && onMoveStage && (
           <div className="mt-1.5 flex items-center gap-1.5" onClick={e => e.stopPropagation()}>

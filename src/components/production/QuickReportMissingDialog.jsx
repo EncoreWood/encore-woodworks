@@ -32,7 +32,12 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
   const [customQty, setCustomQty] = useState("1");
   const [customWidth, setCustomWidth] = useState("");
   const [customLength, setCustomLength] = useState("");
+  // Wood/material and finish are editable and persist on the MissingItem record.
+  // Prefilled from this exact card's own spec (its cut list) — never from the room.
+  const [customMaterial, setCustomMaterial] = useState(item?.wood_type || "");
+  const [customFinish, setCustomFinish] = useState(item?.finish || "");
   const [notes, setNotes] = useState("");
+  const prefilledSpec = !!(item?.wood_type || item?.finish);
   const [loading, setLoading] = useState(false);
   const queryClient = useQueryClient();
 
@@ -235,6 +240,8 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
     setCustomQty("1");
     setCustomWidth("");
     setCustomLength("");
+    setCustomMaterial(item?.wood_type || "");
+    setCustomFinish(item?.finish || "");
     setNotes("");
     setAiOptions([]);
     setAiLoadingType(null);
@@ -283,6 +290,8 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
         length: hasSize ? customLength.trim() : null,
         quantity: hasSize ? validQty : null,
         size_breakdown: hasSize ? [{ qty: validQty, width: customWidth.trim(), length: customLength.trim() }] : null,
+        material: customMaterial.trim() || null,
+        finish: customFinish.trim() || null,
       });
     }
     return payloads;
@@ -368,7 +377,19 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
           <DialogTitle className="flex items-center gap-2 text-orange-700">
             🚩 Report Missing Item
           </DialogTitle>
-          {item && <p className="text-xs text-slate-500 mt-1">For: <strong>{item.name}</strong></p>}
+          {item && (
+            <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+              <p className="text-xs font-semibold text-slate-800 break-words">{item.name}</p>
+              <p className="text-[11px] text-slate-500 break-words">
+                {[item.project_name, item.room_name].filter(Boolean).join(" · ") || "No project or room recorded"}
+              </p>
+              {(item.wood_type || item.finish) && (
+                <p className="mt-1 text-[11px] text-slate-500 break-words">
+                  Card spec: <span className="font-medium text-slate-700">{[item.wood_type, item.finish].filter(Boolean).join(" · ")}</span>
+                </p>
+              )}
+            </div>
+          )}
         </DialogHeader>
 
         <div className="space-y-3">
@@ -507,6 +528,21 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
                     <Input className="h-8 text-sm bg-white mt-0.5" value={customLength} onChange={e => setCustomLength(e.target.value)} placeholder="e.g. 24 13/16" />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-[11px] font-medium text-slate-500">Wood / Material</Label>
+                    <Input className="h-8 text-sm bg-white mt-0.5" value={customMaterial} onChange={e => setCustomMaterial(e.target.value)} placeholder="e.g. Maple" />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-medium text-slate-500">Finish</Label>
+                    <Input className="h-8 text-sm bg-white mt-0.5" value={customFinish} onChange={e => setCustomFinish(e.target.value)} placeholder="e.g. Painted · White" />
+                  </div>
+                </div>
+                {prefilledSpec && (
+                  <p className="text-[10px] leading-snug text-slate-400">
+                    Wood and finish were prefilled from this card's own cut list — change them if this part differs.
+                  </p>
+                )}
               </div>
             )}
           </div>
