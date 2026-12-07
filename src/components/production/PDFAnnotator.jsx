@@ -1,10 +1,24 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/production/InlineDialog";
-import { Pencil, Eraser, Download, Trash2, ZoomIn, ZoomOut, RotateCw, Undo2, Type, ArrowRight, Minus, Highlighter, Hand, ClipboardCheck, ClipboardList, FolderOpen, MessageSquare, ImagePlus, X, Scissors } from "lucide-react";
+import { Pencil, Eraser, Download, Trash2, ZoomIn, ZoomOut, RotateCw, RotateCcw, Undo2, Type, ArrowRight, Minus, Highlighter, Hand, ClipboardCheck, ClipboardList, FolderOpen, MessageSquare, ImagePlus, X, Scissors } from "lucide-react";
 import RoomFilesModal from "@/components/production/RoomFilesModal";
 import AnnotatorImageLayer from "@/components/production/AnnotatorImageLayer";
+import { paintPageCanvas } from "@/lib/planAnnotationCanvas";
+import {
+  CANON_ROTATION,
+  analyzeTextItems,
+  desiredRotation,
+  docKeyFromUrl,
+  invertDelta,
+  loadOverrides,
+  mapPoint,
+  mapRect,
+  normalizeAngle,
+  saveOverrides,
+  unmapPoint,
+} from "@/lib/pdfOrientation";
 import { base44 } from "@/api/base44Client";
 import { useUpdateGuard } from "@/lib/updateGuards";
 import "react-pdf/dist/esm/Page/AnnotationLayer.css";
@@ -38,7 +52,16 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   // Committed into `scale` (which re-renders the PDF for crisp text) only after the gesture ends.
   const [liveScale, setLiveScale] = useState(1);
   const [pinchPage, setPinchPage] = useState(null);
-  const [rotation, setRotation] = useState(90);
+  // Per-page absolute viewport rotation: the page's intrinsic /Rotate applied
+  // exactly once, then corrected so its text reads upright. Filled by the
+  // auto-orientation pass below, and overridable per page by hand.
+  const [rotations, setRotations] = useState({});
+  const [pageMeta, setPageMeta] = useState({});          // page → { intrinsic, desired, source, analysis }
+  const [rotationOverrides, setRotationOverrides] = useState({}); // manual per-page angles (this browser)
+  const [pdfDoc, setPdfDoc] = useState(null);
+  const [orientationReady, setOrientationReady] = useState(false);
+  const pageProxiesRef = useRef({});
+  const docKey = useMemo(() => docKeyFromUrl(pdfUrl), [pdfUrl]);
   // "view" = read-only viewer (tools hidden); "annotate" = full editing tools
   const [annotateMode, setAnnotateMode] = useState(initialMode === "annotate");
   const [tool, setTool] = useState(initialMode === "annotate" ? "pen" : "pan");
@@ -68,6 +91,11 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const sizesRef = useRef({});
   useEffect(() => { sizesRef.current = sizes; }, [sizes]);
   const getSize = (p) => sizes[p] || DEFAULT_SIZE;
+
+  // Absolute rotation a page is drawn at, and the turn from the canonical
+  // storage frame (90°) into that frame. Stored coordinates never move.
+  const rotOf = (p) => rotations[p] ?? pageMeta[p]?.desired ?? CANON_ROTATION;
+  const deltaOf = (p) => normalizeAngle(rotOf(p) - CANON_ROTATION);
 
   const [annList, setAnnList] = useState(annotations);
   const [currentPath, setCurrentPath] = useState([]);   // normalized points
@@ -104,6 +132,11 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
       setSizes({});
       setPageNumber(1);
       setPanOffsets({});
+      setRotations({});
+      setPageMeta({});
+      setPdfDoc(null);
+      setOrientationReady(false);
+      pageProxiesRef.current = {};
       setPendingHighlights({});
       setLastHighlight({});
       setMissingRects({});
@@ -117,7 +150,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
 
   // Fit the PDF page to the available container width so it uses the screen
   // instead of opening at a tiny fixed zoom.
-  const fitToContainer = useCallback((page) => {
+  const fitToContainer = useCallback((page, rotation) => {
     const container = scrollContainerRef.current;
     if (!container || !page) return;
     const availW = container.clientWidth - 24;
@@ -128,7 +161,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
       const clamped = Math.max(0.3, Math.min(2.5, fit));
       setScale(clamped);
     } catch {}
-  }, [rotation]);
+  }, []);
 
   // Re-measure every rendered page when zoom/rotation changes (pages re-render async)
   useEffect(() => {
@@ -142,7 +175,89 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
       });
     }, 100);
     return () => clearTimeout(t);
-  }, [scale, rotation, numPages]);
+  }, [scale, rotations, numPages]);
+
+  // ── Auto orientation ───────────────────────────────────────────────────────
+  // Every page is measured from its own text directions, composed with its
+  // intrinsic /Rotate, before any page paints — so a plan never flashes
+  // sideways and a slow document can never apply stale angles.
+  useEffect(() => {
+    if (!open || !pdfDoc) return;
+    let cancelled = false;
+    setOrientationReady(false);
+
+    // A page whose text won't come back in time simply falls back to "as authored".
+    const withTimeout = (promise, ms) =>
+      Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+
+    const decideAll = async () => {
+      const meta = {};
+      try {
+        const total = pdfDoc.numPages;
+        for (let p = 1; p <= total; p += 1) {
+          if (cancelled) return;
+          try {
+            const page = await pdfDoc.getPage(p);
+            pageProxiesRef.current[p] = page;
+            const intrinsic = normalizeAngle(page.rotate || 0);
+            let analysis = null;
+            try {
+              const viewport = page.getViewport({ scale: 1 }); // intrinsic /Rotate applied once
+              const text = await withTimeout(page.getTextContent(), 1500);
+              if (text?.items) analysis = analyzeTextItems(text.items, viewport.transform);
+            } catch {}
+            const { rotation, source } = desiredRotation(intrinsic, analysis);
+            meta[p] = { intrinsic, desired: rotation, source, analysis };
+          } catch {
+            meta[p] = { intrinsic: CANON_ROTATION, desired: CANON_ROTATION, source: "fallback" };
+          }
+        }
+      } catch {
+        // Pages unreadable — keep the legacy frame rather than guessing.
+      }
+      if (cancelled) return;
+      const saved = loadOverrides(docKey);
+      const next = {};
+      Object.entries(meta).forEach(([p, m]) => { next[p] = saved[p] ?? m.desired; });
+      setPageMeta(meta);
+      setRotations(next);
+      setRotationOverrides(saved);
+      setOrientationReady(true);
+    };
+
+    decideAll();
+    return () => { cancelled = true; };
+  }, [open, pdfDoc, docKey]);
+
+  // Manual rotation applies to the page in view and is remembered on this
+  // browser only, keyed to the document (never to the URL's token).
+  const rotatePage = (delta) => {
+    const p = pageNumber;
+    const next = normalizeAngle(rotOf(p) + delta);
+    const saved = { ...loadOverrides(docKey), [p]: next };
+    saveOverrides(docKey, saved);
+    setRotationOverrides(saved);
+    setRotations(prev => ({ ...prev, [p]: next }));
+    setPanOffsets({});
+  };
+
+  const resetPageRotation = () => {
+    const p = pageNumber;
+    const saved = loadOverrides(docKey);
+    delete saved[p];
+    saveOverrides(docKey, saved);
+    setRotationOverrides(saved);
+    setRotations(prev => ({ ...prev, [p]: pageMeta[p]?.desired ?? CANON_ROTATION }));
+    setPanOffsets({});
+  };
+
+  // A rotation change resizes the page — refit so it lands fully in view again.
+  useEffect(() => {
+    if (!orientationReady) return;
+    const p = pageNumberRef.current || 1;
+    const page = pageProxiesRef.current[p];
+    if (page) fitToContainer(page, rotOf(p));
+  }, [rotations]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Get canvas-relative position (pixels) ──────────────────────────────────
   const getPos = (e, canvas) => {
@@ -265,7 +380,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
 
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
-    const npos = normPt(pos, w, h);
+    // Pointer lands in the displayed frame; stored coordinates are canonical.
+    const npos = unmapPoint(normPt(pos, w, h), deltaOf(page));
     setDrawingPage(page);
 
     if (tool === "pen") {
@@ -303,7 +419,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     const page = drawingPage;
     const pos = getPos(e, canvasRefs.current[page]);
     const { width: w, height: h } = getSize(page);
-    const npos = normPt(pos, w, h);
+    // Pointer lands in the displayed frame; stored coordinates are canonical.
+    const npos = unmapPoint(normPt(pos, w, h), deltaOf(page));
 
     if (tool === "pen") {
       setCurrentPath(prev => [...prev, npos]);
@@ -323,7 +440,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     if (!page) { setIsPointerDown(false); return; }
     const pos = getPos(e, canvasRefs.current[page]);
     const { width: w, height: h } = getSize(page);
-    const npos = normPt(pos, w, h);
+    // Pointer lands in the displayed frame; stored coordinates are canonical.
+    const npos = unmapPoint(normPt(pos, w, h), deltaOf(page));
 
     if (tool === "pen" && currentPath.length > 1) {
       setAnnList(prev => [...prev, { type: "pen", points: currentPath, color, page }]);
@@ -393,34 +511,35 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   // ── Erase: compare in pixel space ─────────────────────────────────────────
   const eraseAt = ({ x, y }, page) => {
     const { width: w, height: h } = getSize(page);
+    const delta = deltaOf(page);
     const t = 18;
+    // Compare in the displayed frame — stored shapes are canonical.
+    const shownPoint = (pt) => { const d = mapPoint(pt, delta); return { x: d.x * w, y: d.y * h }; };
+    const shownRect = (rect) => { const d = mapRect(rect, delta); return { x: d.x * w, y: d.y * h, w: d.w * w, h: d.h * h }; };
+    const inside = (rect) => {
+      const r = shownRect(rect);
+      return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    };
     setAnnList(prev => prev.filter(ann => {
       if (ann.page !== page) return true;
-      if (ann.type === "highlight") {
-        const ax = ann.x * w, ay = ann.y * h, aw = ann.w * w, ah = ann.h * h;
-        return !(x >= ax && x <= ax + aw && y >= ay && y <= ay + ah);
-      }
+      if (ann.type === "highlight" || ann.type === "image") return !inside(ann);
       if (ann.type === "pen") {
-        return !ann.points.some(pt => Math.hypot(pt.x * w - x, pt.y * h - y) < t);
+        return !ann.points.some(pt => { const p = shownPoint(pt); return Math.hypot(p.x - x, p.y - y) < t; });
       }
       if (ann.type === "arrow" || ann.type === "line") {
-        return Math.hypot(ann.start.x * w - x, ann.start.y * h - y) >= t &&
-               Math.hypot(ann.end.x * w - x, ann.end.y * h - y) >= t;
+        const s = shownPoint(ann.start), e = shownPoint(ann.end);
+        return Math.hypot(s.x - x, s.y - y) >= t && Math.hypot(e.x - x, e.y - y) >= t;
       }
-      if (ann.type === "text" || ann.type === "comment") return Math.hypot(ann.x * w - x, ann.y * h - y) >= t * 2;
-      if (ann.type === "image") {
-        const ax = ann.x * w, ay = ann.y * h, aw = ann.w * w, ah = ann.h * h;
-        return !(x >= ax && x <= ax + aw && y >= ay && y <= ay + ah);
+      if (ann.type === "text" || ann.type === "comment") {
+        const p = shownPoint(ann);
+        return Math.hypot(p.x - x, p.y - y) >= t * 2;
       }
       return true;
     }));
     // Keep pending pickup highlights in sync with the eraser (pending only holds highlights)
     setPendingHighlights(prev => {
       if (!prev[page]) return prev;
-      const next = prev[page].filter(ann => {
-        const ax = ann.x * w, ay = ann.y * h, aw = ann.w * w, ah = ann.h * h;
-        return !(x >= ax && x <= ax + aw && y >= ay && y <= ay + ah);
-      });
+      const next = prev[page].filter(ann => !inside(ann));
       return { ...prev, [page]: next };
     });
   };
@@ -428,10 +547,11 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const commitText = () => {
     if (textInput && textValue.trim()) {
       const { width: w, height: h } = getSize(textInput.page);
+      const stored = unmapPoint({ x: textInput.x / w, y: textInput.y / h }, deltaOf(textInput.page));
       setAnnList(prev => [...prev, {
         type: "text",
-        x: textInput.x / w,
-        y: textInput.y / h,
+        x: stored.x,
+        y: stored.y,
         text: textValue.trim(), color, page: textInput.page
       }]);
     }
@@ -442,10 +562,11 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const commitComment = () => {
     if (commentInput && commentValue.trim()) {
       const { width: w, height: h } = getSize(commentInput.page);
+      const stored = unmapPoint({ x: commentInput.x / w, y: commentInput.y / h }, deltaOf(commentInput.page));
       const ann = {
         type: "comment",
-        x: commentInput.x / w,
-        y: commentInput.y / h,
+        x: stored.x,
+        y: stored.y,
         text: commentValue.trim(),
         author: currentUserName,
         color: "#7c3aed",
@@ -469,7 +590,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const startNoteDrag = (e, idx, ann) => {
     e.stopPropagation();
     e.preventDefault();
-    noteDragRef.current = { idx, moved: false, sx: e.clientX, sy: e.clientY, ox: ann.x, oy: ann.y };
+    const anchor = mapPoint(ann, deltaOf(ann.page));
+    noteDragRef.current = { idx, moved: false, sx: e.clientX, sy: e.clientY, ox: anchor.x, oy: anchor.y };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
@@ -481,10 +603,12 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     d.moved = true;
     const ann = annList[d.idx];
     const live = liveScaleRef.current || 1;
-    const { width: w, height: h } = getSize(ann?.page ?? pageNumber);
+    const page = ann?.page ?? pageNumber;
+    const { width: w, height: h } = getSize(page);
     const nx = Math.max(0, Math.min(1, d.ox + (dx / live) / w));
     const ny = Math.max(0, Math.min(1, d.oy + (dy / live) / h));
-    setAnnList(prev => prev.map((a, i) => i === d.idx ? { ...a, x: nx, y: ny } : a));
+    const stored = unmapPoint({ x: nx, y: ny }, deltaOf(page));
+    setAnnList(prev => prev.map((a, i) => i === d.idx ? { ...a, x: stored.x, y: stored.y } : a));
   };
 
   const endNoteDrag = (ann) => {
@@ -505,7 +629,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     // Don't hijack pointer events while the edit textarea is open
     if (editingComment !== null) return;
     e.preventDefault();
-    commentDragRef.current = { idx, moved: false, sx: e.clientX, sy: e.clientY, ox: ann.x, oy: ann.y, canEdit: canEditComment(ann) };
+    const anchor = mapPoint(ann, deltaOf(ann.page));
+    commentDragRef.current = { idx, moved: false, sx: e.clientX, sy: e.clientY, ox: anchor.x, oy: anchor.y, canEdit: canEditComment(ann) };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
@@ -517,10 +642,12 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     d.moved = true;
     const ann = annList[d.idx];
     const live = liveScaleRef.current || 1;
-    const { width: w, height: h } = getSize(ann?.page ?? pageNumber);
+    const page = ann?.page ?? pageNumber;
+    const { width: w, height: h } = getSize(page);
     const nx = Math.max(0, Math.min(1, d.ox + (dx / live) / w));
     const ny = Math.max(0, Math.min(1, d.oy + (dy / live) / h));
-    setAnnList(prev => prev.map((a, i) => i === d.idx ? { ...a, x: nx, y: ny } : a));
+    const stored = unmapPoint({ x: nx, y: ny }, deltaOf(page));
+    setAnnList(prev => prev.map((a, i) => i === d.idx ? { ...a, x: stored.x, y: stored.y } : a));
   };
 
   const endCommentDrag = () => {
@@ -716,11 +843,14 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     const pageCanvas = pageRefs.current[page]?.querySelector(".react-pdf__Page__canvas");
     if (!pageCanvas) return null;
     const PW = pageCanvas.width, PH = pageCanvas.height;
+    const delta = deltaOf(page);
     const crops = rects.map(hl => {
-      const sx = Math.max(0, Math.round(hl.x * PW));
-      const sy = Math.max(0, Math.round(hl.y * PH));
-      const sw = Math.max(1, Math.min(PW - sx, Math.round(hl.w * PW)));
-      const sh = Math.max(1, Math.min(PH - sy, Math.round(hl.h * PH)));
+      // Stored rects are canonical; the canvas is painted in the displayed frame.
+      const shown = mapRect(hl, delta);
+      const sx = Math.max(0, Math.round(shown.x * PW));
+      const sy = Math.max(0, Math.round(shown.y * PH));
+      const sw = Math.max(1, Math.min(PW - sx, Math.round(shown.w * PW)));
+      const sh = Math.max(1, Math.min(PH - sy, Math.round(shown.h * PH)));
       const off = document.createElement("canvas");
       off.width = sw; off.height = sh;
       const octx = off.getContext("2d");
@@ -767,126 +897,30 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     setMissingRects(prev => ({ ...prev, [page]: [] }));
   };
 
-  // ── Draw arrow helper (pixel coords) ──────────────────────────────────────
-  const drawArrow = (ctx, from, to, withHead) => {
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
-    if (withHead) {
-      const angle = Math.atan2(to.y - from.y, to.x - from.x);
-      const hl = 14;
-      ctx.beginPath();
-      ctx.moveTo(to.x, to.y);
-      ctx.lineTo(to.x - hl * Math.cos(angle - Math.PI / 6), to.y - hl * Math.sin(angle - Math.PI / 6));
-      ctx.moveTo(to.x, to.y);
-      ctx.lineTo(to.x - hl * Math.cos(angle + Math.PI / 6), to.y - hl * Math.sin(angle + Math.PI / 6));
-      ctx.stroke();
-    }
-  };
-
   // ── Render annotation canvases (one per page) ───────────────────────────────
   useEffect(() => {
     Object.entries(canvasRefs.current).forEach(([pg, canvas]) => {
       if (!canvas) return;
       const page = Number(pg);
-      const { width: W, height: H } = getSize(page);
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw saved annotations (stored normalized → convert to pixels)
-      annList.filter(a => a.page === page).forEach(ann => {
-        ctx.strokeStyle = ann.color;
-        ctx.fillStyle = ann.color;
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-
-        if (ann.type === "highlight") {
-          const ax = ann.x * W, ay = ann.y * H, aw = ann.w * W, ah = ann.h * H;
-          const r = parseInt(ann.color.slice(1,3),16);
-          const g = parseInt(ann.color.slice(3,5),16);
-          const b = parseInt(ann.color.slice(5,7),16);
-          ctx.fillStyle = `rgba(${r},${g},${b},0.35)`;
-          ctx.strokeStyle = `rgba(${r},${g},${b},0.7)`;
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(ax, ay, aw, ah);
-          ctx.strokeRect(ax, ay, aw, ah);
-          const hlLabel = HIGHLIGHT_COLORS.find(c => c.color === ann.color)?.label;
-          if (hlLabel) {
-            ctx.font = "bold 10px sans-serif";
-            ctx.fillStyle = `rgba(${r},${g},${b},1)`;
-            ctx.fillText(hlLabel, ax + 3, ay + 12);
-          }
-        } else if (ann.type === "pen") {
-          ctx.beginPath();
-          ann.points.forEach((pt, i) => {
-            const px = pt.x * W, py = pt.y * H;
-            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-          });
-          ctx.stroke();
-        } else if (ann.type === "arrow" || ann.type === "line") {
-          drawArrow(ctx,
-            { x: ann.start.x * W, y: ann.start.y * H },
-            { x: ann.end.x * W,   y: ann.end.y * H },
-            ann.type === "arrow"
-          );
-        }
+      paintPageCanvas({
+        canvas,
+        page,
+        annotations: annList,
+        missingRects,
+        size: getSize(page),
+        delta: deltaOf(page),
+        drawing: {
+          active: page === drawingPage,
+          currentPath,
+          currentLine,
+          tool,
+          color,
+          highlightColor,
+        },
+        highlightColors: HIGHLIGHT_COLORS,
       });
-
-      // Missing-item selection rects (transient — never saved with annotations)
-      (missingRects[page] || []).forEach(rect => {
-        const ax = rect.x * W, ay = rect.y * H, aw = rect.w * W, ah = rect.h * H;
-        ctx.fillStyle = "rgba(220,38,38,0.22)";
-        ctx.strokeStyle = "rgba(220,38,38,0.85)";
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(ax, ay, aw, ah);
-        ctx.strokeRect(ax, ay, aw, ah);
-      });
-
-      // Live previews render only on the page being drawn
-      if (page !== drawingPage) return;
-      if (currentPath.length > 1) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        currentPath.forEach((pt, i) => {
-          const px = pt.x * W, py = pt.y * H;
-          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-      }
-
-      if (currentLine && (tool === "arrow" || tool === "line")) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        drawArrow(ctx,
-          { x: currentLine.start.x * W, y: currentLine.start.y * H },
-          { x: currentLine.end.x * W,   y: currentLine.end.y * H },
-          tool === "arrow"
-        );
-      }
-
-      if (currentLine && (tool === "highlight" || tool === "missing" || tool === "cut")) {
-        const lc = tool === "missing" ? "#dc2626" : tool === "cut" ? "#ea580c" : highlightColor;
-        const r = parseInt(lc.slice(1,3),16);
-        const g = parseInt(lc.slice(3,5),16);
-        const b = parseInt(lc.slice(5,7),16);
-        const x = Math.min(currentLine.start.x, currentLine.end.x) * W;
-        const y = Math.min(currentLine.start.y, currentLine.end.y) * H;
-        const rw = Math.abs(currentLine.end.x - currentLine.start.x) * W;
-        const rh = Math.abs(currentLine.end.y - currentLine.start.y) * H;
-        ctx.fillStyle = `rgba(${r},${g},${b},0.35)`;
-        ctx.strokeStyle = `rgba(${r},${g},${b},0.8)`;
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(x, y, rw, rh);
-        ctx.strokeRect(x, y, rw, rh);
-      }
     });
-  }, [annList, currentPath, currentLine, drawingPage, color, highlightColor, sizes, tool, missingRects]);
+  }, [annList, currentPath, currentLine, drawingPage, color, highlightColor, sizes, tool, missingRects, rotations, pageMeta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toolConfig = [
     { key: "pan",       label: "Pan",       icon: Hand,       activeClass: "bg-sky-600 hover:bg-sky-700" },
@@ -1066,9 +1100,40 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
           <Button variant="outline" size="sm" onClick={() => setScale(s => Math.min(3, s + 0.15))}>
             <ZoomIn className="w-4 h-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => { setRotation(r => (r + 90) % 360); setPanOffsets({}); }}>
-            <RotateCw className="w-4 h-4" />
-          </Button>
+          <div className="flex items-center gap-1" role="group" aria-label="Page orientation">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => rotatePage(-90)}
+              title={`Rotate page ${pageNumber} left`}
+              aria-label={`Rotate page ${pageNumber} left`}
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => rotatePage(90)}
+              title={`Rotate page ${pageNumber} right`}
+              aria-label={`Rotate page ${pageNumber} right`}
+            >
+              <RotateCw className="w-4 h-4" />
+            </Button>
+            <Button
+              variant={rotationOverrides[pageNumber] != null ? "default" : "outline"}
+              size="sm"
+              onClick={resetPageRotation}
+              className={rotationOverrides[pageNumber] != null ? "bg-slate-700 hover:bg-slate-800" : "text-slate-600"}
+              title={
+                pageMeta[pageNumber]?.source === "auto"
+                  ? `Auto: page ${pageNumber} opens upright from its text (${rotOf(pageNumber)}°)`
+                  : `Auto: page ${pageNumber} kept as authored (${rotOf(pageNumber)}°)`
+              }
+              aria-label={`Reset page ${pageNumber} orientation to Auto`}
+            >
+              Auto
+            </Button>
+          </div>
 
           {annotateMode && (
             <>
@@ -1134,7 +1199,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
         >
           <Document
             file={pdfUrl}
-            onLoadSuccess={({ numPages: n }) => setNumPages(n)}
+            onLoadSuccess={(pdf) => { setPdfDoc(pdf); setNumPages(pdf.numPages); }}
             loading={
               <div className="flex items-center justify-center py-16">
                 <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-600 rounded-full animate-spin" />
@@ -1142,7 +1207,13 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
             }
           >
             <div className="flex flex-col items-center gap-4 py-4">
-              {pages.map(p => {
+              {/* Hold the stack until every page's angle is decided — no sideways flash */}
+              {!orientationReady && (
+                <div className="flex items-center justify-center py-16">
+                  <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-600 rounded-full animate-spin" />
+                </div>
+              )}
+              {orientationReady && pages.map(p => {
                 const size = sizes[p] || DEFAULT_SIZE;
                 const pending = pendingHighlights[p] || [];
                 const lh = lastHighlight[p];
@@ -1160,10 +1231,11 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                     <Page
                       pageNumber={p}
                       scale={scale}
-                      rotate={rotation}
+                      rotate={rotOf(p)}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
                       onLoadSuccess={(page) => {
+                        pageProxiesRef.current[p] = page;
                         setTimeout(() => {
                           const el = pageRefs.current[p]?.querySelector(".react-pdf__Page__canvas");
                           if (el) {
@@ -1172,7 +1244,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                           }
                           if (p === 1 && !hasAutoFitRef.current) {
                             hasAutoFitRef.current = true;
-                            fitToContainer(page);
+                            fitToContainer(page, rotOf(p));
                           }
                         }, 50);
                       }}
@@ -1200,22 +1272,25 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                     <AnnotatorImageLayer
                       images={annList
                         .map((ann, idx) => ({ ann, idx }))
-                        .filter(({ ann }) => ann.type === "image" && ann.page === p)}
+                        .filter(({ ann }) => ann.type === "image" && ann.page === p)
+                        .map(({ ann, idx }) => ({ ann: { ...ann, ...mapRect(ann, deltaOf(p)) }, idx }))}
+                      angle={deltaOf(p)}
                       size={size}
                       annotateMode={annotateMode}
                       activeTool={tool}
                       selectedIdx={selectedAnn}
                       liveScaleRef={liveScaleRef}
                       onSelect={setSelectedAnn}
-                      onUpdate={(idx, patch) => setAnnList(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a))}
+                      onUpdate={(idx, patch) => setAnnList(prev => prev.map((a, i) => i === idx ? { ...a, ...mapRect(patch, invertDelta(deltaOf(p))) } : a))}
                       onRemove={removeAnn}
                     />
 
                     {/* Text notes — click to edit, drag to move */}
                     {annList.map((ann, idx) => {
                       if (ann.type !== "text" || ann.page !== p) return null;
-                      const tx = ann.x * size.width - 3;
-                      const ty = ann.y * size.height - 15;
+                      const shown = mapPoint(ann, deltaOf(p));
+                      const tx = shown.x * size.width - 3;
+                      const ty = shown.y * size.height - 15;
                       if (editingNote === idx) {
                         return (
                           <input
@@ -1279,13 +1354,14 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                     {/* Comment bubbles — pinned team comments; when the comment tool is active, clicking the × removes it */}
                     {annList.map((ann, idx) => {
                       if (ann.type !== "comment" || ann.page !== p) return null;
+                      const pin = mapPoint(ann, deltaOf(p));
                       return (
                         <div
                           key={`cmt-${idx}`}
                           style={{
                             position: "absolute",
-                            left: ann.x * size.width + 6,
-                            top: ann.y * size.height - 6,
+                            left: pin.x * size.width + 6,
+                            top: pin.y * size.height - 6,
                             zIndex: 22,
                             maxWidth: Math.min(260, size.width * 0.55),
                           }}
@@ -1400,28 +1476,31 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                     )}
 
                     {/* Floating "Create Pick Up" action near the latest highlight on this page */}
-                    {pending.length > 0 && onRequestPickup && lh && (
-                      <button
-                        type="button"
-                        onPointerDown={(e) => { e.stopPropagation(); }}
-                        onClick={(e) => { e.stopPropagation(); handleCreatePickup(p); }}
-                        style={{
-                          position: "absolute",
-                          left: Math.min(size.width - 200, (lh.x + lh.w) * size.width),
-                          top: Math.max(2, lh.y * size.height - 34),
-                          zIndex: 25,
-                        }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-lg"
-                        title="Create Pick Up item(s) from the highlighted spec rows"
-                      >
-                        <ClipboardCheck className="w-3.5 h-3.5" /> Create Pick Up{pending.length > 1 ? ` (${pending.length})` : ""}
-                      </button>
-                    )}
+                    {pending.length > 0 && onRequestPickup && lh && (() => {
+                      const shown = mapRect(lh, deltaOf(p));
+                      return (
+                        <button
+                          type="button"
+                          onPointerDown={(e) => { e.stopPropagation(); }}
+                          onClick={(e) => { e.stopPropagation(); handleCreatePickup(p); }}
+                          style={{
+                            position: "absolute",
+                            left: Math.min(size.width - 200, (shown.x + shown.w) * size.width),
+                            top: Math.max(2, shown.y * size.height - 34),
+                            zIndex: 25,
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-lg"
+                          title="Create Pick Up item(s) from the highlighted spec rows"
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5" /> Create Pick Up{pending.length > 1 ? ` (${pending.length})` : ""}
+                        </button>
+                      );
+                    })()}
 
                     {/* Floating "Report Missing Item" action near the latest selection rect on this page */}
                     {(missingRects[p] || []).length > 0 && onRequestMissing && (() => {
                       const rects = missingRects[p];
-                      const last = rects[rects.length - 1];
+                      const shown = mapRect(rects[rects.length - 1], deltaOf(p));
                       return (
                         <button
                           type="button"
@@ -1429,8 +1508,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
                           onClick={(e) => { e.stopPropagation(); handleReportMissing(p); }}
                           style={{
                             position: "absolute",
-                            left: Math.min(size.width - 220, (last.x + last.w) * size.width),
-                            top: Math.max(2, (last.y + last.h) * size.height + 6),
+                            left: Math.min(size.width - 220, (shown.x + shown.w) * size.width),
+                            top: Math.max(2, (shown.y + shown.h) * size.height + 6),
                             zIndex: 25,
                           }}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-lg"

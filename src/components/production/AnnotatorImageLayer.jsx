@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 
 // Placed images on an annotation page: drag to move, corner handles to resize,
 // small × to delete. Positions/sizes are normalized (0–1) so they hold at any zoom.
-export default function AnnotatorImageLayer({ images, size, annotateMode, activeTool, selectedIdx, liveScaleRef, onSelect, onUpdate, onRemove }) {
+export default function AnnotatorImageLayer({ images, size, annotateMode, activeTool, selectedIdx, liveScaleRef, onSelect, onUpdate, onRemove, angle = 0 }) {
   const dragRef = useRef(null);
   const resizeRef = useRef(null);
 
@@ -26,6 +26,8 @@ export default function AnnotatorImageLayer({ images, size, annotateMode, active
     onUpdate(d.idx, {
       x: Math.max(0, Math.min(1 - d.w, d.ox + (dx / live) / size.width)),
       y: Math.max(0, Math.min(1 - d.h, d.oy + (dy / live) / size.height)),
+      w: d.w,
+      h: d.h,
     });
   };
 
@@ -77,12 +79,38 @@ export default function AnnotatorImageLayer({ images, size, annotateMode, active
           touchAction: "none",
         }}
       >
-        <img
-          src={ann.url}
-          alt=""
-          draggable={false}
-          style={{ width: "100%", height: "100%", display: "block", userSelect: "none" }}
-        />
+        {angle % 180 === 0 ? (
+          <img
+            src={ann.url}
+            alt=""
+            draggable={false}
+            style={{ width: "100%", height: "100%", display: "block", userSelect: "none", transform: `rotate(${angle}deg)` }}
+          />
+        ) : (
+          // Quarter turn: the box is already the swapped size, so the picture is
+          // laid out at the box's transposed dimensions and spun inside it.
+          (() => {
+            const cw = ann.w * size.width;
+            const ch = ann.h * size.height;
+            return (
+              <img
+                src={ann.url}
+                alt=""
+                draggable={false}
+                style={{
+                  position: "absolute",
+                  left: (cw - ch) / 2,
+                  top: (ch - cw) / 2,
+                  width: ch,
+                  height: cw,
+                  transform: `rotate(${angle}deg)`,
+                  transformOrigin: "center center",
+                  userSelect: "none",
+                }}
+              />
+            );
+          })()
+        )}
         {selected && (
           <>
             {["nw", "ne", "sw", "se"].map((corner) => (
