@@ -1,7 +1,7 @@
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import usePullToRefresh from "@/components/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/PullToRefreshIndicator";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -28,6 +28,15 @@ import { BarChart3 } from "lucide-react";
 import { useProjectNotifications, countsFor } from "@/hooks/useProjectNotifications";
 import UnreadBadge from "@/components/projects/UnreadBadge";
 import ProjectStageChecklist from "@/components/projects/checklists/ProjectStageChecklist";
+import ProjectActivityBadges from "@/components/projects/ProjectActivityBadges";
+import ReadyForPickupLane from "@/components/projects/ReadyForPickupLane";
+import {
+  ACTIVE_PRODUCTION_STAGES,
+  buildActivityIndex,
+  buildPickupIndex,
+  describeProjectActivity,
+  selectReadyForPickupProjects,
+} from "@/lib/projectBoardActivity";
 
 const allStatusOptions = [
   { id: "inquiry", label: "Inquiry" },
@@ -154,6 +163,38 @@ export default function Kanban() {
     queryKey: ["tasks"],
     queryFn: () => base44.entities.Task.list()
   });
+
+  // Read-only activity signals — the shop's own production cards, install
+  // appointments and pickup items. Nothing here writes or changes a stage.
+  const { data: activeProductionItems = [] } = useQuery({
+    queryKey: ["kanban_active_production"],
+    queryFn: () => base44.entities.ProductionItem.filter({ stage: { $in: ACTIVE_PRODUCTION_STAGES } })
+  });
+
+  const { data: installAppointments = [] } = useQuery({
+    queryKey: ["kanban_installs"],
+    queryFn: () => base44.entities.InstallAppointment.filter({ status: "in_progress" })
+  });
+
+  const { data: pickupItems = [] } = useQuery({
+    queryKey: ["pickupItems"],
+    queryFn: () => base44.entities.PickupItem.list()
+  });
+
+  const activityIndex = useMemo(
+    () => buildActivityIndex(activeProductionItems, installAppointments),
+    [activeProductionItems, installAppointments]
+  );
+
+  // Same tab scope as the real Production columns: side projects stay on their
+  // own tab, so the lane never lists a job that isn't on this board.
+  const readyForPickup = useMemo(
+    () => selectReadyForPickupProjects(
+      (projects || []).filter((p) => p.project_type !== "custom"),
+      buildPickupIndex(pickupItems)
+    ),
+    [projects, pickupItems]
+  );
 
   const { data: notifData } = useProjectNotifications();
 
@@ -461,7 +502,8 @@ export default function Kanban() {
                   {(getColumnsForTab(tabKey)).map((column) => {
                     const columnProjects = getProjectsByStatus(column.id, tabKey);
                     return (
-                      <div key={column.id} className="flex-shrink-0 w-full sm:w-80">
+                      <Fragment key={column.id}>
+                      <div className="flex-shrink-0 w-full sm:w-80">
                       <div className="mb-3 flex items-center justify-between" onClick={() => setStageView({ column, tabKey })} style={{ cursor: "pointer" }}>
                           <div className="flex items-center gap-2 min-w-0">
                             <h2 className="font-semibold text-slate-700 truncate hover:text-amber-700 transition-colors">{column.label}</h2>
@@ -547,6 +589,9 @@ export default function Kanban() {
                                                      {project.priority}
                                                    </Badge>
                                                  </div>
+                                                 <ProjectActivityBadges
+                                                   activity={describeProjectActivity(project, activityIndex)}
+                                                 />
                                                </div>
 
                                                <div className="space-y-2 text-xs text-slate-600">
@@ -762,6 +807,17 @@ export default function Kanban() {
                           )}
                         </Droppable>
                       </div>
+                      {/* Derived reference lane — sits right after Ready. No
+                          drop target and no stage totals, so a job is never
+                          counted twice. */}
+                      {tabKey === "production" && (
+                        column.id === "ready_for_install" ||
+                        (column.id === "in_production" &&
+                          !(customColumnsByTab.production || []).some((c) => c.id === "ready_for_install"))
+                      ) && (
+                        <ReadyForPickupLane items={readyForPickup} />
+                      )}
+                      </Fragment>
                     );
                   })}
                 </div>
