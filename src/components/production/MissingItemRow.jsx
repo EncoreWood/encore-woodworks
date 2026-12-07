@@ -7,30 +7,33 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Clock, ExternalLink, MoreVertical } from "lucide-react";
+import { Clock, ExternalLink, Factory, MoreVertical } from "lucide-react";
 import { format } from "date-fns";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { totalQty } from "./missingItemSizes";
 import { resolveItemSpec, sizeRows } from "./missingItemSpec";
+import MissingItemStatusTrack from "./MissingItemStatusTrack";
 import SendToProductionDialog from "./SendToProductionDialog";
 import { cardPoints } from "@/lib/cardPoints";
 import { formatStagePoints } from "@/lib/stagePoints";
 
 const STAGE_LABELS = { cut: "Cut", face_frame: "Face Frame", spray: "Spray", build: "Build", complete: "Complete", on_hold: "On Hold" };
+const ACTIVE_STAGES = ["cut", "face_frame", "spray", "build"];
 
-// The one obvious next action per status (~90% of updates are a single tap)
+// The one obvious next action per status (~90% of updates are a single tap).
+// "Received" has no status step of its own: its action is the real send below.
 const PRIMARY_ACTION = {
-  Open:            { label: "Mark Ordered",   status: "Ordered",   cls: "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500" },
-  Ordered:         { label: "Mark Received",  status: "Received",  cls: "bg-cyan-600 hover:bg-cyan-700 text-white border-cyan-600" },
-  "In Production": { label: "Mark Ready",     status: "Ready",     cls: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
-  Ready:           { label: "Mark Completed", status: "Completed", cls: "bg-green-600 hover:bg-green-700 text-white border-green-600" },
+  Open:            { label: "Mark Ordered",            status: "Ordered",   cls: "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500" },
+  Ordered:         { label: "Mark Received",           status: "Received",  cls: "bg-cyan-600 hover:bg-cyan-700 text-white border-cyan-600" },
+  "In Production": { label: "Mark Ready for Install",  status: "Ready",     cls: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
+  Ready:           { label: "Mark Completed",          status: "Completed", cls: "bg-green-600 hover:bg-green-700 text-white border-green-600" },
 };
 
 /**
- * One missing item, readable without opening anything: headline, labelled material /
- * finish / quantity, each recorded size on its own line, project · room · cabinet,
- * the item's own status beside the linked card's stage, and one labelled next action.
- * Secondary actions live behind a labelled More menu.
+ * One missing item, readable without opening anything: headline, the status sequence
+ * with its current step, the single next action right beside it, labelled material /
+ * finish / quantity, each recorded size on its own line, the linked card's stage,
+ * notes (including any "2 of 5 received …" receipt note) and the item's own status.
  */
 export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard }) {
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
@@ -51,13 +54,27 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
   const isStale = item.status === "Open" && ageMs > 3 * 24 * 60 * 60 * 1000;
 
   const primary = PRIMARY_ACTION[item.status];
-  // "Received" advances by sending the card into production (stage picker)
-  const receivedPrimary = item.status === "Received" && item.production_item_id;
+  const cardStage = linkedCard?.stage || null;
   // A missing card waits in the held "missing" state until someone sends it to production
-  const held = linkedCard?.stage === "missing";
+  const held = cardStage === "missing";
   const ptsLabel = !missingCard ? "—" : held ? "—" : formatStagePoints(cardPoints(missingCard));
 
-  const cardStage = linkedCard?.stage || null;
+  // Send is offered while the card is still held, or the item is Received — and only
+  // when a linked card exists that the existing handler can actually move, and that
+  // card is not already moving through the shop or finished. Nothing is bypassed:
+  // the button opens the same stage dialog and the same handler as before.
+  const cardInProduction = ACTIVE_STAGES.includes(cardStage);
+  const cardComplete = cardStage === "complete";
+  const wantsSend = held || item.status === "Received";
+  const showSend = wantsSend && !!linkedCardId && !cardInProduction && !cardComplete;
+  const sendBlocked = wantsSend && !showSend
+    ? (!linkedCardId
+        ? "No linked production card, so this can't be sent. Use More to change the status."
+        : cardComplete
+          ? "The linked card is already complete. Use More to change the status."
+          : `The linked card is already in ${STAGE_LABELS[cardStage] || "production"}.`)
+    : null;
+
   const stageText = !linkedCardId
     ? "No card linked"
     : cardStage === "missing" ? "Held — missing"
@@ -85,7 +102,7 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
 
   return (
     <article className={`px-3 py-3 sm:px-4 ${isDone ? "opacity-60" : ""}`}>
-      {/* Headline + the item's own status */}
+      {/* Headline */}
       <div className="flex items-start gap-2">
         <span className={`mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full ${cfg.dot}`} />
         <div className="min-w-0 flex-1">
@@ -98,10 +115,88 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
             {item.cabinet_name ? ` · Cabinet ${item.cabinet_name}` : ""}
           </p>
         </div>
-        <span className={`flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cfg.color}`}>
-          <span className="text-[9px] font-bold uppercase tracking-wide opacity-70">Status</span>
-          {cfg.label}
-        </span>
+      </div>
+
+      {/* The sequence with its current step, and the one next action beside it
+          (it wraps under the sequence on a phone) */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <MissingItemStatusTrack status={item.status} />
+
+        {isAdmin && !isDone && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showSend ? (
+              <>
+                <button
+                  disabled={sending === item.id}
+                  onClick={() => setStageDialogOpen(true)}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                  title="Choose the production stage this card starts in"
+                >
+                  <Factory className="h-3.5 w-3.5 flex-shrink-0" />
+                  Send to Production
+                </button>
+                <SendToProductionDialog
+                  open={stageDialogOpen}
+                  items={[item]}
+                  showPoints={held}
+                  onConfirm={(stage, points) => { setStageDialogOpen(false); onSendToProduction(item, stage, points); }}
+                  onClose={() => setStageDialogOpen(false)}
+                />
+              </>
+            ) : primary ? (
+              <button
+                disabled={updating === item.id}
+                onClick={() => onStatus(item.id, primary.status)}
+                className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${primary.cls}`}
+              >
+                {primary.label}
+              </button>
+            ) : null}
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                  aria-label="More actions for this missing item"
+                >
+                  <MoreVertical className="h-3.5 w-3.5" />
+                  More
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Change status
+                </DropdownMenuLabel>
+                {STATUS_FLOW.filter((s) => s !== "Open").map((s) => {
+                  const current = s === item.status || (s === "Completed" && item.status === "Resolved");
+                  return (
+                    <DropdownMenuItem
+                      key={s}
+                      disabled={current}
+                      onClick={() => onStatus(item.id, s)}
+                      className="text-xs"
+                    >
+                      {current ? `✓ ${STATUS_CONFIG[s]?.label || s} (current)` : (STATUS_CONFIG[s]?.label || s)}
+                    </DropdownMenuItem>
+                  );
+                })}
+                {item.status !== "Open" && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => onBackToOpen?.(item)} className="text-xs">
+                      Open — take card out of production
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {sendBlocked && (
+              <p className="w-full text-[11px] font-medium leading-snug text-amber-700">{sendBlocked}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Labelled specs — the recorded value, or a clearly marked card default */}
@@ -142,7 +237,7 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
         </div>
       )}
 
-      {/* Item status vs the linked card's stage, both labelled */}
+      {/* The linked card's stage — deliberately separate from the item's own status */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${stageCls}`}>
           <span className="text-[9px] font-bold uppercase tracking-wide opacity-70">Card stage</span>
@@ -166,6 +261,7 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
         )}
       </div>
 
+      {/* Notes, including any recorded partial-receipt line ("2 of 5 received Sep 28") */}
       {item.description && (
         <div className="mt-2">
           <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Note</p>
@@ -185,78 +281,6 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
         )}
         {item.resolved_date && <span className="text-green-700">Completed {item.resolved_date}</span>}
       </div>
-
-      {/* One labelled next action, plus every other allowed status behind More */}
-      {isAdmin && !isDone && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {held || receivedPrimary ? (
-            <>
-              <button
-                disabled={sending === item.id}
-                onClick={() => setStageDialogOpen(true)}
-                className="min-h-[32px] rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-                title="Send this item's production card into a production stage"
-              >
-                {held ? "Send to Production" : "To Production"}
-              </button>
-              <SendToProductionDialog
-                open={stageDialogOpen}
-                items={[item]}
-                showPoints={held}
-                onConfirm={(stage, points) => { setStageDialogOpen(false); onSendToProduction(item, stage, points); }}
-                onClose={() => setStageDialogOpen(false)}
-              />
-            </>
-          ) : primary ? (
-            <button
-              disabled={updating === item.id}
-              onClick={() => onStatus(item.id, primary.status)}
-              className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${primary.cls}`}
-            >
-              {primary.label}
-            </button>
-          ) : null}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                aria-label="More actions for this missing item"
-              >
-                <MoreVertical className="h-3.5 w-3.5" />
-                More
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                Change status
-              </DropdownMenuLabel>
-              {STATUS_FLOW.filter((s) => s !== "Open").map((s) => {
-                const current = s === item.status || (s === "Completed" && item.status === "Resolved");
-                return (
-                  <DropdownMenuItem
-                    key={s}
-                    disabled={current}
-                    onClick={() => onStatus(item.id, s)}
-                    className="text-xs"
-                  >
-                    {current ? `✓ ${STATUS_CONFIG[s]?.label || s} (current)` : (STATUS_CONFIG[s]?.label || s)}
-                  </DropdownMenuItem>
-                );
-              })}
-              {item.status !== "Open" && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => onBackToOpen?.(item)} className="text-xs">
-                    Open — take card out of production
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
     </article>
   );
 }

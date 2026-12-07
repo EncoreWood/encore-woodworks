@@ -317,7 +317,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            {STATUS_FLOW.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            {STATUS_FLOW.map(s => <SelectItem key={s} value={s}>{STATUS_CONFIG[s]?.label || s}</SelectItem>)}
             <SelectItem value="Resolved">Resolved</SelectItem>
           </SelectContent>
         </Select>
