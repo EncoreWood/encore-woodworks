@@ -97,6 +97,7 @@ export default function CutlistCardDialog({ open, staged, onOpenChange, onCreate
       pendingFiles={staged ? [{ name: staged.name }] : []}
       formError={error}
       draftKeyOverride={cutlistCardDraftKey()}
+      mode="create"
       isLoading={busy}
     />
   );

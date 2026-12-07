@@ -18,6 +18,8 @@ import {
   loadProductionItemDraft,
   saveProductionItemDraft,
   clearProductionItemDraft,
+  resolveCardFormMode,
+  cardSubmitState,
 } from "@/lib/productionItemDraft";
 import { base44 } from "@/api/base44Client";
 
@@ -48,6 +50,9 @@ export default function ProductionItemForm({
   pendingFiles,
   formError,
   draftKeyOverride,
+  // "create" | "edit". Omitted = derived: a card with an id is an edit, anything
+  // else (including a prefilled optimizer draft) is a new card.
+  mode,
 }) {
   const [formData, setFormData] = useState(initialFormState);
   // Most recent explicit point edit, shown under the PTS field
@@ -65,6 +70,8 @@ export default function ProductionItemForm({
   const initialDataRef = useRef(initialData);
   const activeDraftKeyRef = useRef(productionItemDraftKey(initialData));
   const draftKey = draftKeyOverride || productionItemDraftKey(initialData);
+  // Prefilled values are not an existing card: only a real saved card is an edit.
+  const isEditMode = resolveCardFormMode(mode, initialData) === "edit";
 
   // Every real edit goes through here, so we only persist actual user work.
   const updateForm = useCallback((updater) => {
@@ -160,10 +167,14 @@ export default function ProductionItemForm({
     dirtyRef.current = false;
   };
 
+  // Add Item is only clickable once the card can actually be created. The same
+  // check still runs on submit, so Enter or a stale click can never slip through.
+  const { missingDestination, canSubmit } = cardSubmitState({ isEditMode, projects, formData });
+
   const handleSubmit = (e) => {
     e.preventDefault();
     // A card started outside the board must be given a real, existing destination.
-    if (projects && !initialData?.id && !projects.some(p => p.id === formData.project_id)) {
+    if (missingDestination) {
       setDestinationError("Choose the project this card belongs to.");
       return;
     }
@@ -279,7 +290,7 @@ export default function ProductionItemForm({
       <DialogContent className="max-w-md flex flex-col max-h-[90vh]">
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="text-base font-semibold text-slate-900">
-            {initialData ? "Edit Production Item" : "Add Production Item"}
+            {isEditMode ? "Edit Production Item" : "Add Production Item"}
           </DialogTitle>
         </DialogHeader>
 
@@ -316,7 +327,7 @@ export default function ProductionItemForm({
 
             {/* Destination for a card started outside the board (Sheet Optimizer):
                 the employee picks the project and room — nothing is guessed. */}
-            {projects && !initialData?.id && (
+            {projects && !isEditMode && (
               <div className="space-y-2">
                 <div className="space-y-1">
                   <Label className="text-xs font-medium text-slate-600">Project *</Label>
@@ -636,9 +647,9 @@ export default function ProductionItemForm({
           {/* Sticky footer */}
           <div className="flex justify-end gap-2 pt-3 border-t flex-shrink-0">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={isLoading} className="bg-amber-600 hover:bg-amber-700">
+            <Button type="submit" size="sm" disabled={isLoading || !canSubmit} className="bg-amber-600 hover:bg-amber-700">
               {isLoading && <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />}
-              {initialData ? "Update Item" : "Add Item"}
+              {isEditMode ? "Update Item" : "Add Item"}
             </Button>
           </div>
         </form>

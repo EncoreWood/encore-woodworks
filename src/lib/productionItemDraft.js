@@ -19,6 +19,23 @@ export function cutlistCardDraftKey() {
   return `${PREFIX}new:sheet-optimizer-cutlist`;
 }
 
+// The form is a CREATE form unless it was handed a real, saved card. A prefilled
+// draft (Sheet Optimizer handoff, room prefill) has no id and must never read as
+// an edit — the caller can also say so outright with mode="create" | "edit".
+export function resolveCardFormMode(mode, initialData) {
+  if (mode === "create" || mode === "edit") return mode;
+  return initialData?.id ? "edit" : "create";
+}
+
+// Add Item stays disabled until the card can actually be created: a name, and a
+// real project from the list when a destination is being chosen in the form.
+export function cardSubmitState({ isEditMode, projects, formData }) {
+  const missingDestination = !!projects && !isEditMode
+    && !projects.some((p) => p.id === formData?.project_id);
+  const canSubmit = !!formData?.name?.trim() && !missingDestination;
+  return { missingDestination, canSubmit };
+}
+
 // A sketch snapshot is only usable when it parses to a fabric JSON object with an
 // objects array. Anything else (truncated write, quota cut-off) is dropped so a
 // corrupt sketch can never break the card — the form fields still come back.
