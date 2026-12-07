@@ -25,6 +25,7 @@ import TabBar from "@/components/tabs/TabBar";
 import { usePinnedPages } from "@/hooks/usePinnedPages";
 import { useSplitView, useIsDesktop } from "@/hooks/useSplitView";
 import SplitView from "@/components/split/SplitView";
+import { isGoogleChatPilotEmail } from "@/lib/googleChatPilot";
 
 // Module-level cache — persists across re-mounts, cleared on page reload
 const _layoutCache = {
@@ -674,7 +675,7 @@ export default function Layout({ children, currentPageName }) {
   const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "EmployeeGoals"]);
 
   // Groups shown in the phone menu, already filtered by role and allowed pages
-  const mobileNavGroups = currentUser
+  const baseMobileNavGroups = currentUser
     ? Object.entries(navGroups)
         .filter(([groupKey]) => !(groupKey === "admin" && currentUser.role !== "admin"))
         .map(([key, group]) => ({
@@ -686,6 +687,15 @@ export default function Layout({ children, currentPageName }) {
         }))
         .filter(group => group.items.length > 0)
     : [];
+
+  // Pilot-only Google Chat entry in the phone drawer
+  const mobileNavGroups = currentUser && isGoogleChatPilotEmail(currentUser.email)
+    ? [{
+        key: "pilot",
+        name: "Pilot",
+        items: [{ name: "Google Chat", icon: MessageSquare, page: "GoogleChat" }],
+      }, ...baseMobileNavGroups]
+    : baseMobileNavGroups;
 
   return (
     <div className="h-screen overflow-hidden flex flex-col" style={{ backgroundColor: "#d1d5db" }}>
@@ -741,6 +751,7 @@ export default function Layout({ children, currentPageName }) {
         onOpenSettings={() => setShowSettings(true)}
         splitEnabled={split.enabled}
         onToggleSplit={() => updateSplit({ enabled: !split.enabled })}
+        pilotChat={isGoogleChatPilotEmail(currentUser?.email)}
       />
 
       {/* Browser-style tabs for the pages you have open */}
@@ -759,6 +770,7 @@ export default function Layout({ children, currentPageName }) {
           const found = group.items.find(i => i.page === currentPageName);
           if (found) displayName = found.name;
         });
+        if (currentPageName === "GoogleChat") displayName = "Google Chat";
         return (
           <div data-app-topbar className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 h-11 border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
             {!isRoot ? (

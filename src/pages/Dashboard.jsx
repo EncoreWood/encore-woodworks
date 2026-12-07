@@ -20,6 +20,8 @@ import { cardPoints } from "@/lib/cardPoints";
 import TodayPanel from "../components/dashboard/TodayPanel";
 import WeatherWidget from "../components/dashboard/WeatherWidget";
 import CleaningScheduleWidget from "@/components/dashboard/CleaningScheduleWidget";
+import GoogleChatDashboardLink from "@/components/google-chat/GoogleChatDashboardLink";
+import { isGoogleChatPilotEmail } from "@/lib/googleChatPilot";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { format, startOfWeek, startOfMonth } from "date-fns";
@@ -213,6 +215,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* Pilot-only Google Chat shortcut */}
+        {isGoogleChatPilotEmail(currentUser?.email) && <GoogleChatDashboardLink />}
 
         {/* Top Row: Current Projects + PTS Overview */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">

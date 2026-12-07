@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
   LayoutDashboard, Home, Users, GraduationCap, BookOpen, BarChart3,
   ChevronDown, Pin, PinOff, Settings, UserCircle, Play, Square, ArrowLeftRight, Columns2,
+  MessageSquare,
 } from "lucide-react";
 import ProductionIcon from "@/components/icons/ProductionIcon";
 import ShopAreasIcon from "@/components/icons/ShopAreasIcon";
@@ -50,6 +51,7 @@ export default function TopPageTabs({
   onOpenSettings,
   splitEnabled = false,
   onToggleSplit,
+  pilotChat = false,
 }) {
   const [openGroup, setOpenGroup] = useState(null);
   const navRef = useRef(null);
@@ -104,6 +106,26 @@ export default function TopPageTabs({
     : [];
 
   const activeGroup = groups.find((g) => g.items.some((it) => it.page === currentPageName))?.key;
+
+  // Pilot-only Google Chat entry, sitting right after the Projects board tab and
+  // before Production. Falls back to the first visible group when Projects is hidden.
+  const chatAfterKey = groups.some((g) => g.key === "projects")
+    ? "projects"
+    : groups[0]?.key;
+
+  const pilotChatTab = pilotChat ? (
+    <Link
+      to="/GoogleChat"
+      className="tpt-tab"
+      data-active={currentPageName === "GoogleChat"}
+      aria-current={currentPageName === "GoogleChat" ? "page" : undefined}
+      title="Google Chat (pilot)"
+      style={{ flex: "0 0 auto" }}
+    >
+      <MessageSquare />
+      <span className="hidden xl:inline">Chat</span>
+    </Link>
+  ) : null;
 
   return (
     <header data-app-topbar className="encore-tpt hidden sm:flex items-center shrink-0" ref={navRef}>
@@ -303,7 +325,8 @@ export default function TopPageTabs({
 
         {/* Groups */}
         {groups.map((g) => (
-          <div className="tpt-group" key={g.key}>
+          <Fragment key={g.key}>
+          <div className="tpt-group">
             <button
               type="button"
               className="tpt-tab tpt-tab-icon"
@@ -362,7 +385,10 @@ export default function TopPageTabs({
               </div>
             )}
           </div>
+          {g.key === chatAfterKey && pilotChatTab}
+          </Fragment>
         ))}
+        {pilotChat && !chatAfterKey && pilotChatTab}
       </div>
 
       <div className="tpt-right">
