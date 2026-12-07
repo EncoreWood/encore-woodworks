@@ -2,12 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildActivityIndex,
-  buildPickupIndex,
+  buildOpenPickupIndex,
   describeProjectActivity,
-  selectReadyForPickupProjects,
+  isOpenPickupItem,
+  selectPickupProjects,
 } from "../projectBoardActivity.js";
 
 // Synthetic records only — no entity reads, no writes, no platform calls.
+//
+// "Pickup" is the shop's final punch-list: items still open before the job can
+// be finished. An item is open while its stage is not "resolved" and it is not
+// archived (archiving is how the Pickup page removes cancelled/collected work).
 
 const project = (over = {}) => ({
   id: "p1",
@@ -43,7 +48,7 @@ const pickup = (over = {}) => ({
   project_id: "p1",
   room_name: "Kitchen",
   title: "Island panel",
-  stage: "ready_at_shop",
+  stage: "open",
   archived: false,
   ...over,
 });
@@ -150,17 +155,17 @@ test("production: cards do not leak between projects", () => {
 
 // --------------------------------------------------- inactive projects
 
-test("on hold: an on-hold project shows no overlap and no pickup readiness", () => {
+test("on hold: an on-hold project shows no overlap and no open pickup work", () => {
   const index = buildActivityIndex([card()], [install()]);
   const activity = describeProjectActivity(project({ status: "on_hold" }), index);
   assert.equal(activity.showOverlap, false);
   assert.equal(activity.productionActive, false);
 
-  const ready = selectReadyForPickupProjects(
+  const lane = selectPickupProjects(
     [project({ status: "on_hold" })],
-    buildPickupIndex([pickup()])
+    buildOpenPickupIndex([pickup()])
   );
-  assert.equal(ready.length, 0);
+  assert.equal(lane.length, 0);
 });
 
 test("completed and archived projects are excluded everywhere", () => {
@@ -169,68 +174,140 @@ test("completed and archived projects are excluded everywhere", () => {
     const activity = describeProjectActivity(project(over), index);
     assert.equal(activity.showOverlap, false, JSON.stringify(over));
     assert.equal(activity.productionActive, false, JSON.stringify(over));
-    const ready = selectReadyForPickupProjects([project(over)], buildPickupIndex([pickup()]));
-    assert.equal(ready.length, 0, JSON.stringify(over));
+    const lane = selectPickupProjects([project(over)], buildOpenPickupIndex([pickup()]));
+    assert.equal(lane.length, 0, JSON.stringify(over));
   }
 });
 
-// ------------------------------------------- pending pickup vs collected
+// ------------------------------------- open final items vs finished work
 
-test("pickup: In Shop and Installers are pending; Resolved / archived are collected", () => {
+test("pickup: every unresolved stage is open final punch-list work", () => {
   const items = [
-    pickup({ id: "u1", stage: "ready_at_shop" }),
-    pickup({ id: "u2", stage: "installers" }),
-    pickup({ id: "u3", stage: "resolved" }),
-    pickup({ id: "u4", stage: "ready_at_shop", archived: true }),
-    pickup({ id: "u5", stage: "open" }),
-    pickup({ id: "u6", stage: "in_progress" }),
-    pickup({ id: "u7", stage: undefined }),
+    pickup({ id: "u1", stage: "open" }),
+    pickup({ id: "u2", stage: "in_progress" }),
+    pickup({ id: "u3", stage: "ready_at_shop" }),
+    pickup({ id: "u4", stage: "installers" }),
   ];
-  const ready = selectReadyForPickupProjects([project()], buildPickupIndex(items));
-  assert.equal(ready.length, 1);
-  assert.equal(ready[0].readyCount, 2);
-  assert.deepEqual(ready[0].items.map((i) => i.id), ["u1", "u2"]);
+  const lane = selectPickupProjects([project()], buildOpenPickupIndex(items));
+  assert.equal(lane.length, 1);
+  assert.equal(lane[0].openCount, 4);
+  assert.equal(lane[0].inProgressCount, 1);
+  assert.deepEqual(lane[0].items.map((i) => i.id), ["u1", "u2", "u3", "u4"]);
 });
 
-test("pickup: a project with no pickup records is not ready for pickup", () => {
-  const ready = selectReadyForPickupProjects([project()], buildPickupIndex([]));
-  assert.equal(ready.length, 0);
+test("pickup: completed (resolved) items never open the lane", () => {
+  const lane = selectPickupProjects(
+    [project()],
+    buildOpenPickupIndex([pickup({ id: "u1", stage: "resolved" })])
+  );
+  assert.equal(lane.length, 0);
+});
+
+test("pickup: archived items are cancelled/removed work and never open the lane", () => {
+  const items = [
+    pickup({ id: "u1", stage: "open", archived: true }),
+    pickup({ id: "u2", stage: "in_progress", archived: true }),
+    pickup({ id: "u3", stage: "resolved", archived: true }),
+  ];
+  assert.equal(selectPickupProjects([project()], buildOpenPickupIndex(items)).length, 0);
+  for (const item of items) assert.equal(isOpenPickupItem(item), false, item.id);
+});
+
+test("pickup: a job whose punch list is entirely finished or cancelled stays out", () => {
+  const historical = [
+    pickup({ id: "u1", stage: "resolved" }),
+    pickup({ id: "u2", stage: "resolved" }),
+    pickup({ id: "u3", stage: "in_progress", archived: true }),
+  ];
+  assert.equal(selectPickupProjects([project()], buildOpenPickupIndex(historical)).length, 0);
+});
+
+test("pickup: finished work plus one open item counts only the open one", () => {
+  const items = [
+    pickup({ id: "u1", stage: "resolved" }),
+    pickup({ id: "u2", stage: "resolved", archived: true }),
+    pickup({ id: "u3", stage: "in_progress" }),
+  ];
+  const lane = selectPickupProjects([project()], buildOpenPickupIndex(items));
+  assert.equal(lane.length, 1);
+  assert.equal(lane[0].openCount, 1);
+  assert.equal(lane[0].inProgressCount, 1);
+});
+
+test("pickup: legacy records with only a status still count as open", () => {
+  const items = [
+    pickup({ id: "u1", stage: undefined, status: "open" }),
+    pickup({ id: "u2", stage: undefined, status: "in_progress" }),
+    pickup({ id: "u3", stage: undefined, status: "resolved" }),
+    pickup({ id: "u4", stage: undefined, status: undefined }),
+  ];
+  const lane = selectPickupProjects([project()], buildOpenPickupIndex(items));
+  assert.equal(lane[0].openCount, 3);
+  assert.equal(lane[0].inProgressCount, 1);
+});
+
+test("pickup: a job still installing appears in the lane with its open items", () => {
+  const installingJob = project({ status: "installing" });
+  const lane = selectPickupProjects(
+    [installingJob],
+    buildOpenPickupIndex([pickup({ stage: "in_progress", room_name: "Pantry" })])
+  );
+  assert.equal(lane.length, 1);
+  assert.equal(lane[0].project.status, "installing");
+  assert.equal(lane[0].openCount, 1);
+  assert.deepEqual(lane[0].rooms, ["Pantry"]);
+
+  // ...and the same job keeps its "also in production" badge from real cards.
+  const activity = describeProjectActivity(
+    installingJob,
+    buildActivityIndex([card()], [install()])
+  );
+  assert.equal(activity.alsoInProduction, true);
+});
+
+test("pickup: items do not leak between projects", () => {
+  const index = buildOpenPickupIndex([pickup({ id: "u1", project_id: "p2" })]);
+  assert.equal(selectPickupProjects([project({ id: "p1" })], index).length, 0);
+  assert.equal(selectPickupProjects([project({ id: "p2" })], index).length, 1);
 });
 
 // --------------------------------------- single count / project uniqueness
 
-test("uniqueness: several ready items give one lane entry with their rooms", () => {
+test("uniqueness: several open items give one lane entry with their rooms", () => {
   const items = [
     pickup({ id: "u1", room_name: "Kitchen" }),
     pickup({ id: "u2", room_name: "Kitchen" }),
     pickup({ id: "u3", room_name: "Pantry", stage: "installers" }),
   ];
-  const ready = selectReadyForPickupProjects([project()], buildPickupIndex(items));
-  assert.equal(ready.length, 1);
-  assert.equal(ready[0].readyCount, 3);
-  assert.deepEqual(ready[0].rooms, ["Kitchen", "Pantry"]);
+  const lane = selectPickupProjects([project()], buildOpenPickupIndex(items));
+  assert.equal(lane.length, 1);
+  assert.equal(lane[0].openCount, 3);
+  assert.deepEqual(lane[0].rooms, ["Kitchen", "Pantry"]);
 });
 
 test("uniqueness: duplicate project rows never double the lane", () => {
   const p = project();
-  const ready = selectReadyForPickupProjects([p, p], buildPickupIndex([pickup()]));
-  assert.equal(ready.length, 1);
+  const lane = selectPickupProjects([p, p], buildOpenPickupIndex([pickup()]));
+  assert.equal(lane.length, 1);
 });
 
 test("single count: the lane only references existing board jobs, adds no dollars", () => {
   const board = [project(), project({ id: "p2", project_name: "Jones Bath" })];
-  const ready = selectReadyForPickupProjects(
+  const lane = selectPickupProjects(
     board,
-    buildPickupIndex([pickup({ project_id: "p1" }), pickup({ id: "u2", project_id: "p2" })])
+    buildOpenPickupIndex([
+      pickup({ project_id: "p1" }),
+      pickup({ id: "u2", project_id: "p2" }),
+    ])
   );
-  assert.equal(ready.length, 2);
-  assert.equal(new Set(ready.map((r) => r.project.id)).size, ready.length);
+  assert.equal(lane.length, 2);
+  assert.equal(new Set(lane.map((r) => r.project.id)).size, lane.length);
   const boardIds = new Set(board.map((p) => p.id));
-  for (const row of ready) {
+  for (const row of lane) {
     assert.ok(boardIds.has(row.project.id));
     assert.equal("total" in row, false);
     assert.equal("amount" in row, false);
   }
   // Same job, same record: the lane row is the board project itself.
-  assert.equal(ready[0].project, board[0]);
+  assert.equal(lane[0].project, board[0]);
 });

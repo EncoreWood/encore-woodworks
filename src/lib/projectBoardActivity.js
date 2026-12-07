@@ -1,12 +1,18 @@
-// Read-only activity + pickup readiness signals for the Project Board.
+// Read-only activity + pickup signals for the Project Board.
 //
 // Everything here is derived from records that already exist and are already
 // owned by another screen — nothing is written, and no project status is added:
 //
 //   Production underway  → a ProductionItem card in cut / face_frame / spray / build
 //   Install underway     → an InstallAppointment whose status is "in_progress"
-//   Ready for pickup     → a PickupItem in "ready_at_shop" (In Shop) or
-//                          "installers" (Installers), not archived
+//   Pickup work open     → a PickupItem that is not resolved and not archived
+//
+// "Pickup" here is the shop's final punch-list: the last items still needed to
+// finish the job (see PickupList). An item is open while its stage is anything
+// other than "resolved" — open (Missing), in_progress (Ordered), ready_at_shop
+// (In Shop) or installers (Installers) — which is exactly how the Pickup page
+// counts its open items. Archived records are removed from the active list, and
+// PickupItem has no separate cancelled value: archiving is the removal path.
 //
 // A scheduled install date, a ready/complete project status, an empty room
 // status or a completed/archived/on-hold project never counts as activity.
@@ -14,10 +20,11 @@
 // Cards that mean the shop is actively building this job.
 export const ACTIVE_PRODUCTION_STAGES = ["cut", "face_frame", "spray", "build"];
 
-// Pickup stages that mean "ready and waiting" (not yet picked up / resolved).
-export const PICKUP_READY_STAGES = ["ready_at_shop", "installers"];
+// Every PickupItem stage that is still open work. "resolved" is the only
+// finished stage; archived records are filtered separately.
+export const OPEN_PICKUP_STAGES = ["open", "in_progress", "ready_at_shop", "installers"];
 
-// Project statuses that must never show live activity or pickup readiness.
+// Project statuses that must never show live activity or open pickup work.
 export const INACTIVE_PROJECT_STATUSES = ["completed", "on_hold"];
 
 export const isActiveProductionCard = (item) =>
@@ -36,8 +43,15 @@ export const isActiveProject = (project) =>
   project.status !== "archived" &&
   !INACTIVE_PROJECT_STATUSES.includes(project.status);
 
-export const isPickupReadyItem = (item) =>
-  !!item && !!item.project_id && !item.archived && PICKUP_READY_STAGES.includes(item.stage);
+// Legacy records only carry `status` (open / in_progress / resolved), so the
+// stage falls back to it exactly like the Pickup page does.
+export const pickupStage = (item) => item?.stage || item?.status || "open";
+
+export const isOpenPickupItem = (item) =>
+  !!item &&
+  !!item.project_id &&
+  !item.archived &&
+  OPEN_PICKUP_STAGES.includes(pickupStage(item));
 
 // project_id → { cards, rooms[] } for production, project_id → [appointments]
 export function buildActivityIndex(productionItems = [], installAppointments = []) {
@@ -102,13 +116,20 @@ export function describeProjectActivity(project, index) {
   };
 }
 
-// project_id → { readyCount, rooms[], items[] } for pickup-ready items only.
-export function buildPickupIndex(pickupItems = []) {
+// project_id → { openCount, inProgressCount, rooms[], items[] } for open
+// pickup (final punch-list) items only.
+export function buildOpenPickupIndex(pickupItems = []) {
   const byProject = new Map();
   (pickupItems || []).forEach((item) => {
-    if (!isPickupReadyItem(item)) return;
-    const entry = byProject.get(item.project_id) || { readyCount: 0, rooms: [], items: [] };
-    entry.readyCount += 1;
+    if (!isOpenPickupItem(item)) return;
+    const entry = byProject.get(item.project_id) || {
+      openCount: 0,
+      inProgressCount: 0,
+      rooms: [],
+      items: [],
+    };
+    entry.openCount += 1;
+    if (pickupStage(item) === "in_progress") entry.inProgressCount += 1;
     if (item.room_name && !entry.rooms.includes(item.room_name)) entry.rooms.push(item.room_name);
     entry.items.push(item);
     byProject.set(item.project_id, entry);
@@ -116,9 +137,9 @@ export function buildPickupIndex(pickupItems = []) {
   return byProject;
 }
 
-// The derived "Ready for Pickup" lane. Each job appears once, as a reference to
-// the project that already owns its card in a real stage column.
-export function selectReadyForPickupProjects(projects = [], pickupIndex = new Map()) {
+// The derived "Pickup" lane. Each job appears once, as a reference to the
+// project that already owns its card in a real stage column.
+export function selectPickupProjects(projects = [], pickupIndex = new Map()) {
   if (!Array.isArray(projects)) return [];
   const seen = new Set();
   return projects
@@ -131,7 +152,8 @@ export function selectReadyForPickupProjects(projects = [], pickupIndex = new Ma
       const info = pickupIndex.get(project.id);
       return {
         project,
-        readyCount: info.readyCount,
+        openCount: info.openCount,
+        inProgressCount: info.inProgressCount,
         rooms: info.rooms,
         items: info.items,
       };

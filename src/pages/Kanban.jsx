@@ -29,13 +29,13 @@ import { useProjectNotifications, countsFor } from "@/hooks/useProjectNotificati
 import UnreadBadge from "@/components/projects/UnreadBadge";
 import ProjectStageChecklist from "@/components/projects/checklists/ProjectStageChecklist";
 import ProjectActivityBadges from "@/components/projects/ProjectActivityBadges";
-import ReadyForPickupLane from "@/components/projects/ReadyForPickupLane";
+import PickupLane from "@/components/projects/PickupLane";
 import {
   ACTIVE_PRODUCTION_STAGES,
   buildActivityIndex,
-  buildPickupIndex,
+  buildOpenPickupIndex,
   describeProjectActivity,
-  selectReadyForPickupProjects,
+  selectPickupProjects,
 } from "@/lib/projectBoardActivity";
 
 const allStatusOptions = [
@@ -188,13 +188,22 @@ export default function Kanban() {
 
   // Same tab scope as the real Production columns: side projects stay on their
   // own tab, so the lane never lists a job that isn't on this board.
-  const readyForPickup = useMemo(
-    () => selectReadyForPickupProjects(
+  const pickupJobs = useMemo(
+    () => selectPickupProjects(
       (projects || []).filter((p) => p.project_type !== "custom"),
-      buildPickupIndex(pickupItems)
+      buildOpenPickupIndex(pickupItems)
     ),
     [projects, pickupItems]
   );
+
+  // The Pickup lane sits after Installing, before On Hold. If a saved tab has
+  // dropped those columns, it falls back to the last real column it can find.
+  const pickupLaneAfter = useMemo(() => {
+    const ids = (customColumnsByTab.production || []).map((c) => c.id);
+    return (
+      ["installing", "ready_for_install", "in_production"].find((id) => ids.includes(id)) || null
+    );
+  }, [customColumnsByTab]);
 
   const { data: notifData } = useProjectNotifications();
 
@@ -807,15 +816,11 @@ export default function Kanban() {
                           )}
                         </Droppable>
                       </div>
-                      {/* Derived reference lane — sits right after Ready. No
-                          drop target and no stage totals, so a job is never
-                          counted twice. */}
-                      {tabKey === "production" && (
-                        column.id === "ready_for_install" ||
-                        (column.id === "in_production" &&
-                          !(customColumnsByTab.production || []).some((c) => c.id === "ready_for_install"))
-                      ) && (
-                        <ReadyForPickupLane items={readyForPickup} />
+                      {/* Derived reference lane — sits after Installing, before
+                          On Hold. No drop target and no stage totals, so a job
+                          is never counted twice. */}
+                      {tabKey === "production" && column.id === pickupLaneAfter && (
+                        <PickupLane items={pickupJobs} />
                       )}
                       </Fragment>
                     );
