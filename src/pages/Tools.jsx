@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ArrowLeftRight, Calculator, Circle, LayoutGrid, Scissors, Triangle } from "lucide-react";
+import { ArrowLeftRight, Box, Calculator, Circle, LayoutGrid, Scissors, Triangle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SheetOptimizerLauncher from "@/components/tools/SheetOptimizerLauncher";
+import DrawerBoxTool from "@/components/tools/drawer-box/DrawerBoxTool";
 import CalculatorTool from "@/components/tools/CalculatorTool";
 import UnitConverterTool from "@/components/tools/UnitConverterTool";
 import AngleCalculator from "@/components/sop/AngleCalculator";
@@ -13,6 +14,7 @@ import useCalculatorTools from "@/components/tools/useCalculatorTools";
 // and opens by default.
 const TOOLS = [
   { value: "sheet-optimizer", label: "Sheet Optimizer", Icon: LayoutGrid },
+  { value: "drawer-box", label: "Drawer Box", Icon: Box },
   { value: "calculator", label: "Calculator", Icon: Calculator },
   { value: "unit-converter", label: "Unit Converter", Icon: ArrowLeftRight },
   { value: "angle", label: "Angle", Icon: Triangle },
@@ -53,6 +55,10 @@ export default function Tools() {
 
           <TabsContent value="sheet-optimizer" forceMount className={panelClass}>
             <SheetOptimizerLauncher />
+          </TabsContent>
+
+          <TabsContent value="drawer-box" forceMount className={panelClass}>
+            <DrawerBoxTool />
           </TabsContent>
 
           <TabsContent value="calculator" forceMount className={panelClass}>
