@@ -14,7 +14,7 @@ import { DONE_STATUSES } from "./missingItemStatusConfig";
  * Each header carries one terse count — the per-room percentage bars were removed
  * so the list stays scannable.
  */
-export default function MissingItemsGroupedList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
+export default function MissingItemsGroupedList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
   const grouped = useMemo(() => {
     const jobs = new Map();
     for (const item of items) {
@@ -118,6 +118,7 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                       sending={sending}
                       onViewCard={onViewCard}
                       onEdit={onEdit}
+                      onMoveStage={onMoveStage}
                       showCabinet={false}
                     />
                   );

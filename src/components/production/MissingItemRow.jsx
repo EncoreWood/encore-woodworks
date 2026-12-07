@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Clock, ExternalLink, Factory, MoreVertical, Pencil } from "lucide-react";
+import { ArrowLeftRight, Clock, ExternalLink, Factory, MoreVertical, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { totalQty } from "./missingItemSizes";
@@ -19,6 +19,8 @@ import { formatStagePoints } from "@/lib/stagePoints";
 
 const STAGE_LABELS = { cut: "Cut", face_frame: "Face Frame", spray: "Spray", build: "Build", complete: "Complete", on_hold: "On Hold" };
 const ACTIVE_STAGES = ["cut", "face_frame", "spray", "build"];
+// Stages the linked card can be moved to straight from this card
+const MOVE_STAGES = ["cut", "face_frame", "spray", "build", "complete"];
 
 // The one obvious next action per status (~90% of updates are a single tap).
 // "Received" has no status step of its own: its action is the real send below.
@@ -35,7 +37,7 @@ const PRIMARY_ACTION = {
  * finish / quantity, each recorded size on its own line, the linked card's stage,
  * notes (including any "2 of 5 received …" receipt note) and the item's own status.
  */
-export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, showCabinet = true }) {
+export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, showCabinet = true }) {
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
   const [takeOutOpen, setTakeOutOpen] = useState(false);
   const confirmed = JSON.parse(item.confirmed_by || "[]");
@@ -259,6 +261,41 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
           <span className="text-[9px] font-bold uppercase tracking-wide opacity-70">Card stage</span>
           {stageText}
         </span>
+
+        {/* Move the linked card to another stage without leaving this list */}
+        {linkedCardId && !isDone && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                disabled={sending === item.id}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                aria-label="Move this card to another stage"
+              >
+                <ArrowLeftRight className="h-3 w-3 flex-shrink-0" />
+                Move
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Move card to stage
+              </DropdownMenuLabel>
+              {MOVE_STAGES.map((s) => {
+                const current = s === cardStage;
+                return (
+                  <DropdownMenuItem
+                    key={s}
+                    disabled={current}
+                    onClick={() => onMoveStage?.(item, s)}
+                    className="text-xs"
+                  >
+                    {current ? `✓ ${STAGE_LABELS[s]} (current)` : STAGE_LABELS[s]}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {isStale && (
           <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
             3+ days open

@@ -231,6 +231,41 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     }
   };
 
+  // Move the linked card straight to another production stage from the missing
+  // items list. Points, sort order and "being worked" are left untouched — only
+  // the stage changes, and the item's status follows the card.
+  const moveCardStage = async (item, stage) => {
+    const targetCardId = item.missing_card_id || item.production_item_id;
+    if (!targetCardId) {
+      toast.error("This item has no linked production card");
+      return;
+    }
+    setSending(item.id);
+    try {
+      const card = cardById.get(targetCardId) || await base44.entities.ProductionItem.get(targetCardId);
+      const movedBy = currentUser?.full_name || currentUser?.email || "Unknown";
+      if (card.stage !== stage) {
+        await persistProductionMove(card, productionMovePatch(card, stage, movedBy));
+        if (!DONE_STATUSES.includes(item.status)) {
+          await base44.entities.MissingItem.update(item.id, {
+            status: stage === "complete" ? "Completed" : "In Production",
+            ...(stage === "complete" ? { resolved_date: format(new Date(), "yyyy-MM-dd") } : {}),
+          });
+        }
+      }
+      toast.success(`Card moved to ${stage.replace(/_/g, " ")} ✓`);
+      queryClient.invalidateQueries({ queryKey: ["productionItems"] });
+      queryClient.invalidateQueries({ queryKey: ["columnMoveLogs"] });
+      queryClient.invalidateQueries({ queryKey: ["productionTodayPoints"] });
+      queryClient.invalidateQueries({ queryKey: ["missingItems"] });
+    } catch (err) {
+      console.error("Failed to move card stage:", err);
+      toast.error("Failed to move card");
+    } finally {
+      setSending(null);
+    }
+  };
+
   const visible = missingItems.filter(i => !i.archived);
   const activeVisible = visible.filter(i => !DONE_STATUSES.includes(i.status));
 
@@ -368,6 +403,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           sending={sending}
           onViewCard={setViewCardId}
           onEdit={setEditingItem}
+          onMoveStage={moveCardStage}
         />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-slate-400">
@@ -394,6 +430,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
             sending={sending}
             onViewCard={setViewCardId}
             onEdit={setEditingItem}
+            onMoveStage={moveCardStage}
             expandedJobs={expandedJobs}
             expandedRooms={expandedRooms}
             onToggleJob={toggleJob}
