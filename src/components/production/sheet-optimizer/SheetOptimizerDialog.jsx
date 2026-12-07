@@ -18,7 +18,7 @@ import SheetPreview from "./SheetPreview";
  * "Add as Cutlist" click — opening, generating, previewing or cancelling
  * uploads nothing.
  */
-export default function SheetOptimizerDialog({ open, onOpenChange, onAttach }) {
+export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, standalone = false }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [rows, setRows] = useState(() => [makeRow()]);
   const [plan, setPlan] = useState(null);
@@ -109,8 +109,9 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach }) {
             <LayoutGrid className="h-4 w-4 text-amber-600" /> Sheet Optimizer
           </DialogTitle>
           <DialogDescription className="text-[11px] leading-snug text-slate-500">
-            Enter stock and parts, check the layout, then add the printable cutlist to this item. Nothing is
-            uploaded until you press Add as Cutlist.
+            {standalone
+              ? "Enter stock and parts, check the layout, then download the printable cutlist. Everything runs in your browser — nothing is saved or uploaded."
+              : "Enter stock and parts, check the layout, then add the printable cutlist to this item. Nothing is uploaded until you press Add as Cutlist."}
           </DialogDescription>
         </DialogHeader>
 
@@ -164,8 +165,9 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach }) {
               )}
 
               <p className="text-[10px] leading-snug text-slate-500">
-                Saved as a named Cutlist PDF on this item's files. The card's Cutlist button lists every file when
-                there is more than one, and it opens exactly as it does today.
+                {standalone
+                  ? "Local calculation only. Download PDF saves the cutlist to your device — no card, project, file or record is changed."
+                  : "Saved as a named Cutlist PDF on this item's files. The card's Cutlist button lists every file when there is more than one, and it opens exactly as it does today."}
               </p>
             </div>
           </div>
@@ -182,23 +184,27 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach }) {
               </span>
             )}
             {confirmedPlan && !blockedByUnplaced && !settings.kerfConfirmed && (
-              <span className="text-[11px] font-semibold text-amber-700">Confirm the kerf to add the cutlist</span>
+              <span className="text-[11px] font-semibold text-amber-700">
+                {standalone ? "Confirm the blade kerf before cutting" : "Confirm the kerf to add the cutlist"}
+              </span>
             )}
             <Button type="button" size="sm" variant="outline" onClick={handleDownload} disabled={!confirmedPlan} className="gap-1">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleAttach}
-              disabled={!canAttach}
-              className="gap-1 bg-amber-600 hover:bg-amber-700"
-            >
-              {attaching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FilePlus className="h-3.5 w-3.5" />}
-              {attaching ? "Adding…" : "Add as Cutlist"}
-            </Button>
+            {!standalone && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleAttach}
+                disabled={!canAttach}
+                className="gap-1 bg-amber-600 hover:bg-amber-700"
+              >
+                {attaching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FilePlus className="h-3.5 w-3.5" />}
+                {attaching ? "Adding…" : "Add as Cutlist"}
+              </Button>
+            )}
             <Button type="button" size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {standalone ? "Close" : "Cancel"}
             </Button>
           </div>
         </div>

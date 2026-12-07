@@ -2,6 +2,7 @@ import AngleCalculator from "../components/sop/AngleCalculator";
 import CircleCalculator from "../components/sop/CircleCalculator";
 import KerfCalculator from "../components/sop/KerfCalculator";
 import WoodworkingCalculator from "../components/production/WoodworkingCalculator";
+import SheetOptimizerLauncher from "../components/tools/SheetOptimizerLauncher";
 
 export default function Tools() {
   return (
@@ -11,6 +12,8 @@ export default function Tools() {
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Tools & Calculators</h1>
           <p className="text-slate-500 mt-1">Woodworking calculators and shop tools</p>
         </div>
+
+        <SheetOptimizerLauncher />
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-6">
           <WoodworkingCalculator />
