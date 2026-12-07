@@ -9,7 +9,7 @@ const ACTIONABLE_STATUSES = ["Open", "Ordered", "Received"];
  * Reuses MissingItemRow, which always surfaces the job and room since multiple
  * projects are mixed in one list.
  */
-export default function ActionQueueList({ items, cardById, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard }) {
+export default function ActionQueueList({ items, cardById, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit }) {
   const queue = items
     .filter(i => ACTIONABLE_STATUSES.includes(i.status))
     .sort((a, b) => {
@@ -47,6 +47,7 @@ export default function ActionQueueList({ items, cardById, isAdmin, updating, on
             onBackToOpen={onBackToOpen}
             sending={sending}
             onViewCard={onViewCard}
+            onEdit={onEdit}
           />
         ))}
       </div>

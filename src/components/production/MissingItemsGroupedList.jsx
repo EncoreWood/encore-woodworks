@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import MissingItemRow from "./MissingItemRow";
+import CabinetGroupCard from "./CabinetGroupCard";
+import { groupByCabinet } from "./cabinetGrouping";
 import { DONE_STATUSES } from "./missingItemStatusConfig";
 
 /**
@@ -12,7 +14,7 @@ import { DONE_STATUSES } from "./missingItemStatusConfig";
  * Each header carries one terse count — the per-room percentage bars were removed
  * so the list stays scannable.
  */
-export default function MissingItemsGroupedList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
+export default function MissingItemsGroupedList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
   const grouped = useMemo(() => {
     const jobs = new Map();
     for (const item of items) {
@@ -98,6 +100,27 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                 {[...rooms.entries()].map(([roomName, roomItems]) => {
                   const roomCollapsed = !expandedRooms.has(`${jobName}||${roomName}`);
                   const openCount = roomItems.filter(i => !DONE_STATUSES.includes(i.status)).length;
+                  // One card per confidently identified cabinet; records with no usable
+                  // cabinet label are kept apart, never folded into a named cabinet.
+                  const cabinetGroups = groupByCabinet(roomItems);
+                  const onlyUnrecorded = cabinetGroups.length === 1 && cabinetGroups[0].isUnassigned;
+                  const renderRow = (item) => (
+                    <MissingItemRow
+                      key={item.id}
+                      item={item}
+                      card={cardById?.get(item.production_item_id)}
+                      missingCard={cardById?.get(item.missing_card_id)}
+                      isAdmin={isAdmin}
+                      updating={updating}
+                      onStatus={onStatus}
+                      onSendToProduction={onSendToProduction}
+                      onBackToOpen={onBackToOpen}
+                      sending={sending}
+                      onViewCard={onViewCard}
+                      onEdit={onEdit}
+                      showCabinet={false}
+                    />
+                  );
                   return (
                     <div key={roomName} className={cn(roomItems.length > 0 && "border-t border-slate-100")}>
                       {/* Room header — one count, no percentage bars */}
@@ -115,22 +138,24 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                       </button>
 
                       {!roomCollapsed && (
-                        <div className="divide-y divide-slate-100">
-                          {roomItems.map(item => (
-                            <MissingItemRow
-                              key={item.id}
-                              item={item}
-                              card={cardById?.get(item.production_item_id)}
-                              missingCard={cardById?.get(item.missing_card_id)}
-                              isAdmin={isAdmin}
-                              updating={updating}
-                              onStatus={onStatus}
-                              onSendToProduction={onSendToProduction}
-                              onBackToOpen={onBackToOpen}
-                              sending={sending}
-                              onViewCard={onViewCard}
-                            />
-                          ))}
+                        <div className="space-y-2 bg-slate-50/60 p-2 sm:p-3">
+                          {onlyUnrecorded ? (
+                            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                              <div className="divide-y divide-slate-100">{roomItems.map(renderRow)}</div>
+                            </div>
+                          ) : (
+                            cabinetGroups.map(group => (
+                              <CabinetGroupCard
+                                key={group.key}
+                                label={group.label}
+                                active={group.active}
+                                total={group.total}
+                                isUnassigned={!!group.isUnassigned}
+                              >
+                                {group.items.map(renderRow)}
+                              </CabinetGroupCard>
+                            ))
+                          )}
                         </div>
                       )}
                     </div>

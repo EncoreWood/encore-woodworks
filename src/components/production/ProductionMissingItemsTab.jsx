@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import MissingItemsGroupedList from "./MissingItemsGroupedList";
 import MissingItemStatusLegend from "./MissingItemStatusLegend";
 import MissingItemCardViewerDialog from "./MissingItemCardViewerDialog";
+import MissingItemEditDialog from "./MissingItemEditDialog";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
@@ -25,6 +26,8 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const [viewCardId, setViewCardId] = useState(null);
   const [showCompleted, setShowCompleted] = useState(false);
   const [viewMode, setViewMode] = useState("byProject");
+  const [editingItem, setEditingItem] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const toggleJob = (job) => setExpandedJobs(prev => {
     const next = new Set(prev);
@@ -125,6 +128,24 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       toast.error("Failed to update status");
     } finally {
       setUpdating(null);
+    }
+  };
+
+  // Edit saves only the edited record's own fields (name, quantity/sizes, material,
+  // finish, notes). Card links, identifiers, attachments, audit metadata and status
+  // are never part of the payload, and no card stage is touched.
+  const saveEdit = async (item, payload) => {
+    setSavingEdit(true);
+    try {
+      await base44.entities.MissingItem.update(item.id, payload);
+      toast.success("Missing item updated ✓");
+      setEditingItem(null);
+      queryClient.invalidateQueries({ queryKey: ["missingItems"] });
+    } catch (err) {
+      console.error("Failed to update missing item:", err);
+      toast.error("Save failed — nothing was changed. Try again.");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -346,6 +367,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           onBackToOpen={sendBackToOpen}
           sending={sending}
           onViewCard={setViewCardId}
+          onEdit={setEditingItem}
         />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-slate-400">
@@ -371,6 +393,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
             onBackToOpen={sendBackToOpen}
             sending={sending}
             onViewCard={setViewCardId}
+            onEdit={setEditingItem}
             expandedJobs={expandedJobs}
             expandedRooms={expandedRooms}
             onToggleJob={toggleJob}
@@ -380,6 +403,13 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         </>
       )}
 
+      <MissingItemEditDialog
+        item={editingItem}
+        open={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={saveEdit}
+        saving={savingEdit}
+      />
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
     </div>
   );

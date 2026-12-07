@@ -7,12 +7,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Clock, ExternalLink, Factory, MoreVertical } from "lucide-react";
+import { Clock, ExternalLink, Factory, MoreVertical, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { totalQty } from "./missingItemSizes";
 import { resolveItemSpec, sizeRows } from "./missingItemSpec";
 import SendToProductionDialog from "./SendToProductionDialog";
+import TakeOutOfProductionDialog from "./TakeOutOfProductionDialog";
 import { cardPoints } from "@/lib/cardPoints";
 import { formatStagePoints } from "@/lib/stagePoints";
 
@@ -34,8 +35,9 @@ const PRIMARY_ACTION = {
  * finish / quantity, each recorded size on its own line, the linked card's stage,
  * notes (including any "2 of 5 received …" receipt note) and the item's own status.
  */
-export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard }) {
+export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, showCabinet = true }) {
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
+  const [takeOutOpen, setTakeOutOpen] = useState(false);
   const confirmed = JSON.parse(item.confirmed_by || "[]");
 
   // Exact records, resolved by ID in the parent — never matched on a title
@@ -111,7 +113,7 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
           <p className="mt-0.5 text-[11px] leading-snug text-slate-500 break-words">
             {item.project_name || "No job"}
             {item.room_name ? ` · ${item.room_name}` : ""}
-            {item.cabinet_name ? ` · Cabinet ${item.cabinet_name}` : ""}
+            {showCabinet && item.cabinet_name ? ` · Cabinet ${item.cabinet_name}` : ""}
           </p>
         </div>
       </div>
@@ -124,8 +126,9 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
           {cfg.label}
         </span>
 
-        {isAdmin && !isDone && (
+        {isAdmin && (
           <div className="flex flex-wrap items-center gap-1.5">
+            {!isDone && (<>
             {showSend ? (
               <>
                 <button
@@ -186,8 +189,8 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
                 {item.status !== "Open" && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => onBackToOpen?.(item)} className="text-xs">
-                      Open — take card out of production
+                    <DropdownMenuItem onClick={() => setTakeOutOpen(true)} className="text-xs">
+                      Open — take card out of production…
                     </DropdownMenuItem>
                   </>
                 )}
@@ -197,6 +200,17 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
             {sendBlocked && (
               <p className="w-full text-[11px] font-medium leading-snug text-amber-700">{sendBlocked}</p>
             )}
+            </>)}
+
+            <button
+              type="button"
+              onClick={() => onEdit?.(item)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+              aria-label="Edit this missing item"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </button>
           </div>
         )}
       </div>
@@ -283,6 +297,18 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
         )}
         {item.resolved_date && <span className="text-green-700">Completed {item.resolved_date}</span>}
       </div>
+
+      {isAdmin && (
+        <TakeOutOfProductionDialog
+          open={takeOutOpen}
+          item={item}
+          card={linkedCard}
+          hasCard={!!linkedCardId}
+          busy={updating === item.id}
+          onConfirm={() => { setTakeOutOpen(false); onBackToOpen?.(item); }}
+          onClose={() => setTakeOutOpen(false)}
+        />
+      )}
     </article>
   );
 }
