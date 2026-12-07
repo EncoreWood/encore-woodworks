@@ -5,11 +5,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Upload, Box, X, PenLine, Wand2, RotateCcw } from "lucide-react";
+import { Loader2, Upload, Box, X, PenLine, Wand2, RotateCcw, LayoutGrid } from "lucide-react";
 import readCardSpecFromPdf from "@/components/production/readCardSpecFromPdf";
 import FileUploader from "../projects/FileUploader";
 import GlbViewer from "@/components/cad/GlbViewer";
 import SketchPad from "@/components/production/SketchPad";
+import SheetOptimizerDialog from "@/components/production/sheet-optimizer/SheetOptimizerDialog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   productionItemDraftKey,
@@ -79,6 +80,7 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
   const removeGlb = () => updateForm(prev => ({ ...prev, glb_url: null, glb_name: null }));
 
   const [showSketch, setShowSketch] = useState(false);
+  const [showOptimizer, setShowOptimizer] = useState(false);
   const handleSketchSave = (url) => {
     updateForm(prev => ({ ...prev, sketch_url: url }));
     setShowSketch(false);
@@ -229,6 +231,13 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
           />
         </ErrorBoundary>
       )}
+      {/* Sheet Optimizer: adds the generated PDF to this item's files only, and
+          only after an explicit Add as Cutlist click. Save/Update still decides. */}
+      <SheetOptimizerDialog
+        open={showOptimizer}
+        onOpenChange={setShowOptimizer}
+        onAttach={(file) => updateForm((prev) => ({ ...prev, files: [...(prev.files || []), file] }))}
+      />
       <Dialog open={open && !showSketch} onOpenChange={(v) => { if (!showSketch) onOpenChange(v); }}>
       <DialogContent className="max-w-md flex flex-col max-h-[90vh]">
         <DialogHeader className="flex-shrink-0">
@@ -334,6 +343,25 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+            )}
+
+            {/* Sheet Optimizer — Cut cards only, usable before this card is saved */}
+            {formData.type === "cut" && (
+              <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center gap-2 border-amber-300 bg-white text-amber-800 hover:bg-amber-100"
+                  onClick={() => setShowOptimizer(true)}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" /> Sheet Optimizer
+                </Button>
+                <p className="text-[11px] leading-snug text-amber-800/80">
+                  Lay out parts on stock sheets and attach the printable cutlist PDF. Works before this card is
+                  saved.
+                </p>
               </div>
             )}
 
