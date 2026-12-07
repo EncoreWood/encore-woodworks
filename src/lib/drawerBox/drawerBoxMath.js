@@ -63,6 +63,53 @@ export const ALLOWANCE_FIELDS = [
   },
 ];
 
+// Encore shop height rule: clear opening height -> box height, exact endpoints.
+//   <= 6 1/2 in            -> 4 in
+//   7 in to under 9 in     -> 6 in
+//   9 in to under 11 in    -> 8 in
+// Just over 6 1/2 through under 7, and 11 in and up, have no rule.
+export function suggestBoxHeight(openingHeight) {
+  if (!Number.isFinite(openingHeight)) return null;
+  if (openingHeight <= 6.5 + EPS) return 4;
+  if (openingHeight >= 7 - EPS && openingHeight < 9) return 6;
+  if (openingHeight >= 9 - EPS && openingHeight < 11) return 8;
+  return null;
+}
+
+/** The band with no shop rule that this opening height falls in, else null. */
+export function boxHeightGap(openingHeight) {
+  if (!Number.isFinite(openingHeight) || suggestBoxHeight(openingHeight) !== null) return null;
+  if (openingHeight < 7) return { from: "6 1/2", to: "7" };
+  return { from: "11", to: null };
+}
+
+/** Read a typed opening height: empty, invalid, suggested (with a box height) or gap. */
+export function boxHeightRule(rawHeight) {
+  const parsed = parseInches(rawHeight);
+  if (parsed.empty) return { state: "empty", boxHeight: null, openingHeight: null };
+  if (!parsed.ok) return { state: "invalid", boxHeight: null, openingHeight: null };
+  const boxHeight = suggestBoxHeight(parsed.value);
+  if (boxHeight) return { state: "suggested", boxHeight, openingHeight: parsed.value };
+  return { state: "gap", boxHeight: null, openingHeight: parsed.value };
+}
+
+/**
+ * The box height fields to apply when the opening height is set to rawHeight.
+ * A new opening height always replaces an earlier override with the shop rule;
+ * a range with no rule clears the selection instead of reusing the old one.
+ */
+export function nextBoxHeight(drawer, rawHeight) {
+  const rule = boxHeightRule(rawHeight);
+  const current = drawer?.boxHeight ?? "";
+  const currentSource = drawer?.boxHeightSource ?? null;
+  if (rule.state === "suggested") return { boxHeight: rule.boxHeight, boxHeightSource: "auto" };
+  if (rule.state === "gap") return { boxHeight: "", boxHeightSource: null };
+  if (rule.state === "empty") {
+    return { boxHeight: current, boxHeightSource: current ? "manual" : null };
+  }
+  return { boxHeight: current, boxHeightSource: currentSource };
+}
+
 const EPS = 1e-9;
 
 /** True when a value lands on an exact 1/16 of an inch. */
@@ -95,6 +142,7 @@ export function emptyDrawer(id = "d1") {
     openingWidth: "",
     openingHeight: "",
     boxHeight: "",
+    boxHeightSource: null,
     slideLength: "",
     qty: "1",
     reference: "",
@@ -145,9 +193,25 @@ export function computeDrawerBox(drawer, allowances) {
 
   const openingWidth = parseField(errors, drawer?.openingWidth, "openingWidth", "Clear opening width");
 
+  const heightInput = parseInches(drawer?.openingHeight);
+  let openingHeight = null;
+  if (!heightInput.empty && !heightInput.ok) {
+    errors.push({ field: "openingHeight", message: `Clear opening height: ${heightInput.error}.` });
+  } else if (heightInput.ok) {
+    openingHeight = heightInput.value;
+  }
+
   const boxHeight = Number(drawer?.boxHeight);
   if (!BOX_HEIGHT_PRESETS.includes(boxHeight)) {
-    errors.push({ field: "boxHeight", message: "Choose a box height: 4, 6, 8 or 10 in." });
+    const gap = boxHeightGap(openingHeight);
+    errors.push({
+      field: "boxHeight",
+      message: gap
+        ? gap.to
+          ? `Choose a box height: the shop rule has no value between ${gap.from} and ${gap.to} in for a ${formatInches(openingHeight)} in opening. Pick 4, 6, 8 or 10 in.`
+          : `Choose a box height: the shop rule has no value at ${gap.from} in and up (${formatInches(openingHeight)} in opening). Pick 4, 6, 8 or 10 in.`
+        : "Choose a box height: 4, 6, 8 or 10 in.",
+    });
   }
 
   const slideLength = parseField(errors, drawer?.slideLength, "slideLength", "Slide length");
@@ -166,14 +230,6 @@ export function computeDrawerBox(drawer, allowances) {
   } else {
     qty = Number(qtyText);
     if (qty < 1) errors.push({ field: "qty", message: "Quantity must be at least 1." });
-  }
-
-  const heightInput = parseInches(drawer?.openingHeight);
-  let openingHeight = null;
-  if (!heightInput.empty && !heightInput.ok) {
-    errors.push({ field: "openingHeight", message: `Clear opening height: ${heightInput.error}.` });
-  } else if (heightInput.ok) {
-    openingHeight = heightInput.value;
   }
 
   if (errors.length) return { ok: false, errors, values: null, rows: [] };
@@ -274,8 +330,8 @@ export function computeDrawerBox(drawer, allowances) {
 
 // The two Encore/Mozaik reference openings, exactly as measured.
 export const MOZAIK_EXAMPLE = [
-  { ...emptyDrawer("ex1"), openingWidth: "29 13/16", slideLength: "21", boxHeight: 4, qty: "2", reference: "Mozaik example · 4 in box" },
-  { ...emptyDrawer("ex2"), openingWidth: "29 13/16", slideLength: "21", boxHeight: 8, qty: "4", reference: "Mozaik example · 8 in box" },
+  { ...emptyDrawer("ex1"), openingWidth: "29 13/16", openingHeight: "6", slideLength: "21", boxHeight: 4, boxHeightSource: "auto", qty: "2", reference: "Mozaik example · 4 in box" },
+  { ...emptyDrawer("ex2"), openingWidth: "29 13/16", openingHeight: "10 1/4", slideLength: "21", boxHeight: 8, boxHeightSource: "auto", qty: "4", reference: "Mozaik example · 8 in box" },
 ];
 
 export function drawerTitle(index, drawer) {

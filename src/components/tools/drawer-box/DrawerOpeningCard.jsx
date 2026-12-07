@@ -3,7 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Ruler, Trash2 } from "lucide-react";
-import { BOX_HEIGHT_PRESETS, SLIDE_LENGTH_PRESETS } from "@/lib/drawerBox/drawerBoxMath";
+import {
+  BOX_HEIGHT_PRESETS,
+  SLIDE_LENGTH_PRESETS,
+  boxHeightGap,
+  boxHeightRule,
+  nextBoxHeight,
+} from "@/lib/drawerBox/drawerBoxMath";
+import { formatInches } from "@/lib/sheetOptimizer/dimensions";
 
 function Field({ step, label, hint, error, children }) {
   return (
@@ -29,6 +36,31 @@ function Field({ step, label, hint, error, children }) {
 
 export default function DrawerOpeningCard({ index, drawer, errors, onChange, onRemove }) {
   const errorFor = (field) => errors.find((e) => e.field === field)?.message;
+
+  // Encore shop height rule: the opening height picks the box height, and a new
+  // opening height replaces an earlier override with the rule again.
+  const rule = boxHeightRule(drawer.openingHeight);
+  const source = drawer.boxHeightSource ?? null;
+  const suggestion = rule.boxHeight;
+  const autoSelected = rule.state === "suggested" && source === "auto";
+  const manualOverride =
+    rule.state === "suggested" && source === "manual" && Number(drawer.boxHeight) !== suggestion;
+  const chip = autoSelected ? "Auto" : manualOverride ? "Manual" : null;
+
+  let boxHeightHint = "Preset — 4, 6, 8 or 10 in.";
+  if (rule.state === "suggested") {
+    const opening = formatInches(rule.openingHeight);
+    boxHeightHint = autoSelected
+      ? `Auto-selected from the ${opening} in opening — tap another size to override.`
+      : manualOverride
+        ? `Manual override — the ${opening} in opening suggests ${suggestion} in.`
+        : `Matches the shop rule for the ${opening} in opening.`;
+  } else if (rule.state === "gap") {
+    const gap = boxHeightGap(rule.openingHeight);
+    boxHeightHint = gap.to
+      ? `No shop rule between ${gap.from} and ${gap.to} in — choose a box height.`
+      : `No shop rule at ${gap.from} in and up — choose a box height.`;
+  }
 
   return (
     <Card className="border-slate-200 shadow-sm">
@@ -69,18 +101,39 @@ export default function DrawerOpeningCard({ index, drawer, errors, onChange, onR
         <Field
           step="2"
           label="Clear opening height (in, optional)"
-          hint="Only checks vertical fit. Leave blank if unmeasured."
+          hint="Sets the box height by the shop rule and checks vertical fit. Leave blank if unmeasured."
           error={errorFor("openingHeight")}
         >
           <Input
             value={drawer.openingHeight}
-            onChange={(e) => onChange({ openingHeight: e.target.value })}
+            onChange={(e) => {
+              const openingHeight = e.target.value;
+              onChange({ openingHeight, ...nextBoxHeight(drawer, openingHeight) });
+            }}
             placeholder="optional"
             className="h-10 font-mono"
           />
         </Field>
 
-        <Field step="3" label="Box height" hint="Preset — the box height is never chosen for you." error={errorFor("boxHeight")}>
+        <Field
+          step="3"
+          label={
+            <span className="flex items-center gap-1.5">
+              Box height
+              {chip ? (
+                <span
+                  className={`rounded-full px-1.5 py-[1px] text-[10px] font-semibold uppercase tracking-wide ${
+                    chip === "Auto" ? "bg-amber-100 text-amber-700" : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {chip}
+                </span>
+              ) : null}
+            </span>
+          }
+          hint={boxHeightHint}
+          error={errorFor("boxHeight")}
+        >
           <div className="grid grid-cols-4 gap-1.5">
             {BOX_HEIGHT_PRESETS.map((preset) => {
               const active = Number(drawer.boxHeight) === preset;
@@ -89,7 +142,12 @@ export default function DrawerOpeningCard({ index, drawer, errors, onChange, onR
                   key={preset}
                   type="button"
                   variant="outline"
-                  onClick={() => onChange({ boxHeight: active ? "" : preset })}
+                  onClick={() =>
+                    onChange({
+                      boxHeight: active ? "" : preset,
+                      boxHeightSource: active ? null : "manual",
+                    })
+                  }
                   className={`h-10 px-0 text-sm font-semibold ${
                     active
                       ? "border-amber-600 bg-amber-600 text-white hover:bg-amber-700 hover:text-white"
@@ -101,6 +159,16 @@ export default function DrawerOpeningCard({ index, drawer, errors, onChange, onR
               );
             })}
           </div>
+          {manualOverride ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onChange({ boxHeight: suggestion, boxHeightSource: "auto" })}
+              className="mt-1 h-7 px-2 text-[11px] text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+            >
+              Use {suggestion} in (auto)
+            </Button>
+          ) : null}
         </Field>
 
         <Field

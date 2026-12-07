@@ -4,11 +4,16 @@ import {
   ALLOWANCE_FIELDS,
   DEFAULT_ALLOWANCES,
   MIN_VERTICAL_ALLOWANCE_IN,
+  MOZAIK_EXAMPLE,
   SLIDE_LENGTH_PRESETS,
+  boxHeightGap,
+  boxHeightRule,
   computeDrawerBox,
   drawerSignature,
   emptyDrawer,
+  nextBoxHeight,
   rowDimensionText,
+  suggestBoxHeight,
 } from "@/lib/drawerBox/drawerBoxMath";
 import { formatInches } from "@/lib/sheetOptimizer/dimensions";
 
@@ -195,7 +200,7 @@ test("height clearance uses the exact 21 mm Salice allowance", () => {
   const eightOk = computeDrawerBox(drawer({ boxHeight: 8, openingHeight: "8 7/8" }), allowances());
   assert.equal(eightOk.ok, true, messages(eightOk));
 
-  // no automatic box-height choice: a tall opening never changes the chosen height
+  // the shop height rule lives in the UI: computeDrawerBox never changes the chosen height
   const tall = computeDrawerBox(drawer({ boxHeight: 4, openingHeight: "12" }), allowances());
   assert.equal(tall.ok, true);
   assert.equal(tall.values.boxHeight, 4);
@@ -204,4 +209,119 @@ test("height clearance uses the exact 21 mm Salice allowance", () => {
   const junkHeight = computeDrawerBox(drawer({ openingHeight: "tall" }), allowances());
   assert.equal(junkHeight.ok, false);
   assert.match(messages(junkHeight), /Clear opening height/);
+});
+
+test("shop height rule: exact endpoints, no float rounding", () => {
+  assert.equal(suggestBoxHeight(6.5), 4, "6 1/2 -> 4");
+  assert.equal(suggestBoxHeight(6.5625), null, "6 9/16 is past the 4 in rule");
+  assert.equal(suggestBoxHeight(7), 6, "7 -> 6");
+  assert.equal(suggestBoxHeight(8.9375), 6, "8 15/16 -> 6");
+  assert.equal(suggestBoxHeight(9), 8, "9 -> 8");
+  assert.equal(suggestBoxHeight(10.9375), 8, "10 15/16 -> 8");
+  assert.equal(suggestBoxHeight(11), null, "11 and up has no rule");
+  assert.equal(suggestBoxHeight(6), 4, "Mozaik 6 in opening");
+  assert.equal(suggestBoxHeight(10.25), 8, "Mozaik 10 1/4 opening");
+
+  // the same answers straight from typed text
+  for (const [text, expected] of [
+    ["6 1/2", 4],
+    ["6 9/16", null],
+    ["7", 6],
+    ["8 15/16", 6],
+    ["9", 8],
+    ["10 15/16", 8],
+    ["11", null],
+    ["6", 4],
+    ["10 1/4", 8],
+  ]) {
+    assert.equal(boxHeightRule(text).boxHeight, expected, `${text} in`);
+  }
+
+  assert.equal(boxHeightRule("").state, "empty");
+  assert.equal(boxHeightRule("tall").state, "invalid");
+  assert.equal(boxHeightRule("6 9/16").state, "gap");
+  assert.equal(boxHeightRule("11").state, "gap");
+  assert.equal(boxHeightRule("8 15/16").state, "suggested");
+
+  assert.deepEqual(boxHeightGap(6.5625), { from: "6 1/2", to: "7" });
+  assert.deepEqual(boxHeightGap(11), { from: "11", to: null });
+  assert.equal(boxHeightGap(6.5), null);
+  assert.equal(boxHeightGap(9), null);
+});
+
+test("auto selection, manual override, and reset on a new opening height", () => {
+  const base = emptyDrawer("t");
+  const at = (d, raw) => ({ ...d, openingHeight: raw, ...nextBoxHeight(d, raw) });
+
+  const six = at(base, "6");
+  assert.deepEqual([six.boxHeight, six.boxHeightSource], [4, "auto"]);
+
+  const manual = { ...six, boxHeight: 10, boxHeightSource: "manual" };
+  assert.deepEqual([manual.boxHeight, manual.boxHeightSource], [10, "manual"]);
+
+  const reset = at(manual, "9");
+  assert.deepEqual([reset.boxHeight, reset.boxHeightSource], [8, "auto"], "a new opening height resets the override");
+
+  assert.deepEqual(nextBoxHeight(reset, "6 9/16"), { boxHeight: "", boxHeightSource: null });
+  assert.deepEqual(nextBoxHeight(reset, "11"), { boxHeight: "", boxHeightSource: null });
+  assert.deepEqual(nextBoxHeight(reset, "6 1/2"), { boxHeight: 4, boxHeightSource: "auto" });
+  assert.deepEqual(nextBoxHeight(reset, "7"), { boxHeight: 6, boxHeightSource: "auto" });
+  assert.deepEqual(nextBoxHeight(reset, "8 15/16"), { boxHeight: 6, boxHeightSource: "auto" });
+  assert.deepEqual(nextBoxHeight(reset, "10 15/16"), { boxHeight: 8, boxHeightSource: "auto" });
+
+  // clearing the height keeps the choice but stops calling it automatic
+  assert.deepEqual(nextBoxHeight(reset, ""), { boxHeight: 8, boxHeightSource: "manual" });
+  const manualNoHeight = { ...base, boxHeight: 6, boxHeightSource: "manual" };
+  assert.deepEqual(nextBoxHeight(manualNoHeight, ""), { boxHeight: 6, boxHeightSource: "manual" });
+  assert.deepEqual(nextBoxHeight(base, ""), { boxHeight: "", boxHeightSource: null });
+
+  // unreadable text leaves the selection alone
+  assert.deepEqual(nextBoxHeight(reset, "tall"), { boxHeight: 8, boxHeightSource: "auto" });
+
+  // a manual choice with no opening height at all still exports
+  const free = computeDrawerBox(drawer({ boxHeight: 10, boxHeightSource: "manual" }), allowances());
+  assert.equal(free.ok, true, messages(free));
+  assert.equal(free.values.boxHeight, 10);
+});
+
+test("the height rule never overrides the 21 mm fit check", () => {
+  const tiny = { ...emptyDrawer("tiny"), openingWidth: "29 13/16", slideLength: "21", qty: "1", openingHeight: "4 1/2" };
+  const auto = { ...tiny, ...nextBoxHeight(tiny, tiny.openingHeight) };
+  assert.equal(auto.boxHeight, 4, "the rule still picks 4 in");
+
+  const result = computeDrawerBox(auto, allowances());
+  assert.equal(result.ok, false);
+  assert.match(messages(result), /too short for a 4 in box/);
+  assert.match(messages(result), /21 mm/);
+});
+
+test("a range with no rule asks for a box height instead of reusing one", () => {
+  const gap = computeDrawerBox(drawer({ boxHeight: "", openingHeight: "6 9/16" }), allowances());
+  assert.equal(gap.ok, false);
+  assert.match(messages(gap), /Choose a box height/);
+  assert.match(messages(gap), /between 6 1\/2 and 7 in/);
+
+  const tall = computeDrawerBox(drawer({ boxHeight: "", openingHeight: "11" }), allowances());
+  assert.equal(tall.ok, false);
+  assert.match(messages(tall), /at 11 in and up/);
+
+  const picked6 = computeDrawerBox(drawer({ boxHeight: 6, openingHeight: "6 9/16" }), allowances());
+  assert.equal(picked6.ok, false, "a 6 in box plus 21 mm does not fit a 6 9/16 opening");
+  assert.match(messages(picked6), /too short for a 6 in box/);
+
+  const picked4 = computeDrawerBox(drawer({ boxHeight: 4, openingHeight: "6 9/16" }), allowances());
+  assert.equal(picked4.ok, true, messages(picked4));
+});
+
+test("Mozaik examples carry their opening heights and the rule reproduces them", () => {
+  assert.deepEqual(MOZAIK_EXAMPLE.map((d) => d.openingHeight), ["6", "10 1/4"]);
+  assert.deepEqual(MOZAIK_EXAMPLE.map((d) => d.boxHeight), [4, 8]);
+
+  for (const example of MOZAIK_EXAMPLE) {
+    assert.equal(nextBoxHeight(example, example.openingHeight).boxHeight, example.boxHeight);
+    const result = computeDrawerBox(example, allowances());
+    assert.equal(result.ok, true, messages(result));
+  }
+
+  assert.deepEqual(SLIDE_LENGTH_PRESETS, [21, 18, 15, 12]);
 });
