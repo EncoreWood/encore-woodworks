@@ -6,10 +6,10 @@ const ACTIONABLE_STATUSES = ["Open", "Ordered", "Received"];
 
 /**
  * Flat cross-project queue of missing items needing action, oldest first.
- * Reuses MissingItemRow; showProject surfaces the job/room since multiple
+ * Reuses MissingItemRow, which always surfaces the job and room since multiple
  * projects are mixed in one list.
  */
-export default function ActionQueueList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard }) {
+export default function ActionQueueList({ items, cardById, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit }) {
   const queue = items
     .filter(i => ACTIONABLE_STATUSES.includes(i.status))
     .sort((a, b) => {
@@ -40,7 +40,6 @@ export default function ActionQueueList({ items, cardById, projects, isAdmin, up
             item={item}
             card={cardById?.get(item.production_item_id)}
             missingCard={cardById?.get(item.missing_card_id)}
-            projects={projects}
             isAdmin={isAdmin}
             updating={updating}
             onStatus={onStatus}
@@ -48,7 +47,7 @@ export default function ActionQueueList({ items, cardById, projects, isAdmin, up
             onBackToOpen={onBackToOpen}
             sending={sending}
             onViewCard={onViewCard}
-            showProject
+            onEdit={onEdit}
           />
         ))}
       </div>

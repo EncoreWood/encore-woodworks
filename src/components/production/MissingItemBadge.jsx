@@ -154,7 +154,7 @@ export default function MissingItemBadge({ itemId, currentUser }) {
                           </SelectTrigger>
                           <SelectContent>
                             {STATUS_FLOW.map(s => (
-                              <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>
+                              <SelectItem key={s} value={s} className="text-xs">{(STATUS_CONFIG[s] || STATUS_CONFIG.Open).label}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

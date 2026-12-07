@@ -69,6 +69,7 @@ function RoomFolder({ project, roomName, items, onAddCard, onSendToProduction, s
           onAddCard={() => onAddCard(project, roomName)}
           onSendToProduction={(list) => setSendTarget(list)}
           onClose={() => setOpen(false)}
+          backLabel="Back to Job Packets"
         />
       )}
 

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   format, isSameDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  addMonths, addDays, isWithinInterval, startOfDay
+  addMonths, addDays, isWithinInterval, startOfDay, differenceInCalendarDays
 } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,13 +30,19 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import ProjectForm from "../components/projects/ProjectForm";
-import { CalendarTimelineBars, CalendarTimelineDetails } from "../components/calendar/CalendarTimelineBars";
+import CalendarHeader from "@/components/calendar/CalendarHeader";
+import MonthGridView, { WeekGridView } from "@/components/calendar/MonthGridView";
+import AgendaList from "@/components/calendar/AgendaList";
+import DayEventsList from "@/components/calendar/DayEventsList";
+import CalendarLegend from "@/components/calendar/CalendarLegend";
+import { matchesFilters } from "@/components/calendar/calendarFilters";
 import AppointmentTab from "../components/calendar/AppointmentTab";
 import InstallsTab from "../components/calendar/InstallsTab";
 import DesignMeetingTab from "../components/calendar/DesignMeetingTab";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import useViewportTier from "@/hooks/useViewportTier";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 const statusConfig = {
   inquiry:           { label: "Inquiry",        short: "INQ",  color: "bg-slate-700" },
@@ -54,6 +60,18 @@ const statusConfig = {
 const parseLocalDate = (dateStr) => new Date(dateStr + "T00:00:00");
 const TODAY = startOfDay(new Date());
 
+// "14:30" -> "2:30 PM" for the day lists; minutes are used for chronological order.
+const clockLabel = (t) => {
+  const [h, m] = (t || "").split(":").map(Number);
+  if (isNaN(h)) return t || null;
+  return `${h % 12 || 12}:${String(isNaN(m) ? 0 : m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
+const clockMinutes = (t) => {
+  const [h, m] = (t || "").split(":").map(Number);
+  if (isNaN(h)) return null;
+  return h * 60 + (isNaN(m) ? 0 : m);
+};
+
 const isProjectOverdue = (project) => {
   if (!project.estimated_completion) return false;
   if (project.status === "completed") return false;
@@ -69,21 +87,28 @@ export default function CalendarPage() {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [newTask, setNewTask] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all");
-  const [viewType, setViewType] = useState("month");
+  // Multi-select event-type filters. An empty set shows everything, which is the
+  // same default the old single "All Events" filter had.
+  const [filters, setFilters] = useState(() => new Set());
+  // null = device default (Agenda on phones, Month on iPad/desktop). An explicit
+  // choice is kept for the rest of the session.
+  const [viewChoice, setViewChoice] = useState(null);
+  const [section, setSection] = useState("calendar");
+  // Agenda: earlier dates in the period stay one tap away instead of sitting above today.
+  const [showEarlier, setShowEarlier] = useState(false);
+  const tier = useViewportTier();
+  const isPhone = tier === "narrow";
+  const view = viewChoice ?? (isPhone ? "agenda" : "month");
   const queryClient = useQueryClient();
 
-  const filterOptions = [
-    { id: "all", label: "All Events", icon: "📅" },
-    { id: "projects", label: "Projects", icon: "💼" },
-    { id: "installs", label: "Installs", icon: "🔨" },
-    { id: "meetings", label: "Design Meetings", icon: "👥" },
-    { id: "tasks", label: "Tasks", icon: "✓" },
-    { id: "presenter", label: "Presenters", icon: "👤" },
-    { id: "cleaning", label: "Cleaning", icon: "✨" },
-    { id: "vacations", label: "Vacations", icon: "🏖️" },
-    { id: "birthdays", label: "Birthdays", icon: "🎂" }
-  ];
+  const toggleFilter = (id) =>
+    setFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const resetFilters = () => setFilters(new Set());
 
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ["projects"],
@@ -418,16 +443,57 @@ export default function CalendarPage() {
   const todayNextActions = projects.filter(p => p.next_action_due && isSameDay(parseLocalDate(p.next_action_due), TODAY) && !todayActiveProjects.find(a => a.id === p.id));
   const next7Days = Array.from({ length: 7 }, (_, i) => addDays(TODAY, i + 1));
 
-  const getDateRange = () => {
-    switch (viewType) {
-      case "week": return { start: startOfWeek(currentMonth), end: endOfWeek(currentMonth) };
-      case "3months": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 2)) };
-      case "6months": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 5)) };
-      case "year": return { start: startOfMonth(currentMonth), end: endOfMonth(addMonths(currentMonth, 11)) };
-      default: return { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) };
+  const rangeFor = (viewName, month) => {
+    switch (viewName) {
+      case "week": return { start: startOfWeek(month), end: endOfWeek(month) };
+      case "3months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 2)) };
+      case "6months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 5)) };
+      case "year": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 11)) };
+      default: return { start: startOfMonth(month), end: endOfMonth(month) };
     }
   };
-  const { start: monthStart, end: monthEnd } = getDateRange();
+  const { start: monthStart, end: monthEnd } = rangeFor(view, currentMonth);
+
+  // Where focus lands when the visible period moves: the same day of the month
+  // (clamped to that month's end) inside the new range, so the selected-day heading
+  // always describes a day that is actually on screen.
+  const focusForRange = (viewName, month, from) => {
+    const base = startOfDay(from || TODAY);
+    if (viewName === "week") {
+      const offset = Math.min(Math.max(differenceInCalendarDays(base, startOfWeek(currentMonth)), 0), 6);
+      return addDays(startOfWeek(month), offset);
+    }
+    const first = startOfMonth(month);
+    return new Date(first.getFullYear(), first.getMonth(), Math.min(base.getDate(), endOfMonth(first).getDate()));
+  };
+
+  // Previous/next moves the range and the focus together.
+  const moveRange = (delta) => {
+    const next = view === "week" ? addDays(currentMonth, 7 * delta) : addMonths(currentMonth, delta);
+    setCurrentMonth(next);
+    setSelectedDate(focusForRange(view, next, selectedDate));
+    setShowEarlier(false);
+  };
+
+  const goToday = () => {
+    setCurrentMonth(TODAY);
+    setSelectedDate(TODAY);
+    setShowEarlier(false);
+  };
+
+  // Switching views changes the visible range, so the focus moves into it as well.
+  const changeView = (nextView) => {
+    setViewChoice(nextView);
+    setSelectedDate(focusForRange(nextView, currentMonth, selectedDate));
+    setShowEarlier(false);
+  };
+
+  // Tapping a day in the grid already moves both; the agenda reopens at that day.
+  const selectDay = (date) => {
+    setSelectedDate(date);
+    setCurrentMonth(date);
+    setShowEarlier(false);
+  };
 
   const projectsInMonth = projects.filter((p) => {
     const s = p.start_date ? parseLocalDate(p.start_date) : null;
@@ -452,585 +518,427 @@ export default function CalendarPage() {
     return weeks;
   };
 
-  const renderMonthGrid = () => {
-    const monthsToRender = viewType === "3months" ? 3 : viewType === "6months" ? 6 : viewType === "year" ? 12 : 1;
-    const monthDates = Array.from({ length: monthsToRender }, (_, i) => addMonths(currentMonth, i));
-    const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  // One normalized event list per day. Every view (agenda, week, month, the
+  // selected-day list) reads these same objects, so the existing relationships,
+  // filter semantics and weekend rules stay exactly as they were.
+  const buildDayEvents = (date) => {
+    const out = [];
+    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
-    return (
-      <div className="space-y-6">
-        {monthDates.map((monthDate, mi) => {
-          const weeks = buildWeeks(monthDate);
-          return (
-            <div key={mi}>
-              {monthsToRender > 1 && (
-                <div className="text-sm font-bold text-slate-700 mb-2">{format(monthDate, "MMMM yyyy")}</div>
-              )}
-              <table className="w-full border-collapse table-fixed">
-                <thead>
-                  <tr>
-                    {DAY_HEADERS.map(d => (
-                      <th key={d} className="border border-slate-200 bg-slate-100 text-slate-600 font-semibold text-xs py-2 text-center w-[14.285%]">{d}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {weeks.map((week, wi) => (
-                    <tr key={wi}>
-                      {week.map((date) => {
-                        const isOutside = date.getMonth() !== monthDate.getMonth();
-                        const isToday = isSameDay(date, TODAY);
-                        const isSelected = selectedDate && isSameDay(date, selectedDate);
-                        let cellBg = "bg-white";
-                        if (isSelected) cellBg = "bg-amber-100";
-                        else if (isToday) cellBg = "bg-blue-50";
-                        else if (isOutside) cellBg = "bg-slate-50";
-                        return (
-                          <td
-                            key={format(date, "yyyy-MM-dd")}
-                            className={`border border-slate-200 align-top ${cellBg} ${isOutside ? "opacity-40" : ""} ${isToday ? "ring-2 ring-inset ring-blue-400" : ""} cursor-pointer hover:bg-amber-50 transition-colors`}
-                            style={{ minHeight: "140px" }}
-                            onClick={() => { setSelectedDate(date); setCurrentMonth(date); }}
-                          >
-                            {renderDayContent(date)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  // Shared pill renderer
-  const renderDayContent = (date) => {
     const presenter = getPresenterForDate(date);
-    const spanningProjects = getProjectsSpanningDate(date);
-    const installProjects = getInstallProjectsSpanningDate(date);
-    const meetingCount = getDesignMeetingsForDate(date).length;
-    const taskCount = getTasksForDate(date).length;
-    const cleaningCount = getBathroomCleaningsForDate(date).length + getCleaningScheduleForDate(date).length;
-    const installApptCount = getInstallsForDate(date).length;
-    const deliveryCount = getDeliveriesForDate(date).length;
-    const assignedTaskCount = getAssignedTasksForDate(date).filter(t => t.status !== "completed").length;
-    const generalMeetingCount = getGeneralMeetingsForDate(date).length;
-    const birthdays = getBirthdaysForDate(date);
-    const timelinePhases = getTimelineEventsForDate(date);
+    if (presenter) {
+      out.push({
+        key: `presenter-${presenter.id}`,
+        kind: "presenter",
+        filterKeys: ["presenter"],
+        category: "Meeting presenter",
+        title: presenter.presenter_name || "Presenter",
+        time: presenter.time ? clockLabel(presenter.time) : null,
+        timeMinutes: presenter.time ? clockMinutes(presenter.time) : null,
+        raw: presenter,
+      });
+    }
 
+    // Projects spanning the day — production range and install range, deduped, so a
+    // project on both ranges appears once (as it did before).
+    const spanning = getProjectsSpanningDate(date);
+    const installSpanning = getInstallProjectsSpanningDate(date);
+    const seenProjects = new Set();
+    [...spanning, ...installSpanning].forEach((project) => {
+      if (seenProjects.has(project.id)) return;
+      seenProjects.add(project.id);
+      if (isWeekend && !project.allow_weekend_display) return;
+      const isInstall = installSpanning.some((p) => p.id === project.id);
+      const overdue = isProjectOverdue(project);
+      out.push({
+        key: `project-${project.id}`,
+        kind: isInstall ? "installProject" : "project",
+        filterKeys: isInstall ? ["projects", "installs"] : ["projects"],
+        category: overdue ? "Overdue project" : isInstall ? "Install" : statusConfig[project.status]?.label || "Project",
+        title: project.project_name,
+        subtitle: project.client_name || null,
+        details: [
+          project.estimated_completion ? `Due ${format(parseLocalDate(project.estimated_completion), "MMM d")}` : null,
+          project.next_action || null,
+        ],
+        overdue,
+        to: createPageUrl("ProjectDetails") + "?id=" + project.id,
+        raw: project,
+      });
+    });
+
+    getTimelineEventsForDate(date).forEach((ev) => {
+      const project = projects.find((p) => p.id === ev.project_id);
+      const isInstallPhase = (ev.event_name || "").toLowerCase().includes("install");
+      out.push({
+        key: `timeline-${ev.id}`,
+        kind: "timeline",
+        filterKeys: isInstallPhase ? ["projects", "installs"] : ["projects"],
+        category: "Timeline phase",
+        title: ev.event_name || "Timeline phase",
+        subtitle: project?.project_name || null,
+        time: ev.start_time ? clockLabel(ev.start_time) : null,
+        timeMinutes: ev.start_time ? clockMinutes(ev.start_time) : null,
+        completed: !!ev.is_completed,
+        to: project ? createPageUrl("ProjectDetails") + "?id=" + project.id : null,
+        raw: ev,
+      });
+    });
+
+    getDesignMeetingsForDate(date).forEach((m) =>
+      out.push({
+        key: `meeting-${m.id}`,
+        kind: "meeting",
+        filterKeys: ["meetings"],
+        category: "Design meeting",
+        title: m.client_name || "Design meeting",
+        subtitle: m.project_name || null,
+        time: m.time ? clockLabel(m.time) : null,
+        timeMinutes: m.time ? clockMinutes(m.time) : null,
+        raw: m,
+      })
+    );
+
+    getGeneralMeetingsForDate(date).forEach((m) =>
+      out.push({
+        key: `general-${m.id}`,
+        kind: "generalMeeting",
+        filterKeys: ["meetings"],
+        category: "General meeting",
+        title: m.title || "General meeting",
+        details: [m.location, m.description, m.attendees?.length ? `Attendees: ${m.attendees.join(", ")}` : null],
+        time: m.time ? clockLabel(m.time) : null,
+        timeMinutes: m.time ? clockMinutes(m.time) : null,
+        raw: m,
+      })
+    );
+
+    getInstallsForDate(date).forEach((a) =>
+      out.push({
+        key: `install-${a.id}`,
+        kind: "install",
+        filterKeys: ["projects", "installs"],
+        category: "Install appointment",
+        title: a.project_name || "Install",
+        subtitle: a.client_name || null,
+        details: [a.crew?.length ? `Crew: ${a.crew.join(", ")}` : null],
+        time: a.time ? clockLabel(a.time) : null,
+        timeMinutes: a.time ? clockMinutes(a.time) : null,
+        raw: a,
+      })
+    );
+
+    getDeliveriesForDate(date).forEach((a) =>
+      out.push({
+        key: `delivery-${a.id}`,
+        kind: "delivery",
+        filterKeys: ["projects", "deliveries"],
+        category: "Delivery",
+        title: a.project_name || "Delivery",
+        subtitle: a.client_name || null,
+        details: [a.driver ? `Driver: ${a.driver}` : null],
+        time: a.time ? clockLabel(a.time) : null,
+        timeMinutes: a.time ? clockMinutes(a.time) : null,
+        raw: a,
+      })
+    );
+
+    getTasksForDate(date).forEach((t) =>
+      out.push({
+        key: `task-${t.id}`,
+        kind: "task",
+        filterKeys: ["tasks"],
+        category: "Task",
+        title: t.task || "Task",
+        completed: !!t.completed,
+        raw: t,
+      })
+    );
+
+    getAssignedTasksForDate(date).forEach((t) =>
+      out.push({
+        key: `mytask-${t.id}`,
+        kind: "myTask",
+        filterKeys: ["tasks"],
+        category: "My task",
+        title: t.title || "Task",
+        subtitle: currentUser?.role === "admin" ? t.assigned_to || null : null,
+        completed: t.status === "completed",
+        raw: t,
+      })
+    );
+
+    getBathroomCleaningsForDate(date).forEach((c) =>
+      out.push({
+        key: `clean-${c.id}`,
+        kind: "cleaning",
+        filterKeys: ["cleaning"],
+        category: "Cleaning",
+        title: (c.assigned_to || []).join(", ") || "Cleaning",
+        details: [c.notes || null],
+        raw: c,
+      })
+    );
+
+    getCleaningScheduleForDate(date).forEach(({ cs, slot }) => {
+      const isDay1 = slot === "day1";
+      const rotatingPair = cs.rotating_person ? cs.rotating_person.split(", ").map((s) => s.trim()).filter(Boolean) : [];
+      const people = isDay1
+        ? cs.day1_sub
+          ? [...(cs.permanent_pair || []).filter((n) => n !== cs.day1_sub_for), cs.day1_sub]
+          : cs.permanent_pair || []
+        : cs.day2_sub
+          ? [...rotatingPair.filter((n) => n !== cs.day2_sub_for), cs.day2_sub]
+          : rotatingPair;
+      out.push({
+        key: `weekclean-${cs.id}-${slot}`,
+        kind: "cleaningWeek",
+        filterKeys: ["cleaning"],
+        category: `Cleaning — ${isDay1 ? cs.day1_of_week : cs.day2_of_week}${isDay1 ? "" : " (rotating)"}`,
+        title: people.join(", ") || "Cleaning",
+        details: [cs.notes || null],
+        completed: isDay1 ? !!cs.completed_day1 : !!cs.completed_day2,
+        extra: { slot },
+        raw: cs,
+      });
+    });
+
+    getVacationsForDate(date).forEach((v) =>
+      out.push({
+        key: `vacation-${v.id}`,
+        kind: "vacation",
+        filterKeys: ["vacations"],
+        category: "Time off",
+        title: v.employee_name || "Time off",
+        details: [v.notes || null],
+        raw: v,
+      })
+    );
+
+    getBirthdaysForDate(date).forEach((e) =>
+      out.push({
+        key: `birthday-${e.id}`,
+        kind: "birthday",
+        filterKeys: ["birthdays"],
+        category: "Birthday",
+        title: e.full_name,
+        subtitle: e.position || null,
+        raw: e,
+      })
+    );
+
+    // All-day entries first, then timed entries in chronological order.
+    return out.sort((a, b) => {
+      const at = a.timeMinutes ?? null;
+      const bt = b.timeMinutes ?? null;
+      if (at === null && bt === null) return 0;
+      if (at === null) return -1;
+      if (bt === null) return 1;
+      return at - bt;
+    });
+  };
+
+  const eventsForDay = (date) => buildDayEvents(date).filter((ev) => matchesFilters(ev, filters));
+
+  // --- View data ---
+  const overdueCount = overdueProjects.length;
+
+  const heading = (() => {
+    switch (view) {
+      case "week":
+        return `${format(startOfWeek(currentMonth), "MMM d")} – ${format(endOfWeek(currentMonth), "MMM d, yyyy")}`;
+      case "3months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 2), "MMM yyyy")}`;
+      case "6months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 5), "MMM yyyy")}`;
+      case "year":
+        return format(currentMonth, "yyyy");
+      default:
+        return format(currentMonth, "MMMM yyyy");
+    }
+  })();
+
+  const monthsToRender = view === "3months" ? 3 : view === "6months" ? 6 : view === "year" ? 12 : 1;
+  const monthDates = Array.from({ length: monthsToRender }, (_, i) => addMonths(currentMonth, i));
+
+  // Agenda: the focused day (today unless another day was chosen) plus the rest of
+  // this month's days that have events, always including the focus so its (possibly
+  // empty) schedule is visible.
+  const agendaAnchor = (() => {
+    const inRange = (d) => d >= startOfMonth(currentMonth) && d <= endOfMonth(currentMonth);
+    const chosen = startOfDay(selectedDate || TODAY);
+    if (inRange(chosen)) return chosen;
+    if (inRange(TODAY)) return TODAY;
+    return startOfDay(startOfMonth(currentMonth));
+  })();
+
+  const agendaAll = (() => {
+    const start = startOfDay(startOfMonth(currentMonth));
+    const end = startOfDay(endOfMonth(currentMonth));
+    const days = [];
+    for (let d = start; d <= end; d = addDays(d, 1)) {
+      const events = eventsForDay(d);
+      if (events.length > 0 || isSameDay(d, TODAY) || isSameDay(d, agendaAnchor)) days.push({ date: d, events });
+    }
+    return days;
+  })();
+
+  // Nothing before the focus is dropped — it collapses behind one control.
+  const agendaEarlier = agendaAll.filter(({ date }) => date < agendaAnchor);
+  const agendaDays = agendaAll.filter(({ date }) => date >= agendaAnchor);
+
+  const cellClass = isPhone ? "h-[54px]" : tier === "tablet" ? "h-[88px]" : "h-[104px]";
+  const maxTitles = isPhone ? 0 : tier === "tablet" ? 2 : 3;
+
+  // Existing handlers, grouped for the shared day list.
+  const dayActions = {
+    toggleMeetingTask: (task) => updateTaskMutation.mutate({ id: task.id, data: { completed: !task.completed } }),
+    toggleAssignedTask: (task) => {
+      const next = task.status === "completed" ? "todo" : "completed";
+      base44.entities.Task.update(task.id, { status: next }).then(() =>
+        queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] })
+      );
+    },
+    toggleCleaning: (cs, slot, completed) =>
+      updateCleaningScheduleMutation.mutate({
+        id: cs.id,
+        data: slot === "day1" ? { completed_day1: !completed } : { completed_day2: !completed },
+      }),
+    subCleaning: (cs, slot) => {
+      setEditingSchedule({ ...cs, _subSlot: slot });
+      setShowCleaningManager(true);
+    },
+    deleteMeeting: (id) => deleteGeneralMeetingMutation.mutate(id),
+  };
+
+  const renderSelectedDay = () => {
+    const date = selectedDate || TODAY;
+    const isToday = isSameDay(date, TODAY);
     return (
-      <div className="w-full flex flex-col gap-0.5 p-1.5" style={{ minHeight: "140px" }}>
-        <div className="text-sm font-semibold flex items-center justify-between mb-1">
-          <span>{format(date, "d")}</span>
-          {presenter && (activeFilter === "all" || activeFilter === "presenter") && (
-            <User className="w-3 h-3 text-blue-600" />
+      <div className="bg-white">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              {isToday ? "Today" : "Selected day"}
+            </p>
+            <h2 className="truncate text-sm font-bold text-slate-900">{format(date, "EEEE, MMMM d")}</h2>
+          </div>
+          {isToday && overdueCount > 0 && (
+            <span className="flex flex-shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+              <AlertTriangle className="h-3 w-3" />
+              {overdueCount} overdue
+            </span>
           )}
         </div>
-        {(activeFilter === "all" || activeFilter === "projects") && spanningProjects.map((project) => {
-          const dow = date.getDay();
-          if ((dow === 0 || dow === 6) && !project.allow_weekend_display) return null;
-          const overdue = isProjectOverdue(project);
-          const sc = statusConfig[project.status];
-          const bgClass = overdue ? "bg-red-600" : (project.status === "side_projects" ? "" : (!project.card_color ? (sc?.color || "bg-slate-400") : ""));
-          const bgStyle = overdue ? {} : (project.status === "side_projects" ? { backgroundColor: "#374151" } : (project.card_color ? { backgroundColor: project.card_color } : {}));
-          return (
-            <div key={project.id} className={`h-4 rounded-sm flex items-center px-1 gap-0.5 overflow-hidden ${bgClass}`} style={bgStyle} title={project.project_name}>
-              {overdue
-                ? <AlertTriangle className="w-2 h-2 text-white flex-shrink-0" />
-                : sc?.short && <span className="text-white text-[6px] font-bold opacity-80 flex-shrink-0">{sc.short}·</span>
-              }
-              <span className="text-white text-[9px] font-medium truncate leading-none" style={{ textShadow: "0 0 3px rgba(0,0,0,0.5)" }}>{project.project_name}</span>
-            </div>
-          );
-        })}
-        {(activeFilter === "all" || activeFilter === "projects" || activeFilter === "installs") && installProjects.map((project) => {
-          const dow = date.getDay();
-          if ((dow === 0 || dow === 6) && !project.allow_weekend_display) return null;
-          const bgClass = project.status === "side_projects" ? "" : (!project.card_color ? (statusConfig[project.status]?.color || "bg-slate-400") : "");
-          const bgStyle = project.status === "side_projects" ? { backgroundColor: "#374151" } : (project.card_color ? { backgroundColor: project.card_color } : {});
-          return (
-            <div key={"i-" + project.id} className={`h-4 rounded-sm flex items-center gap-0.5 px-1 overflow-hidden ${bgClass}`} style={bgStyle} title={"Install: " + project.project_name}>
-              <Hammer className="w-2 h-2 text-white flex-shrink-0" style={{ filter: "drop-shadow(0 0 2px rgba(0,0,0,0.5))" }} />
-              <span className="text-white text-[9px] font-medium truncate leading-none" style={{ textShadow: "0 0 3px rgba(0,0,0,0.5)" }}>{project.project_name}</span>
-            </div>
-          );
-        })}
-        {(activeFilter === "all" || activeFilter === "projects") && (
-          <CalendarTimelineBars events={timelinePhases} projects={projects} filterActive />
-        )}
-        {activeFilter === "installs" && (
-          <CalendarTimelineBars events={timelinePhases.filter(e => (e.event_name || "").toLowerCase().includes("install"))} projects={projects} filterActive />
-        )}
-        <div className="flex gap-0.5 flex-wrap">
-          {meetingCount > 0 && (activeFilter === "all" || activeFilter === "meetings") && (
-            <div className="text-[9px] px-1 py-0.5 bg-violet-500 text-white rounded font-medium">{meetingCount}M</div>
-          )}
-          {taskCount > 0 && (activeFilter === "all" || activeFilter === "tasks") && (
-            <div className="text-[9px] px-1 py-0.5 bg-purple-500 text-white rounded font-medium">{taskCount}T</div>
-          )}
-          {cleaningCount > 0 && (activeFilter === "all" || activeFilter === "cleaning") && (
-            <div className="text-[9px] px-1 py-0.5 bg-cyan-500 text-white rounded font-medium">{cleaningCount}C</div>
-          )}
-          {installApptCount > 0 && (activeFilter === "all" || activeFilter === "projects" || activeFilter === "installs") && (
-            <div className="text-[9px] px-1 py-0.5 bg-orange-600 text-white rounded font-medium">{installApptCount}I</div>
-          )}
-          {deliveryCount > 0 && (activeFilter === "all" || activeFilter === "projects") && (
-            <div className="text-[9px] px-1 py-0.5 bg-teal-600 text-white rounded font-medium">{deliveryCount}D</div>
-          )}
-          {assignedTaskCount > 0 && (activeFilter === "all" || activeFilter === "tasks") && (
-            <div className="text-[9px] px-1 py-0.5 bg-indigo-500 text-white rounded font-medium">{assignedTaskCount}A</div>
-          )}
-          {generalMeetingCount > 0 && (activeFilter === "all" || activeFilter === "meetings") && (
-            <div className="text-[9px] px-1 py-0.5 bg-rose-500 text-white rounded font-medium">{generalMeetingCount}G</div>
-          )}
-          {birthdays.length > 0 && (activeFilter === "all" || activeFilter === "birthdays") && (
-            <div className="text-[9px] px-1 py-0.5 bg-pink-400 text-white rounded font-medium">🎂{birthdays.length}</div>
-          )}
-        </div>
+        <DayEventsList events={eventsForDay(date)} actions={dayActions} />
       </div>
     );
   };
-
-  const AddDropdown = () => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-8 w-8"><Plus className="w-4 h-4" /></Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => handleOpenAdd("presenter")}><User className="w-4 h-4 mr-2" />Meeting Presenter</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("task")}><CheckCircle2 className="w-4 h-4 mr-2" />Task</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("project")}><Briefcase className="w-4 h-4 mr-2" />New Project</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("install")}><Hammer className="w-4 h-4 mr-2" />Install</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("designMeeting")}><Users className="w-4 h-4 mr-2" />Design Meeting</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("bathroomCleaning")}><Sparkles className="w-4 h-4 mr-2" />Bathroom Cleaning</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("vacation")}><CalendarIcon className="w-4 h-4 mr-2" />Vacation</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleOpenAdd("generalMeeting")}><CalendarIcon className="w-4 h-4 mr-2 text-rose-500" />General Meeting</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => { setShowGenerateDialog(true); setGenWeekStart(selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd")); }}><Sparkles className="w-4 h-4 mr-2 text-teal-600" />Cleaning Schedule</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 
   if (isLoading) {
     return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="text-slate-500">Loading calendar...</div></div>;
   }
 
   return (
-    <div className="h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-slate-200 overflow-hidden flex flex-col">
-      {/* Top-level Tabs */}
-      <Tabs defaultValue="calendar" className="flex flex-col h-full overflow-hidden">
-        <div className="px-4 pt-3 pb-0 bg-white/40 backdrop-blur-sm border-b border-slate-200 flex-shrink-0">
-          <TabsList className="h-9">
-            <TabsTrigger value="calendar" className="text-xs">📅 Calendar</TabsTrigger>
-            <TabsTrigger value="design" className="text-xs">🎨 Design Meetings</TabsTrigger>
-            <TabsTrigger value="install" className="text-xs">🔨 Installs</TabsTrigger>
-            <TabsTrigger value="delivery" className="text-xs">🚚 Deliveries</TabsTrigger>
-          </TabsList>
-        </div>
+    <div className="flex h-full flex-col overflow-hidden bg-gradient-to-br from-slate-100 via-gray-50 to-slate-200">
+      {/* Tabs stays as a plain shell so the existing dialogs below keep their place */}
+      <Tabs defaultValue="calendar" className="flex h-full flex-col overflow-hidden">
+        <TabsContent value="calendar" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
+          <CalendarHeader
+            section={section}
+            onSection={setSection}
+            heading={heading}
+            view={view}
+            onView={changeView}
+            onPrev={() => moveRange(-1)}
+            onNext={() => moveRange(1)}
+            onToday={goToday}
+            onAdd={handleOpenAdd}
+            onAddCleaningSchedule={() => {
+              setShowGenerateDialog(true);
+              setGenWeekStart(selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
+            }}
+            onCleaningSchedule={() => setShowCleaningManager(true)}
+            filters={filters}
+            onToggleFilter={toggleFilter}
+            onResetFilters={resetFilters}
+          />
 
-        <TabsContent value="design" className="flex-1 overflow-hidden mt-0">
-          <DesignMeetingTab />
-        </TabsContent>
-        <TabsContent value="install" className="flex-1 overflow-hidden mt-0">
-          <InstallsTab />
-        </TabsContent>
-        <TabsContent value="delivery" className="flex-1 overflow-hidden mt-0">
-          <AppointmentTab type="delivery" />
-        </TabsContent>
+          {section === "calendar" ? (
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              {/* One scroll region: the grid and the selected-day list share it on phone/tablet */}
+              <div className="min-w-0 flex-1 overflow-y-auto">
+                {view === "agenda" ? (
+                  <AgendaList
+                    days={agendaDays}
+                    earlierDays={agendaEarlier}
+                    showEarlier={showEarlier}
+                    onToggleEarlier={() => setShowEarlier((v) => !v)}
+                    actions={dayActions}
+                    today={TODAY}
+                    overdueCount={overdueCount}
+                  />
+                ) : (
+                  <>
+                    <div className="p-2 sm:p-3">
+                      {view === "week" ? (
+                        <WeekGridView
+                          weekStart={startOfWeek(currentMonth)}
+                          selectedDate={selectedDate}
+                          today={TODAY}
+                          eventsForDay={eventsForDay}
+                          onSelectDate={selectDay}
+                          compact={isPhone}
+                          maxTitles={isPhone ? 1 : 4}
+                          cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
+                        />
+                      ) : (
+                        <MonthGridView
+                          months={monthDates}
+                          selectedDate={selectedDate}
+                          today={TODAY}
+                          eventsForDay={eventsForDay}
+                          onSelectDate={selectDay}
+                          compact={isPhone}
+                          maxTitles={maxTitles}
+                          cellClass={cellClass}
+                        />
+                      )}
+                    </div>
 
-        <TabsContent value="calendar" className="flex-1 overflow-hidden mt-0 flex flex-col">
-      {/* Header */}
-      <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between border-b border-slate-200 bg-white/40 backdrop-blur-sm flex-shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Project Calendar</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Track active projects, installs, and deadlines</p>
-        </div>
-        <div className="flex flex-wrap gap-1.5 items-center">
-          <Button
-            size="sm"
-            onClick={() => setShowCleaningManager(true)}
-            className="bg-teal-600 hover:bg-teal-700 text-white text-xs gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Cleaning Schedule
-          </Button>
-          <div className="border-l border-slate-200 mx-1" />
-          <div className="flex gap-1.5">
-            {filterOptions.map((filter) => (
-             <Button key={filter.id} variant={activeFilter === filter.id ? "default" : "outline"} size="sm"
-               onClick={() => setActiveFilter(filter.id)}
-               className={`text-xs ${activeFilter === filter.id ? "bg-amber-600 hover:bg-amber-700" : ""}`}
-             >
-               <span className="mr-1">{filter.icon}</span>
-               <span className="hidden sm:inline">{filter.label}</span>
-             </Button>
-            ))}
-          </div>
-          <div className="border-l border-slate-200 mx-1" />
-          <div className="flex gap-1.5">
-            {[{ id: "week", label: "W" }, { id: "month", label: "M" }, { id: "3months", label: "3M" }, { id: "6months", label: "6M" }, { id: "year", label: "Y" }].map((view) => (
-              <Button key={view.id} variant={viewType === view.id ? "default" : "outline"} size="sm"
-                onClick={() => setViewType(view.id)}
-                className={`text-xs ${viewType === view.id ? "bg-blue-600 hover:bg-blue-700" : ""}`}
-              >
-                {view.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </div>
+                    <CalendarLegend />
 
-      {/* Two-Column Layout */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Column (25%) */}
-        <div className="w-[25%] border-r border-slate-300 bg-white flex flex-col">
+                    {tier !== "desktop" && (
+                      <div className="border-t border-slate-200">{renderSelectedDay()}</div>
+                    )}
+                  </>
+                )}
+              </div>
 
-          {/* ── TODAY'S FOCUS PANEL ── */}
-          <div className="flex-shrink-0 p-3 border-b border-slate-200 bg-gradient-to-r from-amber-600 to-amber-500">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4 text-white flex-shrink-0" />
-              <h2 className="text-white font-bold text-sm">
-                {selectedDate && !isSameDay(selectedDate, TODAY) 
-                  ? format(selectedDate, "EEE, MMM d") 
-                  : `Today — ${format(TODAY, "MMM d")}`}
-              </h2>
-              {selectedDate && isSameDay(selectedDate, TODAY) && overdueProjects.length > 0 && (
-                <div className="ml-auto flex items-center gap-0.5 bg-red-700 text-white text-xs font-semibold px-2 py-0.5 rounded-full">
-                  <AlertTriangle className="w-3 h-3" />
-                  {overdueProjects.length}
-                </div>
+              {/* Desktop shows the selected day alongside the grid when there is room */}
+              {tier === "desktop" && view !== "agenda" && (
+                <aside className="flex w-80 flex-shrink-0 flex-col overflow-hidden border-l border-slate-200 bg-white">
+                  <div className="min-h-0 flex-1 overflow-y-auto">{renderSelectedDay()}</div>
+                </aside>
               )}
             </div>
-          </div>
-
-          {/* Day Details */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-3">
-            {(() => {
-              const date = selectedDate || TODAY;
-              const activeProjects = getActiveProjectsForDay(date);
-              const installsOnDay = getInstallProjectsSpanningDate(date);
-              const presenter = getPresenterForDate(date);
-              const meetings = getDesignMeetingsForDate(date);
-              const cleanings = getBathroomCleaningsForDate(date);
-              const vacs = getVacationsForDate(date);
-              const dayTasks = getTasksForDate(date);
-              const weeklyCleanings = getCleaningScheduleForDate(date);
-              const installs = getInstallsForDate(date);
-              const deliveries = getDeliveriesForDate(date);
-              const myAssignedTasks = getAssignedTasksForDate(date);
-              const generalMeetingsDay = getGeneralMeetingsForDate(date);
-              const birthdaysDay = getBirthdaysForDate(date);
-              const dayTimelinePhases = getTimelineEventsForDate(date);
-              const isEmpty = !presenter && activeProjects.length === 0 && meetings.length === 0 && cleanings.length === 0 && vacs.length === 0 && dayTasks.length === 0 && weeklyCleanings.length === 0 && installs.length === 0 && deliveries.length === 0 && myAssignedTasks.length === 0 && generalMeetingsDay.length === 0 && birthdaysDay.length === 0 && dayTimelinePhases.length === 0;
-              
-
-              return (
-                <>
-                  {presenter && (activeFilter === "all" || activeFilter === "presenter") && (
-                    <div className="p-2.5 bg-blue-50 rounded-lg flex items-start gap-2 text-sm">
-                      <User className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-blue-800">Presenter</p>
-                        <p className="text-xs text-blue-700 truncate">{presenter.presenter_name}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {(activeFilter === "all" || activeFilter === "projects") && activeProjects.map((project) => {
-                    const dow = date.getDay();
-                    if ((dow === 0 || dow === 6) && !project.allow_weekend_display) return null;
-                    const overdue = isProjectOverdue(project);
-                    const isInstall = installsOnDay.some(p => p.id === project.id);
-                    const sc = statusConfig[project.status];
-                    return (
-                      <Link key={project.id} to={createPageUrl("ProjectDetails") + "?id=" + project.id}
-                        className={`block p-2.5 rounded-lg border-l-3 text-sm transition-all ${overdue ? "border-red-500 bg-red-50" : "border-amber-400 bg-amber-50"}`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5 mb-0.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {isInstall && <Hammer className="w-3 h-3 text-orange-500 flex-shrink-0" />}
-                            {overdue && !isInstall && <AlertTriangle className="w-3 h-3 text-red-500 flex-shrink-0" />}
-                            <span className={`font-semibold text-xs truncate ${overdue ? "text-red-800" : "text-slate-900"}`}>{project.project_name}</span>
-                          </div>
-                          <Badge className={`text-[10px] border-0 flex-shrink-0 text-white px-1.5 py-0 ${overdue ? "bg-red-600" : (sc?.color || "bg-slate-500")}`}>
-                            {overdue ? "OVER" : (sc?.label?.split(" ")[0] || project.status)}
-                          </Badge>
-                        </div>
-                        <p className="text-[10px] text-slate-500 truncate">{project.client_name || "—"}</p>
-                        {project.estimated_completion && (
-                          <p className="text-[10px] text-slate-500 mt-0.5">Due: {format(parseLocalDate(project.estimated_completion), "MMM d")}</p>
-                        )}
-                        {project.next_action && (
-                          <p className="text-[10px] text-slate-600 mt-1 leading-tight">{project.next_action.substring(0, 50)}{project.next_action.length > 50 ? "..." : ""}</p>
-                        )}
-                      </Link>
-                    );
-                  })}
-
-                  {(activeFilter === "all" || activeFilter === "meetings") && meetings.map((m) => (
-                    <div key={m.id} className="p-2.5 bg-violet-50 rounded-lg text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-violet-900 mb-0.5"><Users className="w-3 h-3" />Design Meeting</div>
-                      <p className="text-xs text-violet-700 truncate">{m.client_name}</p>
-                      {m.project_name && <p className="text-[10px] text-violet-600 truncate">{m.project_name}</p>}
-                    </div>
-                  ))}
-
-                  {(activeFilter === "all" || activeFilter === "cleaning") && cleanings.map((c) => (
-                    <div key={c.id} className="p-2.5 bg-cyan-50 rounded-lg text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-900 mb-0.5"><Sparkles className="w-3 h-3" />Cleaning</div>
-                      <p className="text-[10px] text-cyan-700">{c.assigned_to.join(", ")}</p>
-                    </div>
-                  ))}
-                  {(activeFilter === "all" || activeFilter === "cleaning") && weeklyCleanings.map(({ cs, slot }) => {
-                    const isDay1 = slot === "day1";
-                    const rotatingPair = cs.rotating_person ? cs.rotating_person.split(", ").map(s => s.trim()).filter(Boolean) : [];
-                    const people = isDay1
-                      ? (cs.day1_sub
-                          ? [...(cs.permanent_pair || []).filter(n => n !== cs.day1_sub_for), cs.day1_sub]
-                          : (cs.permanent_pair || []))
-                      : (cs.day2_sub
-                          ? [...rotatingPair.filter(n => n !== cs.day2_sub_for), cs.day2_sub]
-                          : rotatingPair);
-                    const completed = isDay1 ? cs.completed_day1 : cs.completed_day2;
-                    const hasSub = isDay1 ? !!cs.day1_sub : !!cs.day2_sub;
-                    return (
-                      <div key={cs.id + slot} className={`p-2.5 rounded-lg text-sm border ${completed ? "bg-slate-50 border-slate-200 opacity-60" : "bg-teal-50 border-teal-200"}`}>
-                        <div className="flex items-center justify-between gap-1.5 mb-1">
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
-                            <Sparkles className="w-3 h-3" />
-                            Cleaning — {isDay1 ? cs.day1_of_week : cs.day2_of_week}
-                            {!isDay1 && <span className="text-[10px] text-teal-600 font-normal">(rotating)</span>}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              title="Mark complete"
-                              onClick={() => updateCleaningScheduleMutation.mutate({ id: cs.id, data: isDay1 ? { completed_day1: !completed } : { completed_day2: !completed } })}
-                              className={`text-[11px] px-1.5 py-0.5 rounded border transition-all ${completed ? "bg-green-100 text-green-700 border-green-300" : "bg-white text-slate-400 border-slate-200 hover:border-green-400 hover:text-green-600"}`}
-                            >{completed ? "✓" : "○"}</button>
-                            <button
-                              title="Sub someone out"
-                              onClick={() => { setEditingSchedule({ ...cs, _subSlot: slot }); setShowCleaningManager(true); }}
-                              className="text-[10px] text-slate-300 hover:text-amber-500 px-1"
-                            >⇄</button>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {people.map(p => (
-                            <span key={p} className={`text-[10px] px-1.5 py-0.5 rounded-full ${hasSub && isDay1 && p === cs.day1_sub ? "bg-amber-100 text-amber-800" : hasSub && !isDay1 && p === cs.day2_sub ? "bg-amber-100 text-amber-800" : "bg-teal-100 text-teal-800"}`}>{p}</span>
-                          ))}
-                        </div>
-                        {cs.notes && <p className="text-[10px] text-slate-500 mt-0.5">{cs.notes}</p>}
-                      </div>
-                    );
-                  })}
-
-                  {(activeFilter === "all" || activeFilter === "vacations") && vacs.map((v) => (
-                    <div key={v.id} className="p-2.5 bg-pink-50 rounded-lg text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-pink-900 mb-0.5"><CalendarIcon className="w-3 h-3" />Vacation</div>
-                      <p className="text-xs text-pink-700 truncate">{v.employee_name}</p>
-                    </div>
-                  ))}
-
-                  {(activeFilter === "all" || activeFilter === "tasks") && dayTasks.length > 0 && (
-                    <div className="border-t border-slate-200 pt-2.5">
-                      <h4 className="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3" />Tasks</h4>
-                      <div className="space-y-1.5">
-                        {dayTasks.map((task) => (
-                          <div key={task.id} className={`flex items-center gap-1.5 p-1.5 rounded text-xs ${task.completed ? "bg-slate-50" : "bg-white border border-slate-200"}`}>
-                            <Checkbox checked={task.completed} onCheckedChange={() => updateTaskMutation.mutate({ id: task.id, data: { completed: !task.completed } })} className="data-[state=checked]:bg-purple-600" />
-                            <span className={task.completed ? "text-slate-400 line-through" : "text-slate-700"}>{task.task}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Install Appointments */}
-                  {(activeFilter === "all" || activeFilter === "projects" || activeFilter === "installs") && installs.map((a) => (
-                    <div key={a.id} className="p-2.5 bg-orange-50 rounded-lg border border-orange-200 text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-orange-900 mb-0.5">
-                        <Hammer className="w-3 h-3" />Install
-                      </div>
-                      <p className="text-xs text-orange-700 font-medium truncate">{a.project_name}</p>
-                      {a.client_name && <p className="text-[10px] text-orange-600 truncate">{a.client_name}</p>}
-                      {a.crew?.length > 0 && <p className="text-[10px] text-orange-500 truncate">👷 {a.crew.join(", ")}</p>}
-                    </div>
-                  ))}
-
-                  {/* Delivery Appointments */}
-                  {(activeFilter === "all" || activeFilter === "projects") && deliveries.map((a) => (
-                    <div key={a.id} className="p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900 mb-0.5">
-                        <ArrowRight className="w-3 h-3" />Delivery
-                      </div>
-                      <p className="text-xs text-teal-700 font-medium truncate">{a.project_name}</p>
-                      {a.client_name && <p className="text-[10px] text-teal-600 truncate">{a.client_name}</p>}
-                      {a.driver && <p className="text-[10px] text-teal-500 truncate">🚚 {a.driver}</p>}
-                    </div>
-                  ))}
-
-                  {/* Assigned Tasks (user-filtered) */}
-                  {(activeFilter === "all" || activeFilter === "tasks") && myAssignedTasks.length > 0 && (
-                    <div className="border-t border-slate-200 pt-2.5">
-                      <h4 className="text-xs font-semibold text-indigo-700 mb-2 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3 h-3" />My Tasks
-                      </h4>
-                      <div className="space-y-1.5">
-                        {myAssignedTasks.map((task) => (
-                          <div key={task.id} className={`flex items-center gap-1.5 p-1.5 rounded text-xs ${task.status === "completed" ? "bg-slate-50" : "bg-indigo-50 border border-indigo-100"}`}>
-                            <Checkbox
-                              checked={task.status === "completed"}
-                              onCheckedChange={() => {
-                                const next = task.status === "completed" ? "todo" : "completed";
-                                base44.entities.Task.update(task.id, { status: next }).then(() => queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] }));
-                              }}
-                              className="data-[state=checked]:bg-indigo-600"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <span className={task.status === "completed" ? "text-slate-400 line-through" : "text-indigo-800 font-medium"}>{task.title}</span>
-                              {task.assigned_to && currentUser?.role === "admin" && (
-                                <span className="text-[10px] text-slate-400 ml-1">→ {task.assigned_to}</span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* General Meetings */}
-                  {(activeFilter === "all" || activeFilter === "meetings") && generalMeetingsDay.map((m) => (
-                    <div key={m.id} className="p-2.5 bg-rose-50 rounded-lg border border-rose-200 text-sm">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-900 mb-0.5">
-                          <CalendarIcon className="w-3 h-3" />{m.title}
-                        </div>
-                        <button onClick={() => deleteGeneralMeetingMutation.mutate(m.id)} className="text-rose-300 hover:text-red-500 text-[10px]">✕</button>
-                      </div>
-                      {m.time && <p className="text-[10px] text-rose-600">🕐 {m.time}</p>}
-                      {m.location && <p className="text-[10px] text-rose-600 truncate">📍 {m.location}</p>}
-                      {m.description && <p className="text-[10px] text-slate-500 truncate">{m.description}</p>}
-                      {m.attendees?.length > 0 && <p className="text-[10px] text-slate-500 truncate">👥 {m.attendees.join(", ")}</p>}
-                    </div>
-                  ))}
-
-                  {(activeFilter === "all" || activeFilter === "projects") && dayTimelinePhases.length > 0 && (
-                    <div className="border-t border-slate-200 pt-2.5">
-                      <CalendarTimelineDetails events={dayTimelinePhases} projects={projects} />
-                    </div>
-                  )}
-                  {activeFilter === "installs" && dayTimelinePhases.filter(e => (e.event_name || "").toLowerCase().includes("install")).length > 0 && (
-                    <div className="border-t border-slate-200 pt-2.5">
-                      <CalendarTimelineDetails events={dayTimelinePhases.filter(e => (e.event_name || "").toLowerCase().includes("install"))} projects={projects} />
-                    </div>
-                  )}
-
-                  {(activeFilter === "all" || activeFilter === "birthdays") && birthdaysDay.map((emp) => (
-                    <div key={emp.id} className="p-2.5 bg-pink-50 rounded-lg border border-pink-200 text-sm">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-pink-900 mb-0.5">🎂 Birthday!</div>
-                      <p className="text-xs text-pink-700 font-medium">{emp.full_name}</p>
-                      {emp.position && <p className="text-[10px] text-pink-500">{emp.position}</p>}
-                    </div>
-                  ))}
-
-                  {isEmpty && <p className="text-xs text-slate-400 text-center py-4 italic">No items scheduled</p>}
-                </>
-              );
-            })()}
-          </div>
-
-          {/* ── NEXT 7 DAYS STRIP ── */}
-          <div className="flex-shrink-0 border-t border-slate-200 bg-slate-50 p-2.5 overflow-y-auto max-h-[30%]">
-            <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">Next 7 Days</h3>
-            <div className="space-y-1.5">
-              {next7Days.map((day) => {
-                const spanning = getProjectsSpanningDate(day);
-                const installs = getInstallProjectsSpanningDate(day);
-                const deadlines = calendarVisibleProjects.filter(p => p.estimated_completion && isSameDay(parseLocalDate(p.estimated_completion), day));
-                const isSelected = selectedDate && isSameDay(selectedDate, day);
-
-                return (
-                  <button key={format(day, "yyyy-MM-dd")} onClick={() => { setSelectedDate(day); setCurrentMonth(day); }}
-                    className={`w-full text-left px-2 py-1.5 rounded border text-xs transition-all ${isSelected ? "border-amber-400 bg-amber-50 font-semibold" : "border-slate-200 bg-white hover:border-slate-300"}`}
-                  >
-                    <div className="font-semibold text-slate-900">{format(day, "EEE, MMM d")}</div>
-                    {spanning.length === 0 && installs.length === 0 && deadlines.length === 0 ? (
-                      <div className="text-[10px] text-slate-300">Free</div>
-                    ) : (
-                      <div className="text-[9px] text-slate-600 mt-0.5 space-y-0.5">
-                        {spanning.length > 0 && <div>{spanning.length} project{spanning.length > 1 ? "s" : ""}</div>}
-                        {installs.length > 0 && <div className="text-orange-600">⚒ {installs.length} install{installs.length > 1 ? "s" : ""}</div>}
-                        {deadlines.length > 0 && <div className="text-red-600">⚑ {deadlines.length} deadline{deadlines.length > 1 ? "s" : ""}</div>}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white/60 px-3 py-1.5">
+                <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={() => setSection("calendar")}>
+                  <ChevronLeft className="h-3.5 w-3.5" /> Calendar
+                </Button>
+                <span className="text-xs font-semibold text-slate-600">
+                  {section === "design" ? "Design Meetings" : section === "install" ? "Installs" : "Deliveries"}
+                </span>
+              </div>
+              <div className="min-h-0 flex-1 overflow-hidden">
+                {section === "design" && <DesignMeetingTab />}
+                {section === "install" && <InstallsTab />}
+                {section === "delivery" && <AppointmentTab type="delivery" />}
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* Right Column (65%) */}
-        <div className="flex-1 bg-white overflow-hidden flex flex-col">
-
-          {/* ── CALENDAR ── */}
-          <div className="flex-shrink-0 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-            <div>
-              <h3 className="font-semibold text-slate-900 text-sm">
-                {viewType === "week" && format(startOfWeek(currentMonth), "MMM d") + " – " + format(endOfWeek(currentMonth), "MMM d, yyyy")}
-                {viewType === "month" && format(currentMonth, "MMMM yyyy")}
-                {viewType === "3months" && format(currentMonth, "MMMM yyyy") + " – " + format(addMonths(currentMonth, 2), "MMMM yyyy")}
-                {viewType === "6months" && format(currentMonth, "MMMM yyyy") + " – " + format(addMonths(currentMonth, 5), "MMMM yyyy")}
-                {viewType === "year" && format(currentMonth, "yyyy")}
-              </h3>
-            </div>
-            <div className="flex gap-1.5 items-center">
-              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}><ChevronLeft className="w-3.5 h-3.5" /></Button>
-              <Button variant="outline" size="sm" className="h-7 text-xs px-2" onClick={() => setCurrentMonth(new Date())}>Today</Button>
-              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}><ChevronRight className="w-3.5 h-3.5" /></Button>
-              <div className="w-px h-5 bg-slate-200 mx-1" />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold gap-1.5">
-                    <Plus className="w-4 h-4" /> Add
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => handleOpenAdd("presenter")}><User className="w-4 h-4 mr-2" />Meeting Presenter</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("task")}><CheckCircle2 className="w-4 h-4 mr-2" />Task</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("project")}><Briefcase className="w-4 h-4 mr-2" />New Project</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("install")}><Hammer className="w-4 h-4 mr-2" />Install</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("designMeeting")}><Users className="w-4 h-4 mr-2" />Design Meeting</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("bathroomCleaning")}><Sparkles className="w-4 h-4 mr-2" />Bathroom Cleaning</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("vacation")}><CalendarIcon className="w-4 h-4 mr-2" />Vacation</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAdd("generalMeeting")}><CalendarIcon className="w-4 h-4 mr-2 text-rose-500" />General Meeting</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => { setShowGenerateDialog(true); setGenWeekStart(selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd")); }}><Sparkles className="w-4 h-4 mr-2 text-teal-600" />Cleaning Schedule</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* Calendar */}
-           <div className="flex-1 overflow-auto p-3">
-             {renderMonthGrid()}
-          <div className="mt-3 px-1 py-2 border-t border-slate-200 flex flex-wrap gap-3 text-xs bg-slate-50">
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-sm bg-red-600" /><span className="text-slate-600 text-[11px]">Overdue</span></div>
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-sm bg-amber-500" /><span className="text-slate-600 text-[11px]">Project</span></div>
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-sm bg-orange-500" /><span className="text-slate-600 text-[11px]">Install</span></div>
-            <div className="flex items-center gap-1.5"><div className="w-3 h-2 rounded-sm border-l-4" style={{ borderLeftColor: "#3b82f6", backgroundColor: "#3b82f626" }} /><span className="text-slate-600 text-[11px]">Timeline Phase</span></div>
-            <div className="flex items-center gap-1.5"><div className="px-0.5 py-0 bg-violet-500 text-white rounded text-[8px]">M</div><span className="text-slate-600 text-[11px]">Meeting</span></div>
-            <div className="flex items-center gap-1.5"><div className="px-0.5 py-0 bg-purple-500 text-white rounded text-[8px]">T</div><span className="text-slate-600 text-[11px]">Task</span></div>
-            <div className="flex items-center gap-1.5"><div className="px-0.5 py-0 bg-orange-600 text-white rounded text-[8px]">I</div><span className="text-slate-600 text-[11px]">Install Appt</span></div>
-            <div className="flex items-center gap-1.5"><div className="px-0.5 py-0 bg-teal-600 text-white rounded text-[8px]">D</div><span className="text-slate-600 text-[11px]">Delivery</span></div>
-            <div className="flex items-center gap-1.5"><div className="px-0.5 py-0 bg-indigo-500 text-white rounded text-[8px]">A</div><span className="text-slate-600 text-[11px]">My Tasks</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
+          )}
       {/* Add Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
           <DialogContent>
@@ -1315,7 +1223,7 @@ export default function CalendarPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Dialogs rendered outside Tabs so they work from any tab */}
+      {/* Add / project / cleaning dialogs — unchanged, shared by every view */}
       {/* Generate Schedule Dialog */}
       <Dialog open={showGenerateDialog} onOpenChange={setShowGenerateDialog}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">

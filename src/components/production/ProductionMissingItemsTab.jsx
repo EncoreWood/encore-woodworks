@@ -6,7 +6,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, CheckCircle2, ChevronsUpDown } from "lucide-react";
 import { toast } from "sonner";
 import MissingItemsGroupedList from "./MissingItemsGroupedList";
+import MissingItemStatusLegend from "./MissingItemStatusLegend";
 import MissingItemCardViewerDialog from "./MissingItemCardViewerDialog";
+import MissingItemEditDialog from "./MissingItemEditDialog";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
@@ -24,6 +26,8 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const [viewCardId, setViewCardId] = useState(null);
   const [showCompleted, setShowCompleted] = useState(false);
   const [viewMode, setViewMode] = useState("byProject");
+  const [editingItem, setEditingItem] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const toggleJob = (job) => setExpandedJobs(prev => {
     const next = new Set(prev);
@@ -127,6 +131,24 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     }
   };
 
+  // Edit saves only the edited record's own fields (name, quantity/sizes, material,
+  // finish, notes). Card links, identifiers, attachments, audit metadata and status
+  // are never part of the payload, and no card stage is touched.
+  const saveEdit = async (item, payload) => {
+    setSavingEdit(true);
+    try {
+      await base44.entities.MissingItem.update(item.id, payload);
+      toast.success("Missing item updated ✓");
+      setEditingItem(null);
+      queryClient.invalidateQueries({ queryKey: ["missingItems"] });
+    } catch (err) {
+      console.error("Failed to update missing item:", err);
+      toast.error("Save failed — nothing was changed. Try again.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   // Status select handler: picking "Open" pulls the card out of production (On Hold)
   const handleStatus = (itemId, status) => {
     if (status === "Open") {
@@ -212,6 +234,24 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const visible = missingItems.filter(i => !i.archived);
   const activeVisible = visible.filter(i => !DONE_STATUSES.includes(i.status));
 
+  // Sections open once on first load so the list is scannable straight away;
+  // Collapse All still works from there.
+  const didInitExpansion = useRef(false);
+  useEffect(() => {
+    if (didInitExpansion.current || missingItems.length === 0) return;
+    didInitExpansion.current = true;
+    const jobs = new Set();
+    const rooms = new Set();
+    for (const i of missingItems) {
+      if (i.archived) continue;
+      const job = i.project_name || "No Job";
+      jobs.add(job);
+      rooms.add(`${job}||${i.room_name || "No Room"}`);
+    }
+    setExpandedJobs(jobs);
+    setExpandedRooms(rooms);
+  }, [missingItems]);
+
   // Default view hides completed items — lists, project rows and counts reflect
   // active items only; the summary pills above always count everything.
   const filtered = (showCompleted ? visible : activeVisible).filter(item => {
@@ -219,14 +259,20 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     if (filterProject !== "all" && item.project_id !== filterProject) return false;
     if (search) {
       const q = search.toLowerCase();
-      return (
-        (item.item_description || "").toLowerCase().includes(q) ||
-        (item.description || "").toLowerCase().includes(q) ||
-        (item.production_item_name || "").toLowerCase().includes(q) ||
-        (item.project_name || "").toLowerCase().includes(q) ||
-        (item.room_name || "").toLowerCase().includes(q) ||
-        (item.cabinet_name || "").toLowerCase().includes(q)
-      );
+      // Part, wood/material, finish, part type and card identifiers — every one of
+      // these is already recorded on the record, nothing is inferred.
+      return [
+        item.item_description,
+        item.description,
+        item.production_item_name,
+        item.project_name,
+        item.room_name,
+        item.cabinet_name,
+        item.material,
+        item.finish,
+        item.pickup_type,
+        item.missing_item_type,
+      ].some(v => (v || "").toLowerCase().includes(q));
     }
     return true;
   });
@@ -287,13 +333,13 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-44">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="pl-9 h-9" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search part, wood, finish, cabinet…" className="pl-9 h-9" />
         </div>
         <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            {STATUS_FLOW.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            {STATUS_FLOW.map(s => <SelectItem key={s} value={s}>{STATUS_CONFIG[s]?.label || s}</SelectItem>)}
             <SelectItem value="Resolved">Resolved</SelectItem>
           </SelectContent>
         </Select>
@@ -306,12 +352,14 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         </Select>
       </div>
 
+      {/* The status sequence, once for the whole list */}
+      <MissingItemStatusLegend />
+
       {/* List: Action Queue (flat, cross-project) or By Project accordion */}
       {viewMode === "queue" ? (
         <ActionQueueList
           items={filtered}
           cardById={cardById}
-          projects={projects}
           isAdmin={isAdmin}
           updating={updating}
           onStatus={handleStatus}
@@ -319,6 +367,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           onBackToOpen={sendBackToOpen}
           sending={sending}
           onViewCard={setViewCardId}
+          onEdit={setEditingItem}
         />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-slate-400">
@@ -344,6 +393,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
             onBackToOpen={sendBackToOpen}
             sending={sending}
             onViewCard={setViewCardId}
+            onEdit={setEditingItem}
             expandedJobs={expandedJobs}
             expandedRooms={expandedRooms}
             onToggleJob={toggleJob}
@@ -353,6 +403,13 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         </>
       )}
 
+      <MissingItemEditDialog
+        item={editingItem}
+        open={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={saveEdit}
+        saving={savingEdit}
+      />
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
     </div>
   );

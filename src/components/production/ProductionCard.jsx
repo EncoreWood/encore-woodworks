@@ -1,17 +1,16 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Building2 } from "lucide-react";
 import { getPickupCardStyle } from "@/lib/pickupCardStyle";
 import CutlistRow from "@/components/production/CutlistRow";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileText, Pencil, Trash2, Link2, FolderOpen, RotateCcw, Box, PenLine, FileCode2, ChevronDown, Flag, Star, Hammer, Clock, MoreVertical, Scissors } from "lucide-react";
 import CutPartsBadge from "@/components/production/CutPartsBadge";
 import RoomInfoIcon from "@/components/production/RoomInfoIcon";
 import StageChip from "@/components/production/StageChip";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CardMoveHistoryDialog from "@/components/production/CardMoveHistoryDialog";
 import MissingItemBadge from "@/components/production/MissingItemBadge";
@@ -67,6 +66,7 @@ export default function ProductionCard({
   onSendToCut,           // called with item to open the Send to Cut dialog
   onViewMissingCard,     // called with a card id to open the card viewer dialog
   onOpenRoomInfo,        // called with item to open the combined room workspace for its room
+  hideStageChip,         // the board column / station queue already names the card's stage
 }) {
   const [showGlb, setShowGlb] = useState(false);
   const { openFilePreview } = useFilePreview();
@@ -99,12 +99,20 @@ export default function ProductionCard({
     : {};
 
 
-  const typeBadgeClass =
-    item.type === "cabinet" ? "bg-blue-50 text-blue-700 border-blue-200"
-    : item.type === "misc" ? "bg-purple-50 text-purple-700 border-purple-200"
-    : item.type === "cut" ? "bg-orange-50 text-orange-700 border-orange-200"
-    : item.type === "end_panel" ? "bg-teal-50 text-teal-700 border-teal-200"
-    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+  // Type keeps its existing colour coding, as quiet supporting text rather than a chip
+  const typeTextClass =
+    item.type === "cabinet" ? "text-blue-700"
+    : item.type === "misc" ? "text-purple-700"
+    : item.type === "cut" ? "text-orange-700"
+    : item.type === "end_panel" ? "text-teal-700"
+    : "text-emerald-700";
+
+  // Actual points on the face. Unset points are omitted instead of reading "PTS —",
+  // while a real zero (explicit or from the card's files) still shows.
+  const rawPts = cardPoints(item);
+  const showPts = rawPts > 0 || item.pts === 0 || (item.files || []).length > 0;
+
+  const stageSelectId = useId();
 
   const typeLabel = item.type === "cabinet" ? "Cabinet" : item.type === "misc" ? "Misc" : item.type === "cut" ? "Cut" : item.type === "end_panel" ? "End Panel" : "Pick up";
 
@@ -134,38 +142,150 @@ export default function ProductionCard({
         className={`relative border-0 shadow-sm transition-shadow overflow-hidden p-2 ${isDragging ? "shadow-lg" : ""}`}
         style={{ backgroundColor: "#ffffff", ...cardStyle, ...sentBackStyle }}
       >
-        {/* View project + Room info — top-right corner */}
-        {(item.project_id || (item.project_id && item.room_name)) && (
-          <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1">
-            {item.project_id && (
-              <Link
-                to={`${createPageUrl("ProjectDetails")}?id=${item.project_id}`}
-                onClick={(e) => e.stopPropagation()}
-                className="flex items-center justify-center rounded-md bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition-colors shadow-sm w-6 h-6"
-                title="View project"
-              >
-                <Building2 className="w-3.5 h-3.5" />
-              </Link>
-            )}
-            {(item.room_name || onOpenRoomInfo) && (
+        {/* Title row — the card's own name leads. The hammer is the existing
+            start/stop "currently working on" control, kept on the face beside it. */}
+        <div className="flex items-start gap-1 mb-1">
+          {onToggleWorking && (
+            item.is_being_worked ? (
               <button
-                onClick={(e) => { e.stopPropagation(); onOpenRoomInfo ? onOpenRoomInfo(item) : setShowRoomFiles(true); }}
-                className="flex items-center justify-center rounded-md bg-indigo-50 border border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 transition-colors shadow-sm w-6 h-6"
-                title="Room Info"
-                aria-label="Room Info"
+                onClick={(e) => { e.stopPropagation(); onToggleWorking(item); }}
+                className="flex items-center gap-1 flex-shrink-0 h-6 px-1.5 rounded-full bg-blue-600 hover:bg-blue-700 border border-blue-700 text-white text-[9px] font-bold shadow-sm transition-colors"
+                title="Stop working on this"
+                aria-label={`Stop working on ${item.name}`}
+                aria-pressed={true}
               >
-                <RoomInfoIcon className="w-3.5 h-3.5" />
+                <Hammer className="w-3 h-3" />
+                <span className="whitespace-nowrap">Being worked on</span>
               </button>
+            ) : (
+              <button
+                onClick={(e) => { e.stopPropagation(); onToggleWorking(item); }}
+                className="flex items-center justify-center w-6 h-6 rounded-full flex-shrink-0 bg-blue-100 hover:bg-blue-200 border border-blue-200 text-blue-600 transition-colors"
+                title="Mark as currently working on — shows in the 'Currently Working On' section"
+                aria-label={`Start working on ${item.name}`}
+                aria-pressed={false}
+              >
+                <Hammer className="w-3.5 h-3.5" />
+              </button>
+            )
+          )}
+          <div className="flex-1 min-w-0">
+            <button
+              className="font-semibold text-slate-900 hover:text-amber-700 hover:underline text-left w-full text-[13px] leading-tight line-clamp-2 break-words"
+              onClick={(e) => { e.stopPropagation(); if (onAnnotate && item.files?.length > 0) { const pdfIdx = item.files.findIndex(f => f.url?.match(/\.pdf$/i)); if (pdfIdx >= 0) onAnnotate(item, pdfIdx); } }}
+              title={item.name}
+            >
+              {item.name}
+            </button>
+          </div>
+          <div className="flex items-center gap-0.5 flex-shrink-0">
+            {/* 3D model view in the title row */}
+            {cardGlbUrl && (
+              <Button variant="ghost" size="icon" className="h-6 w-6 text-violet-600 hover:text-violet-800"
+                title="View card 3D model"
+                aria-label="View card 3D model"
+                onClick={(e) => { e.stopPropagation(); setShowCardGlb(true); }}>
+                <Box className="w-3 h-3" />
+              </Button>
+            )}
+            {/* Actions menu — gathers the rest of the card actions in one place */}
+            {item.id && (onReturnToFolder || onOpenRoomFolder || onToggleUrgent || onQuickReportMissing || onEdit || onDelete || onSendToCut) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center justify-center w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 hover:text-slate-800 flex-shrink-0 transition-colors"
+                    title="More actions"
+                    aria-label="More actions"
+                  >
+                    <MoreVertical className="w-3.5 h-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52" onClick={(e) => e.stopPropagation()}>
+                  {onSendToCut && !item.is_cut_child && !item.is_merged && (
+                    <DropdownMenuItem onClick={() => onSendToCut(item)}>
+                      <Scissors className="w-3.5 h-3.5 text-orange-600" /> Send to Cut
+                    </DropdownMenuItem>
+                  )}
+                  {onReturnToFolder && (
+                    <DropdownMenuItem onClick={() => onReturnToFolder(item)}>
+                      <RotateCcw className="w-3.5 h-3.5" /> Return to Packet
+                    </DropdownMenuItem>
+                  )}
+                  {onOpenRoomFolder && roomFolderLabel && (
+                    <DropdownMenuItem onClick={() => onOpenRoomFolder()}>
+                      <FolderOpen className="w-3.5 h-3.5" /> Open Room Folder
+                    </DropdownMenuItem>
+                  )}
+                  {onToggleUrgent && (
+                    <DropdownMenuItem onClick={() => onToggleUrgent(item)}>
+                      <Star className="w-3.5 h-3.5" fill={item.is_urgent ? "currentColor" : "none"} />
+                      {item.is_urgent ? "Remove urgent flag" : "Mark as urgent"}
+                    </DropdownMenuItem>
+                  )}
+                  {onQuickReportMissing && (
+                    <DropdownMenuItem onClick={() => onQuickReportMissing(item)}>
+                      <Flag className="w-3.5 h-3.5" /> Report missing item
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={() => setShowMoveHistory(true)}>
+                    <Clock className="w-3.5 h-3.5" /> Move History
+                  </DropdownMenuItem>
+                  {onEdit && (
+                    <DropdownMenuItem onClick={() => onEdit(item)}>
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </DropdownMenuItem>
+                  )}
+                  {onDelete && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-red-600 focus:text-red-700 focus:bg-red-50"
+                        onClick={() => { if (confirm(`Delete "${item.name}"?`)) onDelete(item.id); }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
-        )}
+        </div>
 
-        {/* Header: project/room name */}
-        {item.project_name && (
-          <p className="text-slate-500 font-medium truncate mb-0.5 text-[10px] leading-tight pr-12">
+        {/* Job · room — the View Project shortcut, labelled on the face */}
+        {item.project_id ? (
+          <Link
+            to={`${createPageUrl("ProjectDetails")}?id=${item.project_id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center gap-1 min-w-0 mb-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 hover:underline transition-colors"
+            title={`View project${item.project_name ? ` — ${item.project_name}` : ""}`}
+            aria-label={`View project${item.project_name ? ` ${item.project_name}` : ""}`}
+          >
+            <Building2 className="w-3 h-3 flex-shrink-0 text-slate-400" />
+            <span className="truncate">
+              {item.project_name || "Project"}{item.room_name ? ` · ${item.room_name}` : ""}
+            </span>
+          </Link>
+        ) : item.project_name ? (
+          <p className="text-slate-500 font-medium truncate mb-1 text-[10px] leading-tight">
             {item.project_name}{item.room_name ? ` · ${item.room_name}` : ""}
           </p>
+        ) : null}
+
+        {/* Material / finish, then type and actual points as quiet supporting text */}
+        {cardSpec && (
+          <p className="font-normal text-slate-400 leading-tight text-[10px] truncate" title={cardSpec}>
+            {cardSpec}
+          </p>
         )}
+        <div className="mb-1 flex flex-wrap items-center gap-1 text-[10px] leading-tight text-slate-400">
+          {!hideStageChip && <StageChip item={item} />}
+          <span className={`font-semibold ${typeTextClass}`}>{typeLabel}</span>
+          {showPts && (
+            <span title="Points — change them in the Edit card modal">· {rawPts} PTS</span>
+          )}
+        </div>
 
         {/* Sent back for a missing item (legacy cards reported before linked missing-items cards) */}
         {item.sent_back_for_missing && (
@@ -246,7 +366,7 @@ export default function ProductionCard({
           </div>
         )}
 
-        {/* Action button row — sits neatly below the project name */}
+        {/* Contextual chips and secondary actions (missing items, linked card, 3D, struggle) */}
         {(onOpenRoomFolder || onReturnToFolder || showLinkButton || roomGlbUrl || onReportStruggle || onQuickReportMissing || item.id) && (
           <div className="flex items-center gap-1 mb-1 flex-wrap">
             {/* Missing item badge */}
@@ -290,111 +410,8 @@ export default function ProductionCard({
               </button>
             )}
 
-            {/* Currently-working toggle */}
-            {onToggleWorking && (
-              <button
-                onClick={(e) => { e.stopPropagation(); onToggleWorking(item); }}
-                className={`flex items-center justify-center w-6 h-6 rounded-full flex-shrink-0 transition-colors ${
-                  item.is_being_worked
-                    ? "bg-blue-600 hover:bg-blue-700 border border-blue-700 text-white shadow-sm"
-                    : "bg-blue-100 hover:bg-blue-200 border border-blue-200 text-blue-600"
-                }`}
-                title={item.is_being_worked ? "Stop working on this" : "Mark as currently working on — shows in the 'Currently Working On' section"}
-              >
-                <Hammer className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {/* Actions menu — gathers the rest of the card actions in one place */}
-            {item.id && (onReturnToFolder || onOpenRoomFolder || onToggleUrgent || onQuickReportMissing || onEdit || onDelete || onSendToCut) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-center w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 hover:text-slate-800 flex-shrink-0 transition-colors"
-                    title="More actions"
-                  >
-                    <MoreVertical className="w-3.5 h-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52" onClick={(e) => e.stopPropagation()}>
-                  {onSendToCut && !item.is_cut_child && !item.is_merged && (
-                    <DropdownMenuItem onClick={() => onSendToCut(item)}>
-                      <Scissors className="w-3.5 h-3.5 text-orange-600" /> Send to Cut
-                    </DropdownMenuItem>
-                  )}
-                  {onReturnToFolder && (
-                    <DropdownMenuItem onClick={() => onReturnToFolder(item)}>
-                      <RotateCcw className="w-3.5 h-3.5" /> Return to Packet
-                    </DropdownMenuItem>
-                  )}
-                  {onOpenRoomFolder && roomFolderLabel && (
-                    <DropdownMenuItem onClick={() => onOpenRoomFolder()}>
-                      <FolderOpen className="w-3.5 h-3.5" /> Open Room Folder
-                    </DropdownMenuItem>
-                  )}
-                  {onToggleUrgent && (
-                    <DropdownMenuItem onClick={() => onToggleUrgent(item)}>
-                      <Star className="w-3.5 h-3.5" fill={item.is_urgent ? "currentColor" : "none"} />
-                      {item.is_urgent ? "Remove urgent flag" : "Mark as urgent"}
-                    </DropdownMenuItem>
-                  )}
-                  {onQuickReportMissing && (
-                    <DropdownMenuItem onClick={() => onQuickReportMissing(item)}>
-                      <Flag className="w-3.5 h-3.5" /> Report missing item
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={() => setShowMoveHistory(true)}>
-                    <Clock className="w-3.5 h-3.5" /> Move History
-                  </DropdownMenuItem>
-                  {onEdit && (
-                    <DropdownMenuItem onClick={() => onEdit(item)}>
-                      <Pencil className="w-3.5 h-3.5" /> Edit
-                    </DropdownMenuItem>
-                  )}
-                  {onDelete && (
-                    <DropdownMenuItem
-                      className="text-red-600 focus:text-red-700 focus:bg-red-50"
-                      onClick={() => { if (confirm(`Delete "${item.name}"?`)) onDelete(item.id); }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
           </div>
         )}
-
-        {/* Title + actions */}
-        <div className="flex items-start justify-between gap-1 mb-1">
-          <div className="flex-1 min-w-0">
-            <button
-              className="font-semibold text-slate-900 hover:text-amber-700 hover:underline text-left w-full text-[13px] leading-tight truncate"
-              onClick={(e) => { e.stopPropagation(); if (onAnnotate && item.files?.length > 0) { const pdfIdx = item.files.findIndex(f => f.url?.match(/\.pdf$/i)); if (pdfIdx >= 0) onAnnotate(item, pdfIdx); } }}
-              title="Click to annotate first PDF"
-            >
-              {item.name}
-            </button>
-            {cardSpec && (
-              <p className="font-normal text-slate-400 leading-tight text-[10px] truncate">
-                {cardSpec}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-0.5 flex-shrink-0">
-            {/* 3D model view/upload in title row */}
-            {cardGlbUrl && (
-              <Button variant="ghost" size="icon" className="h-6 w-6 text-violet-600 hover:text-violet-800"
-                title="View card 3D model"
-                onClick={(e) => { e.stopPropagation(); setShowCardGlb(true); }}>
-                <Box className="w-3 h-3" />
-              </Button>
-            )}
-            <StageChip item={item} />
-            <Badge variant="outline" className={`${typeBadgeClass} text-[9px] px-1.5 py-0 h-4 leading-none`}>{typeLabel}</Badge>
-          </div>
-        </div>
 
         {/* Misc sub-items list */}
         {item.type === "misc" && item.misc_items?.length > 0 && (
@@ -436,13 +453,6 @@ export default function ProductionCard({
         {item.is_urgent && (
           <span className="inline-block mb-1 px-1.5 py-0 rounded-full bg-red-200 text-red-800 border border-red-400 text-[10px] font-semibold leading-tight">
             🔴 Urgent
-          </span>
-        )}
-
-        {/* Working badge */}
-        {item.is_being_worked && (
-          <span className="inline-block mb-1 px-1.5 py-0 rounded-full bg-blue-200 text-blue-800 border border-blue-400 text-[10px] font-semibold leading-tight">
-            🔨 Working On It
           </span>
         )}
 
@@ -513,29 +523,54 @@ export default function ProductionCard({
           </div>
         )}
 
-        {/* Card-level PTS — read-only on the card face. Points are only ever changed
-            from the Edit Production Item modal. */}
-        {(!item.files || item.files.length === 0) && (
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <span className="text-[9px] font-bold text-slate-400">PTS</span>
-            <span className="h-7 px-1.5 text-[11px] border border-amber-200 rounded font-bold text-amber-600 bg-amber-50 min-w-[42px] flex items-center justify-center select-none">
-              {cardPoints(item) || "—"}
-            </span>
-          </div>
-        )}
-
-        {/* Cutlist — one button for the card's attached files, points beside it */}
+        {/* Cutlist (the existing attachment action) and the labelled Room Info
+            button sit together and wrap together on narrow cards */}
         <CutlistRow
           item={item}
           onAnnotate={onAnnotate}
           onOpenPdf={(file) => openPdfTab(file, item)}
+          trailing={(item.room_name || onOpenRoomInfo) ? (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onOpenRoomInfo ? onOpenRoomInfo(item) : setShowRoomFiles(true); }}
+              className="flex-shrink-0 flex items-center justify-center gap-1 h-7 px-2 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100 active:bg-indigo-200 transition-colors"
+              title="Room Info — open the room workspace (plans, 3D models, files)"
+              aria-label={`Room Info for ${item.room_name || "this room"}`}
+            >
+              <RoomInfoIcon className="w-3.5 h-3.5" />
+              <span>Room Info</span>
+            </button>
+          ) : null}
         />
 
-        {/* Stage move dropdown — moved below the files row */}
+        {/* Report Missing — the quieter quick action on the card face, sitting right
+            under Cutlist and Room Info. Same dialog and handler as the More entry. */}
+        {onQuickReportMissing && (
+          <div className="mt-1.5 flex" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => onQuickReportMissing(item)}
+              className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-200 bg-white text-slate-600 text-[11px] font-semibold hover:bg-slate-50 hover:text-slate-800 active:bg-slate-100 transition-colors"
+              title="Report a missing item for this card"
+            >
+              <Flag className="w-3.5 h-3.5 flex-shrink-0 text-orange-500" />
+              <span>Report Missing</span>
+            </button>
+          </div>
+        )}
+
+        {/* Direct Move Stage control — labelled, with the existing stage options */}
         {item.stage && onMoveStage && (
-          <div className="mt-1.5" onClick={e => e.stopPropagation()}>
+          <div className="mt-1.5 flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+            <label htmlFor={stageSelectId} className="flex-shrink-0 text-[9px] font-bold uppercase tracking-wide text-slate-400">
+              Move Stage
+            </label>
             <Select value={item.stage} onValueChange={(v) => onMoveStage(item, v)}>
-              <SelectTrigger className="h-7 px-2 text-[11px] font-medium text-slate-600 border-slate-200 bg-slate-50 focus:ring-0">
+              <SelectTrigger
+                id={stageSelectId}
+                aria-label={`Move ${item.name} to another stage`}
+                className="h-7 flex-1 min-w-0 px-2 text-[11px] font-medium text-slate-600 border-slate-200 bg-slate-50 focus:ring-0"
+              >
                 <ChevronDown className="w-3 h-3 mr-1 text-slate-400 flex-shrink-0" />
                 <SelectValue />
               </SelectTrigger>
