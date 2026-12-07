@@ -13,6 +13,12 @@ export function productionItemDraftKey(initialData) {
   return `${PREFIX}new:${project}:${room}`;
 }
 
+// The Sheet Optimizer's Cut card handoff keeps its own draft slot, so a
+// half-typed card on the board is never restored into it (or the other way round).
+export function cutlistCardDraftKey() {
+  return `${PREFIX}new:sheet-optimizer-cutlist`;
+}
+
 // A sketch snapshot is only usable when it parses to a fabric JSON object with an
 // objects array. Anything else (truncated write, quota cut-off) is dropped so a
 // corrupt sketch can never break the card — the form fields still come back.

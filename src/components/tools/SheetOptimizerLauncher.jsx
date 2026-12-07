@@ -1,15 +1,30 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LayoutGrid, Ruler, Scissors, FileDown } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
 import SheetOptimizerDialog from "@/components/production/sheet-optimizer/SheetOptimizerDialog";
+import CutlistCardDialog from "@/components/tools/CutlistCardDialog";
 
 /**
  * Standalone entry point for the shop's Sheet Optimizer. It reuses the exact
- * dialog the Cut card uses, in standalone mode: local layout, preview and
- * Download PDF only — no Production card, project, upload or record is touched.
+ * dialog the Cut card uses, in standalone mode: local layout, preview, Download
+ * PDF, and — for a signed-in employee — the handoff into the normal Add
+ * Production Item form. Nothing is uploaded or created until that card is saved.
  */
 export default function SheetOptimizerLauncher() {
   const [open, setOpen] = useState(false);
+  const [staged, setStaged] = useState(null);
+  const [cardOpen, setCardOpen] = useState(false);
+  const { user } = useAuth();
+
+  // Creating a card needs a signed-in employee, the same requirement the board's
+  // Add Item has. Nobody else is shown the action.
+  const handleCreateCard = ({ plan, name, blob }) => {
+    if (!user) return;
+    setStaged({ plan, name, blob });
+    setCardOpen(true);
+    setOpen(false);
+  };
 
   return (
     <>
@@ -23,7 +38,7 @@ export default function SheetOptimizerLauncher() {
               <h2 className="text-base font-semibold tracking-tight text-slate-900">Sheet Optimizer</h2>
               <p className="mt-0.5 text-[13px] leading-snug text-slate-600">
                 Lay parts out on stock sheets, check the cut sequence, and download a printable cutlist. Runs in your
-                browser — nothing is saved or changed.
+                browser — nothing is saved or changed until you start a card.
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
@@ -48,7 +63,29 @@ export default function SheetOptimizerLauncher() {
         </div>
       </div>
 
-      <SheetOptimizerDialog open={open} onOpenChange={setOpen} standalone />
+      <SheetOptimizerDialog
+        open={open}
+        onOpenChange={setOpen}
+        standalone
+        onCreateCard={user ? handleCreateCard : undefined}
+      />
+
+      <CutlistCardDialog
+        open={cardOpen}
+        staged={staged}
+        onOpenChange={(next) => {
+          if (next) return;
+          // Cancel drops the staged PDF (nothing was uploaded) and puts the
+          // layout the employee already built back on screen.
+          setCardOpen(false);
+          setStaged(null);
+          setOpen(true);
+        }}
+        onCreated={() => {
+          setCardOpen(false);
+          setStaged(null);
+        }}
+      />
     </>
   );
 }

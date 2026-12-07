@@ -11,6 +11,7 @@ import FileUploader from "../projects/FileUploader";
 import GlbViewer from "@/components/cad/GlbViewer";
 import SketchPad from "@/components/production/SketchPad";
 import SheetOptimizerDialog from "@/components/production/sheet-optimizer/SheetOptimizerDialog";
+import PendingFileChip from "@/components/production/PendingFileChip";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   productionItemDraftKey,
@@ -35,11 +36,24 @@ const initialFormState = {
 const MISC_ITEM_OPTIONS = ["Base", "Crown", "Toe Kick", "Skin", "1/4'' Scribe", "Cleat"];
 
 // jobInfoProjects: if provided, form is in "Job Info" mode — shows project dropdown instead of type, hides stage
-export default function ProductionItemForm({ open, onOpenChange, onSubmit, initialData, isLoading, jobInfoProjects, rooms }) {
+export default function ProductionItemForm({
+  open,
+  onOpenChange,
+  onSubmit,
+  initialData,
+  isLoading,
+  jobInfoProjects,
+  rooms,
+  projects,
+  pendingFiles,
+  formError,
+  draftKeyOverride,
+}) {
   const [formData, setFormData] = useState(initialFormState);
   // Most recent explicit point edit, shown under the PTS field
   const lastPointChange = (initialData?.points_audit_log || []).slice(-1)[0] || null;
   const [uploadingGlb, setUploadingGlb] = useState(false);
+  const [destinationError, setDestinationError] = useState("");
 
   // Draft protection: everything typed (and the raw sketch) is mirrored to local
   // storage so a crash, refresh, or accidental close can never blank this form.
@@ -50,7 +64,7 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
   const submittedRef = useRef(false);
   const initialDataRef = useRef(initialData);
   const activeDraftKeyRef = useRef(productionItemDraftKey(initialData));
-  const draftKey = productionItemDraftKey(initialData);
+  const draftKey = draftKeyOverride || productionItemDraftKey(initialData);
 
   // Every real edit goes through here, so we only persist actual user work.
   const updateForm = useCallback((updater) => {
@@ -60,8 +74,12 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
 
   // Rooms this card's project could belong to — project rooms plus the card's
   // current room (in case it no longer matches the project's room list).
+  // Rooms of the project picked in this form (destination mode), otherwise the
+  // project's rooms handed in by the board when editing.
+  const selectedProject = (projects || []).find(p => p.id === formData.project_id) || null;
+  const roomSource = selectedProject?.rooms || rooms || [];
   const roomOptions = [...new Set([
-    ...(rooms || []).map(r => r?.room_name).filter(Boolean),
+    ...roomSource.map(r => r?.room_name).filter(Boolean),
     ...(initialData?.room_name ? [initialData.room_name] : []),
   ])];
   const [showGlb, setShowGlb] = useState(false);
@@ -101,6 +119,7 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
     if (!open) return;
     setShowSketch(false);
     setSpecError("");
+    setDestinationError("");
     activeDraftKeyRef.current = draftKey;
     const base = initialDataRef.current || initialFormState;
     const draft = loadProductionItemDraft(draftKey);
@@ -143,6 +162,11 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // A card started outside the board must be given a real, existing destination.
+    if (projects && !initialData?.id && !projects.some(p => p.id === formData.project_id)) {
+      setDestinationError("Choose the project this card belongs to.");
+      return;
+    }
     submittedRef.current = true;
     // Points are typed as text so nothing the user types is dropped mid-entry;
     // normalize to a number (or null for a blank field) on the way out.
@@ -153,6 +177,19 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
 
   const handleChange = (field, value) => {
     updateForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Picking a project clears the room so a room from another job can never stay
+  // selected, and nothing is chosen for the employee.
+  const handleProjectChange = (projectId) => {
+    const project = (projects || []).find(p => p.id === projectId);
+    setDestinationError("");
+    updateForm((prev) => ({
+      ...prev,
+      project_id: projectId,
+      project_name: project?.project_name || "",
+      room_name: "",
+    }));
   };
 
   // Read this card's wood type + finish off its own PDF cut list (one spec per card)
@@ -250,6 +287,12 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
           {/* Scrollable body */}
           <div className="flex-1 overflow-y-auto space-y-3 py-2 pr-1">
 
+            {formError && (
+              <p className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] font-medium text-red-700">
+                {formError}
+              </p>
+            )}
+
             {restoredDraft && (
               <div className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
                 <RotateCcw className="w-3 h-3 flex-shrink-0" />
@@ -270,6 +313,44 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
                 className="h-9 text-sm"
               />
             </div>
+
+            {/* Destination for a card started outside the board (Sheet Optimizer):
+                the employee picks the project and room — nothing is guessed. */}
+            {projects && !initialData?.id && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-600">Project *</Label>
+                  <Select value={formData.project_id || ""} onValueChange={handleProjectChange}>
+                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select project..." /></SelectTrigger>
+                    <SelectContent>
+                      {projects.length === 0 ? (
+                        <SelectItem value="__none__" disabled>No projects available</SelectItem>
+                      ) : projects.map(p => (
+                        <SelectItem key={p.id} value={p.id}>{p.project_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {destinationError && <p className="text-[11px] font-medium text-red-600">{destinationError}</p>}
+                </div>
+                {formData.project_id && (
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-slate-600">Room</Label>
+                    <Select
+                      value={formData.room_name || "__none__"}
+                      onValueChange={(v) => handleChange("room_name", v === "__none__" ? "" : v)}
+                    >
+                      <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select room..." /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">No room</SelectItem>
+                        {roomOptions.map(r => (
+                          <SelectItem key={r} value={r}>{r}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Room — lets you re-assign a card that ended up under the wrong room */}
             {initialData?.project_id && (
@@ -483,6 +564,18 @@ export default function ProductionItemForm({ open, onOpenChange, onSubmit, initi
                 className="text-sm resize-none"
               />
             </div>
+
+            {pendingFiles?.length > 0 && (
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-slate-600">Cutlist</Label>
+                {pendingFiles.map((file) => (
+                  <PendingFileChip key={file.name} name={file.name} />
+                ))}
+                <p className="text-[10px] leading-snug text-slate-500">
+                  Held in your browser. The PDF is uploaded and attached to this card only when you press Add Item.
+                </p>
+              </div>
+            )}
 
             <FileUploader
               files={formData.files || []}
