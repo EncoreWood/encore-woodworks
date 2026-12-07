@@ -107,25 +107,21 @@ export default function TopPageTabs({
 
   const activeGroup = groups.find((g) => g.items.some((it) => it.page === currentPageName))?.key;
 
-  // Pilot-only Google Chat entry, sitting right after the Projects board tab and
-  // before Production. Falls back to the first visible group when Projects is hidden.
-  const chatAfterKey = groups.some((g) => g.key === "projects")
-    ? "projects"
-    : groups[0]?.key;
-
+  // Pilot-only Google Chat entry: sits in the pinned group directly after the
+  // Projects board link, before the separator. Labeled like the pinned links.
   const pilotChatTab = pilotChat ? (
     <Link
       to="/GoogleChat"
-      className="tpt-tab"
+      className="tpt-tab tpt-tab-pinned"
       data-active={currentPageName === "GoogleChat"}
       aria-current={currentPageName === "GoogleChat" ? "page" : undefined}
       title="Google Chat (pilot)"
-      style={{ flex: "0 0 auto" }}
     >
       <MessageSquare />
-      <span className="hidden xl:inline">Chat</span>
+      <span>Chat</span>
     </Link>
   ) : null;
+  const projectsBoardPinned = pinnedVisible.some((it) => it.page === "Kanban");
 
   return (
     <header data-app-topbar className="encore-tpt hidden sm:flex items-center shrink-0" ref={navRef}>
@@ -308,25 +304,29 @@ export default function TopPageTabs({
       <div className="tpt-scroll">
         {/* Pinned pages */}
         {pinnedVisible.map((it) => (
-          <Link
-            key={`pin-${it.page}`}
-            to={createPageUrl(it.page)}
-            className="tpt-tab tpt-tab-pinned"
-            data-active={currentPageName === it.page}
-            aria-current={currentPageName === it.page ? "page" : undefined}
-            title={`${it.name} — pinned`}
-          >
-            <it.Icon />
-            <span className="hidden xl:inline">{it.name}</span>
-          </Link>
+          <Fragment key={`pin-${it.page}`}>
+            <Link
+              to={createPageUrl(it.page)}
+              className="tpt-tab tpt-tab-pinned"
+              data-active={currentPageName === it.page}
+              aria-current={currentPageName === it.page ? "page" : undefined}
+              title={`${it.name} — pinned`}
+            >
+              <it.Icon />
+              <span className="hidden xl:inline">{it.name}</span>
+            </Link>
+            {it.page === "Kanban" && pilotChatTab}
+          </Fragment>
         ))}
 
-        {pinnedVisible.length > 0 && <div className="tpt-divider" role="separator" />}
+        {/* No Projects board pin: keep the pilot Chat link at the end of the pinned group */}
+        {pilotChat && !projectsBoardPinned && pilotChatTab}
+
+        {(pinnedVisible.length > 0 || pilotChat) && <div className="tpt-divider" role="separator" />}
 
         {/* Groups */}
         {groups.map((g) => (
-          <Fragment key={g.key}>
-          <div className="tpt-group">
+          <div className="tpt-group" key={g.key}>
             <button
               type="button"
               className="tpt-tab tpt-tab-icon"
@@ -385,10 +385,7 @@ export default function TopPageTabs({
               </div>
             )}
           </div>
-          {g.key === chatAfterKey && pilotChatTab}
-          </Fragment>
         ))}
-        {pilotChat && !chatAfterKey && pilotChatTab}
       </div>
 
       <div className="tpt-right">
