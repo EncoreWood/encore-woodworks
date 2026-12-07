@@ -1,8 +1,18 @@
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatInches, parseInches } from "@/lib/sheetOptimizer/dimensions";
+import {
+  CUSTOM_OPTION,
+  MATERIAL_PRESETS,
+  THICKNESS_PRESETS,
+  isGrainFixedMaterial,
+  matchMaterialPreset,
+  materialSelectValue,
+  thicknessSelectValue,
+} from "@/lib/sheetOptimizer/stockPresets";
 
 function Field({ label, error, children }) {
   return (
@@ -26,6 +36,33 @@ export default function StockSettings({ settings, onChange, errors = {} }) {
       : null;
   const kerfText = kerf.ok ? formatInches(kerf.value) : settings.kerf;
 
+  // A stored string that is not a preset stays as typed and lives in Custom.
+  const [customMaterial, setCustomMaterial] = useState(() => materialSelectValue(settings.material) === CUSTOM_OPTION);
+  const [customThickness, setCustomThickness] = useState(() => thicknessSelectValue(settings.thickness) === CUSTOM_OPTION);
+
+  const materialPreset = matchMaterialPreset(settings.material);
+  const grainFixed = isGrainFixedMaterial(settings.material);
+
+  const chooseMaterial = (value) => {
+    if (value === CUSTOM_OPTION) {
+      setCustomMaterial(true);
+      onChange("material", "");
+      return;
+    }
+    setCustomMaterial(false);
+    onChange("material", value);
+  };
+
+  const chooseThickness = (value) => {
+    if (value === CUSTOM_OPTION) {
+      setCustomThickness(true);
+      onChange("thickness", "");
+      return;
+    }
+    setCustomThickness(false);
+    onChange("thickness", value);
+  };
+
   return (
     <section className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3">
       <div>
@@ -35,22 +72,53 @@ export default function StockSettings({ settings, onChange, errors = {} }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label="Material *" error={errors.material}>
-          <Input
-            value={settings.material}
-            onChange={(e) => onChange("material", e.target.value)}
-            placeholder="e.g. Maple ply"
-            className="h-9 text-sm"
-          />
+          <Select value={materialSelectValue(settings.material)} onValueChange={chooseMaterial}>
+            <SelectTrigger className="h-9 text-sm" aria-label="Material">
+              <SelectValue placeholder="Select material" />
+            </SelectTrigger>
+            <SelectContent>
+              {MATERIAL_PRESETS.map((preset) => (
+                <SelectItem key={preset} value={preset}>{preset}</SelectItem>
+              ))}
+              <SelectSeparator />
+              <SelectItem value={CUSTOM_OPTION}>Custom material…</SelectItem>
+            </SelectContent>
+          </Select>
+          {customMaterial && (
+            <Input
+              value={settings.material}
+              onChange={(e) => onChange("material", e.target.value)}
+              placeholder="e.g. Maple ply"
+              aria-label="Custom material"
+              className="mt-1 h-9 text-sm"
+            />
+          )}
         </Field>
-        <Field label="Thickness">
-          <Input
-            value={settings.thickness}
-            onChange={(e) => onChange("thickness", e.target.value)}
-            placeholder="e.g. 3/4"
-            className="h-9 text-sm"
-          />
+
+        <Field label="Thickness (in)">
+          <Select value={thicknessSelectValue(settings.thickness)} onValueChange={chooseThickness}>
+            <SelectTrigger className="h-9 text-sm" aria-label="Thickness">
+              <SelectValue placeholder="Not set (optional)" />
+            </SelectTrigger>
+            <SelectContent>
+              {THICKNESS_PRESETS.map((preset) => (
+                <SelectItem key={preset} value={preset}>{preset}</SelectItem>
+              ))}
+              <SelectSeparator />
+              <SelectItem value={CUSTOM_OPTION}>Custom thickness…</SelectItem>
+            </SelectContent>
+          </Select>
+          {customThickness && (
+            <Input
+              value={settings.thickness}
+              onChange={(e) => onChange("thickness", e.target.value)}
+              placeholder="e.g. 18mm"
+              aria-label="Custom thickness"
+              className="mt-1 h-9 text-sm"
+            />
+          )}
         </Field>
       </div>
 
@@ -105,18 +173,31 @@ export default function StockSettings({ settings, onChange, errors = {} }) {
       </label>
 
       <Field label="Grain / rotation">
-        <Select value={settings.grain} onValueChange={(value) => onChange("grain", value)}>
-          <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+        <Select
+          value={settings.grain}
+          onValueChange={(value) => onChange("grain", value)}
+          disabled={grainFixed}
+        >
+          <SelectTrigger className="h-9 text-sm" aria-label="Grain / rotation">
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="locked">Grain locked to sheet length — no 90° rotation</SelectItem>
             <SelectItem value="none">No grain — 90° rotation allowed</SelectItem>
           </SelectContent>
         </Select>
       </Field>
-      <p className="text-[11px] leading-snug text-slate-500">
-        Grain runs along the sheet length. With grain locked, a part is never turned 90°, so an
-        over-long part stays unplaced instead of being quietly rotated.
-      </p>
+      {grainFixed ? (
+        <p className="text-[11px] leading-snug text-slate-500">
+          <span className="font-semibold text-slate-700">{materialPreset}</span> is grain-free: 90° rotation is
+          allowed and grain stays off while this material is selected.
+        </p>
+      ) : (
+        <p className="text-[11px] leading-snug text-slate-500">
+          Grain runs along the sheet length. With grain locked, a part is never turned 90°, so an
+          over-long part stays unplaced instead of being quietly rotated.
+        </p>
+      )}
     </section>
   );
 }

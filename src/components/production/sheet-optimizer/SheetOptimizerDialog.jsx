@@ -3,8 +3,9 @@ import { base44 } from "@/api/base44Client";
 import { holdUpdates } from "@/lib/updateGuards";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, LayoutGrid, Download, FilePlus, AlertTriangle } from "lucide-react";
+import { Loader2, LayoutGrid, Download, FilePlus, ClipboardPlus, AlertTriangle } from "lucide-react";
 import { DEFAULT_SETTINGS, buildPlan } from "@/lib/sheetOptimizer/nest";
+import { applyMaterialDefaults } from "@/lib/sheetOptimizer/stockPresets";
 import { downloadPlanPdf, planPdfBlob, planPdfFileName } from "@/lib/sheetOptimizer/pdf";
 import { makeRow, oversizeRows, sampleRows } from "@/lib/sheetOptimizer/sampleParts";
 import StockSettings from "./StockSettings";
@@ -18,8 +19,8 @@ import SheetPreview from "./SheetPreview";
  * "Add as Cutlist" click — opening, generating, previewing or cancelling
  * uploads nothing.
  */
-export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, standalone = false }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, onCreateCard, standalone = false }) {
+  const [settings, setSettings] = useState(() => applyMaterialDefaults(DEFAULT_SETTINGS));
   const [rows, setRows] = useState(() => [makeRow()]);
   const [plan, setPlan] = useState(null);
   const [errors, setErrors] = useState(null);
@@ -34,7 +35,12 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
   };
 
   const changeSetting = (field, value) => {
-    setSettings((prev) => ({ ...prev, [field]: value }));
+    setSettings((prev) => {
+      const next = { ...prev, [field]: value };
+      // Picking a preset material also sets its grain rule (Melamine/MDF off,
+      // solid woods locked). Width, length, kerf, trim and parts are untouched.
+      return field === "material" ? applyMaterialDefaults(next) : next;
+    });
     // The kerf confirmation changes the PDF wording only, not the geometry.
     if (field !== "kerfConfirmed") invalidate();
   };
@@ -100,6 +106,25 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
 
   const blockedByUnplaced = !!confirmedPlan && confirmedPlan.unplaced.length > 0;
   const canAttach = !!confirmedPlan && !blockedByUnplaced && !!settings.kerfConfirmed && !attaching;
+  // A card may only be started from the current, complete layout with the kerf
+  // confirmed — exactly what the Cutlist attach path requires.
+  const canCreateCard = standalone && !!onCreateCard && !!confirmedPlan && !blockedByUnplaced && !!settings.kerfConfirmed;
+
+  // Hands the layout to the normal Add Production Item flow. The PDF is built
+  // in memory here; nothing is uploaded or created until that form is saved.
+  const handleCreateCard = () => {
+    if (!canCreateCard) return;
+    try {
+      onCreateCard({
+        plan: confirmedPlan,
+        name: planPdfFileName(confirmedPlan),
+        blob: planPdfBlob(confirmedPlan),
+      });
+    } catch (error) {
+      console.error("Sheet Optimizer could not build the cutlist PDF:", error);
+      setAttachError("Could not build the cutlist PDF. Use Download PDF, then attach it on the card.");
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,7 +135,7 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
           </DialogTitle>
           <DialogDescription className="text-[11px] leading-snug text-slate-500">
             {standalone
-              ? "Enter stock and parts, check the layout, then download the printable cutlist. Everything runs in your browser — nothing is saved or uploaded."
+              ? "Enter stock and parts, check the layout, then download the printable cutlist or start a Cut card. Nothing is uploaded or created until you save that card."
               : "Enter stock and parts, check the layout, then add the printable cutlist to this item. Nothing is uploaded until you press Add as Cutlist."}
           </DialogDescription>
         </DialogHeader>
@@ -166,7 +191,7 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
 
               <p className="text-[10px] leading-snug text-slate-500">
                 {standalone
-                  ? "Local calculation only. Download PDF saves the cutlist to your device — no card, project, file or record is changed."
+                  ? "Local calculation only. Download PDF saves the cutlist to your device. Create Production Card opens the normal Add Production Item form — the PDF is uploaded and the card created only when you press Add Item there."
                   : "Saved as a named Cutlist PDF on this item's files. The card's Cutlist button lists every file when there is more than one, and it opens exactly as it does today."}
               </p>
             </div>
@@ -177,7 +202,7 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
           <Button type="button" size="sm" onClick={generate} className="gap-1 bg-slate-800 hover:bg-slate-900">
             <LayoutGrid className="h-3.5 w-3.5" /> Generate layout
           </Button>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
             {blockedByUnplaced && (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700">
                 <AlertTriangle className="h-3.5 w-3.5" /> Parts do not fit
@@ -188,9 +213,27 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
                 {standalone ? "Confirm the blade kerf before cutting" : "Confirm the kerf to add the cutlist"}
               </span>
             )}
-            <Button type="button" size="sm" variant="outline" onClick={handleDownload} disabled={!confirmedPlan} className="gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleDownload}
+              disabled={!confirmedPlan}
+              className="flex-1 gap-1 sm:flex-none"
+            >
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
+            {standalone && onCreateCard && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleCreateCard}
+                disabled={!canCreateCard}
+                className="flex-1 gap-1 bg-amber-600 hover:bg-amber-700 sm:flex-none"
+              >
+                <ClipboardPlus className="h-3.5 w-3.5" /> Create Production Card
+              </Button>
+            )}
             {!standalone && (
               <Button
                 type="button"
@@ -203,7 +246,7 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
                 {attaching ? "Adding…" : "Add as Cutlist"}
               </Button>
             )}
-            <Button type="button" size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onOpenChange(false)} className="flex-1 sm:flex-none">
               {standalone ? "Close" : "Cancel"}
             </Button>
           </div>

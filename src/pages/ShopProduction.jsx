@@ -30,6 +30,7 @@ import MoveHistoryTab from "../components/production/MoveHistoryTab";
 import MobileCompactCard from "../components/production/MobileCompactCard";
 import { formatStagePoints } from "@/lib/stagePoints";
 import { computeTotalPoints, pointsAuditEntry } from "@/lib/cardPoints";
+import { createProductionCard } from "@/lib/productionCardCreate";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
 import useProductionBoardPoints from "@/hooks/useProductionBoardPoints";
 import BoardErrorBanner from "../components/production/BoardErrorBanner";
@@ -260,11 +261,9 @@ export default function ShopProduction() {
   };
 
   const createMutation = useMutation({
-    // A new card is worth its uploaded files' points from the moment it exists
-    mutationFn: (data) => base44.entities.ProductionItem.create({
-      ...data,
-      total_points: computeTotalPoints({ files: data.files, pts: data.pts }),
-    }),
+    // A new card is worth its uploaded files' points from the moment it exists.
+    // Shared with the Sheet Optimizer's Cut card handoff so both create identically.
+    mutationFn: (data) => createProductionCard(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["productionItems"] }); setShowForm(false); setEditingItem(null); setPacketsFormContext(null); }
   });
 
