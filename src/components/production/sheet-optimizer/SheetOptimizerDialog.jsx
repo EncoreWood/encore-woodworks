@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Loader2, LayoutGrid, Download, FilePlus, AlertTriangle } from "lucide-react";
 import { DEFAULT_SETTINGS, buildPlan } from "@/lib/sheetOptimizer/nest";
+import { applyMaterialDefaults } from "@/lib/sheetOptimizer/stockPresets";
 import { downloadPlanPdf, planPdfBlob, planPdfFileName } from "@/lib/sheetOptimizer/pdf";
 import { makeRow, oversizeRows, sampleRows } from "@/lib/sheetOptimizer/sampleParts";
 import StockSettings from "./StockSettings";
@@ -19,7 +20,7 @@ import SheetPreview from "./SheetPreview";
  * uploads nothing.
  */
 export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, standalone = false }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(() => applyMaterialDefaults(DEFAULT_SETTINGS));
   const [rows, setRows] = useState(() => [makeRow()]);
   const [plan, setPlan] = useState(null);
   const [errors, setErrors] = useState(null);
@@ -34,7 +35,12 @@ export default function SheetOptimizerDialog({ open, onOpenChange, onAttach, sta
   };
 
   const changeSetting = (field, value) => {
-    setSettings((prev) => ({ ...prev, [field]: value }));
+    setSettings((prev) => {
+      const next = { ...prev, [field]: value };
+      // Picking a preset material also sets its grain rule (Melamine/MDF off,
+      // solid woods locked). Width, length, kerf, trim and parts are untouched.
+      return field === "material" ? applyMaterialDefaults(next) : next;
+    });
     // The kerf confirmation changes the PDF wording only, not the geometry.
     if (field !== "kerfConfirmed") invalidate();
   };
