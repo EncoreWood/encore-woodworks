@@ -12,7 +12,6 @@ import { format } from "date-fns";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { totalQty } from "./missingItemSizes";
 import { resolveItemSpec, sizeRows } from "./missingItemSpec";
-import MissingItemStatusTrack from "./MissingItemStatusTrack";
 import SendToProductionDialog from "./SendToProductionDialog";
 import { cardPoints } from "@/lib/cardPoints";
 import { formatStagePoints } from "@/lib/stagePoints";
@@ -117,10 +116,13 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
         </div>
       </div>
 
-      {/* The sequence with its current step, and the one next action beside it
-          (it wraps under the sequence on a phone) */}
+      {/* Current status, with the one next action and More beside it (they wrap
+          under the status on a phone). The full sequence is shown once per list. */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <MissingItemStatusTrack status={item.status} />
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cfg.color}`}>
+          <span className="text-[9px] font-bold uppercase tracking-wide opacity-70">Status</span>
+          {cfg.label}
+        </span>
 
         {isAdmin && !isDone && (
           <div className="flex flex-wrap items-center gap-1.5">

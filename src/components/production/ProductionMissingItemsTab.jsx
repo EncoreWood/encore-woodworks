@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, CheckCircle2, ChevronsUpDown } from "lucide-react";
 import { toast } from "sonner";
 import MissingItemsGroupedList from "./MissingItemsGroupedList";
+import MissingItemStatusLegend from "./MissingItemStatusLegend";
 import MissingItemCardViewerDialog from "./MissingItemCardViewerDialog";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
@@ -329,6 +330,9 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           </SelectContent>
         </Select>
       </div>
+
+      {/* The status sequence, once for the whole list */}
+      <MissingItemStatusLegend />
 
       {/* List: Action Queue (flat, cross-project) or By Project accordion */}
       {viewMode === "queue" ? (

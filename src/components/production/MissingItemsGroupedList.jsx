@@ -70,8 +70,8 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                   return (
                     <span className="flex-shrink-0 text-xs font-medium bg-white border border-slate-200 rounded-full px-2 py-0.5">
                       {counts.active > 0
-                        ? <span className="text-red-600 font-bold">{counts.active} open</span>
-                        : <span className="text-green-600 font-semibold">0 open</span>}
+                        ? <span className="text-red-600 font-bold">{counts.active} active</span>
+                        : <span className="text-green-600 font-semibold">0 active</span>}
                       <span className="text-slate-400"> / {counts.total}</span>
                     </span>
                   );
@@ -110,7 +110,7 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                         {roomCollapsed ? <ChevronRight className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />}
                         <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide break-words">{roomName}</span>
                         <span className="ml-auto flex-shrink-0 text-[11px] font-medium text-slate-500">
-                          {openCount} open<span className="text-slate-400"> / {roomItems.length}</span>
+                          {openCount} active<span className="text-slate-400"> / {roomItems.length}</span>
                         </span>
                       </button>
 
