@@ -125,11 +125,11 @@ export default function ProductionTabStrip({ activeTab, chatUnread, onSelectTab 
             <TabsTrigger value="production" className={TAB_CLASS}>
               <Factory /> Production
             </TabsTrigger>
-            <TabsTrigger value="pacing" className={TAB_CLASS}>
-              <LineChartIcon /> Pacing
-            </TabsTrigger>
             <TabsTrigger value="job_packets" className={TAB_CLASS}>
               <Package /> Job Packets
+            </TabsTrigger>
+            <TabsTrigger value="pacing" className={TAB_CLASS}>
+              <LineChartIcon /> Pacing
             </TabsTrigger>
             <TabsTrigger value="missing_items" className={TAB_CLASS}>
               <PackageX /> Missing
