@@ -217,7 +217,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                       sick: "bg-red-50 text-red-700 border-red-200",
                       holiday: "bg-teal-50 text-teal-700 border-teal-200",
                     };
-                    const typeLabels = { pto: "PTO", vacation: "Vacation", sick: "Sick", holiday: "Holiday" };
+                    const typeLabels = { pto: "PTO", vacation: "Days Off / PTO", sick: "Sick", holiday: "Holiday" };
                     return (
                       <div key={dateStr} className="flex items-center gap-3 px-4 py-2">
                         <div className="w-24 flex-shrink-0">

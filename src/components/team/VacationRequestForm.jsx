@@ -354,7 +354,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
                         {vacation.status}
                       </Badge>
                       <Badge variant="outline" className="text-xs">
-                        {vacation.request_type === "sick" ? "Sick day" : "Vacation"}
+                        {vacation.request_type === "sick" ? "Sick day" : "Days Off / PTO"}
                       </Badge>
                       {vacation.use_pto ? (
                         <Badge variant="outline" className="text-xs">
@@ -413,7 +413,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
               <Label>Type</Label>
               <div className="grid grid-cols-2 gap-2 mt-1">
                 {[
-                  { value: "vacation", label: "Vacation" },
+                  { value: "vacation", label: "Days Off / PTO" },
                   { value: "sick", label: "Sick Day" }
                 ].map((option) => (
                   <Button

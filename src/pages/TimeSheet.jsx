@@ -720,7 +720,7 @@ export default function TimeSheet() {
           <TabsList className={`grid w-full ${isAdmin ? "grid-cols-6" : "grid-cols-2"}`}>
             {isAdmin && <TabsTrigger value="overview">Team</TabsTrigger>}
             <TabsTrigger value="timecard">Time Card</TabsTrigger>
-            <TabsTrigger value="vacation">Vacation</TabsTrigger>
+            <TabsTrigger value="vacation">Days Off / PTO</TabsTrigger>
             {isAdmin && <TabsTrigger value="payroll">Payroll</TabsTrigger>}
             {isAdmin && <TabsTrigger value="data">Data</TabsTrigger>}
             {isAdmin && <TabsTrigger value="settings"><Settings className="w-3.5 h-3.5" /></TabsTrigger>}
@@ -928,7 +928,7 @@ export default function TimeSheet() {
             {isAdmin && (
               <div className="flex justify-end">
                 <Button onClick={() => setShowAdminVacation(true)} className="bg-purple-600 hover:bg-purple-700 gap-2">
-                  <Plus className="w-4 h-4" /> Add PTO/Vacation for Employee
+                  <Plus className="w-4 h-4" /> Add Days Off / PTO for Employee
                 </Button>
               </div>
             )}
@@ -1093,7 +1093,7 @@ export default function TimeSheet() {
               <Select value={adminVacForm.entry_type} onValueChange={v => setAdminVacForm(p => ({ ...p, entry_type: v }))}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="vacation">Vacation</SelectItem>
+                  <SelectItem value="vacation">Days Off / PTO</SelectItem>
                   <SelectItem value="pto">PTO</SelectItem>
                   <SelectItem value="sick">Sick Day</SelectItem>
                   <SelectItem value="holiday">Holiday (Paid)</SelectItem>
@@ -1147,7 +1147,7 @@ export default function TimeSheet() {
               <div>
                 <label className="text-sm font-medium text-slate-700">Type</label>
                 <div className="grid grid-cols-2 gap-2 mt-1">
-                  {[{ value: "vacation", label: "Vacation" }, { value: "sick", label: "Sick Day" }].map(option => (
+                  {[{ value: "vacation", label: "Days Off / PTO" }, { value: "sick", label: "Sick Day" }].map(option => (
                     <Button
                       key={option.value}
                       type="button"
@@ -1215,7 +1215,7 @@ export default function TimeSheet() {
                 <SelectContent>
                   <SelectItem value="work">Work</SelectItem>
                   <SelectItem value="pto">PTO</SelectItem>
-                  <SelectItem value="vacation">Vacation</SelectItem>
+                  <SelectItem value="vacation">Days Off / PTO</SelectItem>
                   <SelectItem value="sick">Sick Day</SelectItem>
                   <SelectItem value="holiday">Holiday (Paid)</SelectItem>
                 </SelectContent>

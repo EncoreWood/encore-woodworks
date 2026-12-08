@@ -13,7 +13,7 @@ const typeBadge = {
   holiday: "bg-teal-100 text-teal-700",
 };
 
-const typeLabel = { work: "Work", pto: "PTO", vacation: "Vacation", sick: "Sick", holiday: "Holiday" };
+const typeLabel = { work: "Work", pto: "PTO", vacation: "Days Off / PTO", sick: "Sick", holiday: "Holiday" };
 
 export default function EmployeePayPeriodDialog({ employee, entries, periodStart, periodEnd, open, onOpenChange }) {
   if (!employee) return null;
