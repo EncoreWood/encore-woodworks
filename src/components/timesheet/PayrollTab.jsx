@@ -78,6 +78,8 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
     ptoPay = 0; // salaried PTO doesn't add extra pay
   }
   const totalPay = regularPay + overtimePay + ptoPay + holidayPay + bonus;
+  // Total hours for the period include paid PTO and holidays, not just time on the clock
+  const totalHours = total + ptoHoursThisPeriod + holidayHoursThisPeriod;
 
   const handleSave = async () => {
     setSaving(true);
@@ -199,7 +201,7 @@ function EmployeePayRow({ employee, timeEntries, periodStart, periodEnd, onSaved
         </div>
         <div className="px-4 py-3 bg-slate-50">
           <p className="text-xs text-slate-500 mb-0.5 flex items-center gap-1"><DollarSign className="w-3 h-3" /> Total</p>
-          <p className="text-sm font-bold text-slate-800">{total.toFixed(2)} hrs</p>
+          <p className="text-sm font-bold text-slate-800">{totalHours.toFixed(2)} hrs</p>
           <p className="text-base font-bold text-slate-900">{fmt$(totalPay)}</p>
         </div>
       </div>
