@@ -56,6 +56,7 @@ export default function EmployeeProductivityCard({
   const grade = gradeFor({
     tasksDone: stats.done,
     tasksOpen: stats.open,
+    tasksOverdue: stats.overdue,
     reviews: checklist.reviews,
     checklistTicks: checklist.lean + checklist.productive + checklist.clean,
     key: range,

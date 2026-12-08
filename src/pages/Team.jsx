@@ -86,6 +86,7 @@ export default function Team() {
     const grade = gradeFor({
       tasksDone: stats.done,
       tasksOpen: stats.open,
+      tasksOverdue: stats.overdue,
       reviews: checklist.reviews,
       checklistTicks: checklist.lean + checklist.productive + checklist.clean,
       key: "week",
