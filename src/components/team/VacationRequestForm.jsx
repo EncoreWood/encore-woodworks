@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -142,6 +142,18 @@ export default function VacationRequestForm({ employee, currentUser }) {
 
   const calculatePTO = () =>
     calcPto(employee, timeEntries, vacations, settings[0]?.accrual_rate || PTO_ACCRUAL_RATE);
+
+  // Every day this employee's PTO hours actually landed on, newest first.
+  const ptoDaysUsed = useMemo(() => {
+    if (!employee) return [];
+    const byDate = new Map();
+    timeEntries
+      .filter(e => e.employee_id === employee.id && e.entry_type === "pto" && (e.hours_worked || 0) > 0)
+      .forEach(e => byDate.set(e.date, (byDate.get(e.date) || 0) + e.hours_worked));
+    return [...byDate.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, hours]) => ({ date, hours }));
+  }, [timeEntries, employee]);
 
   const calculateVacationDays = (data = formData) => {
     if (!data.start_date || !data.end_date) return 0;
@@ -301,6 +313,18 @@ export default function VacationRequestForm({ employee, currentUser }) {
               <p className="text-2xl font-bold text-green-600">{pto.available.toFixed(2)}</p>
             </div>
           </div>
+          {ptoDaysUsed.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Days used for PTO</p>
+              <div className="flex flex-wrap gap-1.5">
+                {ptoDaysUsed.map(({ date, hours }) => (
+                  <span key={date} className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                    {format(parseDate(date), "MMM d, yyyy")} · {hours.toFixed(1)}h
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {!pto.eligible && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-3">
               PTO unlocks after 2 months on the job — usable from {format(pto.eligibleDate, "MMM d, yyyy")}. Hours keep accruing until then.
