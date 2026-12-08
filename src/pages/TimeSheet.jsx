@@ -237,7 +237,7 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
                   <UsePtoButton
                     entry={entry}
                     isAdmin={isAdmin}
-                    pending={ptoRequests.some(r =>
+                    ptoRequest={ptoRequests.find(r =>
                       r.status === "pending" && r.request_type === "sick" && r.use_pto &&
                       r.start_date <= entry.date && r.end_date >= entry.date
                     )}

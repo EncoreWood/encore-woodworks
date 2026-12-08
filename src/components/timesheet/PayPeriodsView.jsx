@@ -260,7 +260,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                                   entry={e}
                                   isAdmin={isAdmin}
                                   className="h-6 text-[11px]"
-                                  pending={ptoRequests.some(r =>
+                                  ptoRequest={ptoRequests.find(r =>
                                     r.status === "pending" && r.request_type === "sick" && r.use_pto &&
                                     r.start_date <= e.date && r.end_date >= e.date
                                   )}
