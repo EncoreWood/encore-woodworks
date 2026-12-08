@@ -165,6 +165,8 @@ export function gradeFor({
   checklistTicks = 0,
   key,
 }) {
+  // Tasks only count toward the grade when there is something to complete — an
+  // employee with nothing assigned is graded on reviews and the checklist alone.
   const hasTasks = tasksDone + tasksOpen > 0;
   const taskRate = hasTasks ? tasksDone / (tasksDone + tasksOpen) : null;
 
@@ -175,9 +177,16 @@ export function gradeFor({
 
   const checklistRate = reviews > 0 ? checklistTicks / (reviews * 3) : null;
 
-  const score = Math.round(
-    100 * (0.4 * (taskRate ?? 1) + 0.3 * (reviewRate ?? 1) + 0.3 * (checklistRate ?? 1))
-  );
+  // Only the parts that actually apply are weighted, then renormalised, so a
+  // missing task load can neither help nor hurt the grade.
+  const parts = [];
+  if (taskRate !== null) parts.push({ weight: 0.4, rate: taskRate });
+  parts.push({ weight: 0.3, rate: reviewRate ?? 1 });
+  parts.push({ weight: 0.3, rate: checklistRate ?? 1 });
+
+  const totalWeight = parts.reduce((sum, part) => sum + part.weight, 0);
+  const weighted = parts.reduce((sum, part) => sum + part.weight * part.rate, 0);
+  const score = Math.round((100 * weighted) / totalWeight);
   const grade = GRADE_STEPS.find((step) => score >= step.min)?.grade || "F";
   return { grade, score };
 }
