@@ -965,7 +965,7 @@ export default function CalendarPage() {
                     <Label>Presenter Name</Label>
                     <Select value={formData.presenter_name || ""} onValueChange={(v) => setFormData({ ...formData, presenter_name: v })}>
                       <SelectTrigger><SelectValue placeholder="Select team member" /></SelectTrigger>
-                      <SelectContent>{employees.map(e => <SelectItem key={e.id} value={e.full_name}>{e.full_name}</SelectItem>)}</SelectContent>
+                      <SelectContent>{employees.filter(e => !e.archived).map(e => <SelectItem key={e.id} value={e.full_name}>{e.full_name}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>

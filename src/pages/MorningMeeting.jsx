@@ -1017,7 +1017,7 @@ export default function MorningMeeting() {
               <Select value={presenterName} onValueChange={setPresenterName}>
                 <SelectTrigger><SelectValue placeholder="Select team member" /></SelectTrigger>
                 <SelectContent>
-                  {teamMembers.map(m => (
+                  {teamMembers.filter(m => !m.archived).map(m => (
                     <SelectItem key={m.id} value={m.full_name}>{m.full_name}</SelectItem>
                   ))}
                 </SelectContent>
