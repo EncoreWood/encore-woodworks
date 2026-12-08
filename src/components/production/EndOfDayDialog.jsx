@@ -80,6 +80,7 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
   const [form, setForm] = useState(emptyForm);
   const [reports, setReports] = useState([]);
   const [clock, setClock] = useState(undefined); // undefined = loading, null = not clocked in
+  const [clockOutOnSubmit, setClockOutOnSubmit] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -92,6 +93,7 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
     setError("");
     setSubmitting(false);
     setClock(undefined);
+    setClockOutOnSubmit(true);
     if (!currentUser?.email) {
       setClock(null);
       return;
@@ -119,8 +121,9 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
       return;
     }
 
+    const willClockOut = clockedIn && clockOutOnSubmit;
     let clockOutFailed = false;
-    if (clockedIn) {
+    if (willClockOut) {
       try {
         await clockOutEntry(clock.entryId, clock.clockIn);
       } catch (err) {
@@ -130,7 +133,7 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
     }
 
     setSubmitting(false);
-    setResult({ clockOutFailed, reportFailed: saved.failed });
+    setResult({ clockOutFailed, reportFailed: saved.failed, clockedOut: willClockOut });
 
     if (!clockOutFailed) {
       setTimeout(() => onOpenChange(false), 1600);
@@ -159,8 +162,11 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
         <div className="flex flex-col items-center justify-center py-8 gap-2">
           <CheckCircle2 className="w-12 h-12 text-emerald-500" />
           <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">Review submitted!</p>
-          {result.clockOutFailed === false && clockedIn && (
+          {result.clockedOut && (
             <p className="text-sm text-slate-500">You're clocked out.</p>
+          )}
+          {!result.clockedOut && clockedIn && (
+            <p className="text-sm text-slate-500">You're still clocked in.</p>
           )}
           {result.reportFailed?.length > 0 && (
             <p className="text-xs text-amber-700 text-center px-4">
@@ -293,16 +299,55 @@ export default function EndOfDayDialog({ open, onOpenChange, currentUser }) {
         <div>
           {clock === undefined && <p className="text-[11px] text-slate-400 mb-1">Checking your clock…</p>}
           {clockedIn && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">
-              Clocked in {formatClockTime(clock.clockIn)} · {formatDuration(clock.minutesToday)} today
-            </p>
+            <>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+                Clocked in {formatClockTime(clock.clockIn)} · {formatDuration(clock.minutesToday)} today
+              </p>
+              <div className="mb-2">
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  When I submit, should I be clocked out?
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setClockOutOnSubmit(true)}
+                    className={cn(
+                      "rounded-lg border-2 px-3 py-2 text-sm font-medium transition-all text-left",
+                      clockOutOnSubmit
+                        ? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    )}
+                  >
+                    Clock me out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClockOutOnSubmit(false)}
+                    className={cn(
+                      "rounded-lg border-2 px-3 py-2 text-sm font-medium transition-all text-left",
+                      !clockOutOnSubmit
+                        ? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    )}
+                  >
+                    Keep me clocked in
+                  </button>
+                </div>
+              </div>
+            </>
           )}
           <Button
             onClick={handleSubmit}
             disabled={submitting || clock === undefined}
             className="w-full bg-amber-600 hover:bg-amber-700 text-white"
           >
-            {submitting ? "Submitting..." : clockedIn ? "Submit & Clock Out" : "Submit End of Day Review"}
+            {submitting
+              ? "Submitting..."
+              : clockedIn
+                ? clockOutOnSubmit
+                  ? "Submit & Clock Out"
+                  : "Submit & Stay Clocked In"
+                : "Submit End of Day Review"}
           </Button>
         </div>
       </div>
