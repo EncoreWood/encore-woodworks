@@ -32,10 +32,10 @@ export default function ProductionHeader({
 
   const actions = [
     { key: "missing", label: "Report Missing", icon: PackageX, onClick: onReportMissing, className: "border-orange-300 text-orange-600 hover:bg-orange-50" },
-    { key: "end_of_day", label: "End of Day", icon: Sunset, onClick: onEndOfDay, className: "border-amber-300 text-amber-700 hover:bg-amber-50", highlight: eodWindow },
     { key: "struggle", label: "Report Struggle", icon: AlertTriangle, onClick: onReportStruggle, className: "border-red-300 text-red-600 hover:bg-red-50" },
     { key: "well_done", label: "Well Done", emoji: "🎉", onClick: onWellDone, className: "border-amber-300 text-amber-600 hover:bg-amber-50" },
     { key: "mistake", label: "Report Mistake", icon: AlertTriangle, onClick: onMistake, className: "border-red-300 text-red-600 hover:bg-red-50" },
+    { key: "end_of_day", label: "End of Day!", icon: Sunset, onClick: onEndOfDay, className: "border-amber-500 bg-amber-500 text-white shadow-sm hover:bg-amber-600 hover:text-white font-bold", highlight: eodWindow },
   ];
   const inlineActions = actions.slice(0, 2);
   const overflowActions = actions.slice(2);
