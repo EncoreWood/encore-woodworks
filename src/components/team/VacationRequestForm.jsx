@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Calendar, Trash2, Clock, Pencil } from "lucide-react";
 import { format, differenceInDays, eachDayOfInterval } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
-import { calcPto, PTO_ACCRUAL_RATE } from "@/lib/ptoAccrual";
+import { calcPto, ptoDayBreakdown, PTO_ACCRUAL_RATE } from "@/lib/ptoAccrual";
 
 export default function VacationRequestForm({ employee, currentUser }) {
   const [showDialog, setShowDialog] = useState(false);
@@ -143,17 +143,11 @@ export default function VacationRequestForm({ employee, currentUser }) {
   const calculatePTO = () =>
     calcPto(employee, timeEntries, vacations, settings[0]?.accrual_rate || PTO_ACCRUAL_RATE);
 
-  // Every day this employee's PTO hours actually landed on, newest first.
-  const ptoDaysUsed = useMemo(() => {
-    if (!employee) return [];
-    const byDate = new Map();
-    timeEntries
-      .filter(e => e.employee_id === employee.id && e.entry_type === "pto" && (e.hours_worked || 0) > 0)
-      .forEach(e => byDate.set(e.date, (byDate.get(e.date) || 0) + e.hours_worked));
-    return [...byDate.entries()]
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([date, hours]) => ({ date, hours }));
-  }, [timeEntries, employee]);
+  // Every day this employee's PTO hours actually landed on, newest first — same source as the Used total.
+  const ptoDaysUsed = useMemo(
+    () => ptoDayBreakdown(employee, timeEntries, vacations),
+    [timeEntries, vacations, employee]
+  );
 
   const calculateVacationDays = (data = formData) => {
     if (!data.start_date || !data.end_date) return 0;

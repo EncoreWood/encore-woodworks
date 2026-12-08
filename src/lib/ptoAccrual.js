@@ -1,4 +1,4 @@
-import { addMonths } from "date-fns";
+import { addMonths, eachDayOfInterval, format } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 
 // Vacation accrual: 10 vacation days (80 hours) per full-time year, earned per hour worked.
@@ -26,6 +26,40 @@ export function isPtoEligible(employee, today = new Date()) {
 }
 
 /**
+ * PTO hours per calendar day, each day counted exactly once.
+ * Logged PTO time entries are authoritative (they include days auto-created from an
+ * approved vacation). An approved PTO-covered request only fills in its own days that
+ * have no PTO hours logged yet, so the same day is never charged twice.
+ * Returned newest day first.
+ */
+export function ptoDayBreakdown(employee, timeEntries = [], vacations = []) {
+  if (!employee) return [];
+
+  const byDate = new Map();
+
+  timeEntries
+    .filter((e) => e.employee_id === employee.id && e.entry_type === "pto" && (e.hours_worked || 0) > 0)
+    .forEach((e) => byDate.set(e.date, (byDate.get(e.date) || 0) + e.hours_worked));
+
+  (vacations || [])
+    .filter((v) => v.employee_id === employee.id && v.status === "approved" && v.use_pto && (v.pto_hours_used || 0) > 0)
+    .forEach((v) => {
+      const start = parseDate(v.start_date);
+      const end = parseDate(v.end_date || v.start_date);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return;
+      const days = eachDayOfInterval({ start, end }).map((d) => format(d, "yyyy-MM-dd"));
+      const perDay = v.pto_hours_used / days.length;
+      days.forEach((date) => {
+        if (!byDate.has(date)) byDate.set(date, perDay);
+      });
+    });
+
+  return [...byDate.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, hours]) => ({ date, hours }));
+}
+
+/**
  * Earned / used / available PTO hours for one employee.
  * Salaried employees don't clock hours, so they get the full year's 10 days.
  */
@@ -40,17 +74,8 @@ export function calcPto(employee, timeEntries = [], vacations = [], accrualRate 
 
   const earned = employee.pay_type === "salary" ? PTO_HOURS_PER_YEAR : hoursWorked * accrualRate;
 
-  // PTO days auto-created when a vacation was approved (notes "Vacation <id>") are already
-  // counted through the vacation's own pto_hours_used — counting them again double-charges.
-  const usedFromEntries = mine
-    .filter((e) => e.entry_type === "pto" && !(e.notes || "").startsWith("Vacation "))
-    .reduce((sum, e) => sum + (e.hours_worked || 0), 0);
-
-  const usedFromVacations = (vacations || [])
-    .filter((v) => v.employee_id === employee.id && v.status === "approved" && v.use_pto)
-    .reduce((sum, v) => sum + (v.pto_hours_used || 0), 0);
-
-  const used = usedFromEntries + usedFromVacations;
+  // One charge per day, so the total always equals the days listed on screen.
+  const used = ptoDayBreakdown(employee, timeEntries, vacations).reduce((sum, d) => sum + d.hours, 0);
 
   const eligible = isPtoEligible(employee);
   const eligibleDate = ptoEligibleDate(employee);
