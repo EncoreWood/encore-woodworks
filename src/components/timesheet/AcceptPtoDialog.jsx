@@ -1,57 +1,34 @@
 import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import PtoCoverageFields from "@/components/timesheet/PtoCoverageFields";
 
-/**
- * Asks the admin how many PTO hours to apply when accepting a sick day's PTO request.
- */
-export default function AcceptPtoDialog({ open, onOpenChange, entry, onConfirm, saving = false }) {
+export default function AcceptPtoDialog({ open, onOpenChange, entry, onConfirm, saving = false, error = "" }) {
   const [hours, setHours] = useState("");
+  const [usePto, setUsePto] = useState(true);
 
   useEffect(() => {
     if (!open) return;
-    const suggested = entry?.hours_worked != null ? entry.hours_worked : 0;
-    setHours(suggested ? String(suggested) : "");
-  }, [open, entry]);
+    setUsePto(true);
+    setHours(entry?.entry_type === "pto" ? String(entry.hours_worked ?? 0) : String(entry?.hours_worked || ""));
+  }, [open, entry?.id]);
 
-  const value = parseFloat(hours);
-  const valid = !Number.isNaN(value) && value > 0 && value <= 24;
+  const value = Number(hours);
+  const valid = !usePto || (hours.trim() !== "" && Number.isFinite(value) && value >= 0.01 && value <= 24);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!saving) onOpenChange(value); }}>
       <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Accept PTO request</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <p className="text-sm text-slate-600">
-            {entry?.employee_name} · {entry?.date}
-          </p>
-          <div className="space-y-1.5">
-            <Label htmlFor="pto-hours" className="text-xs font-semibold text-slate-600">PTO hours to apply</Label>
-            <Input
-              id="pto-hours"
-              type="number"
-              step="0.25"
-              min="0"
-              max="24"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              placeholder="0.00"
-              autoFocus
-            />
-          </div>
-        </div>
+        <DialogHeader><DialogTitle>Edit PTO coverage</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">{entry?.employee_name} · {entry?.date}</p>
+        <PtoCoverageFields usePto={usePto} onUsePtoChange={setUsePto} hours={hours} onHoursChange={setHours} disabled={saving} />
+        {usePto && !valid && <p className="text-xs text-destructive">Enter PTO hours greater than 0 and no more than 24, or turn PTO off.</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <p className="text-xs text-muted-foreground">Only this date is changed.</p>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button
-            className="bg-amber-600 hover:bg-amber-700 text-white"
-            disabled={!valid || saving}
-            onClick={() => onConfirm(parseFloat(value.toFixed(2)))}
-          >
-            {saving ? "Applying..." : "Accept PTO"}
+          <Button disabled={!valid || saving} onClick={() => onConfirm({ usePto, hours: usePto ? Number(value.toFixed(2)) : 0 })}>
+            {saving ? "Saving..." : "Save PTO"}
           </Button>
         </DialogFooter>
       </DialogContent>

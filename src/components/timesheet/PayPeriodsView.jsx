@@ -243,7 +243,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                             <React.Fragment key={e.id}>
                               <span className={`inline-flex items-center gap-1 text-xs border px-2 py-0.5 rounded-full font-medium ${typeColors[e.entry_type] || "bg-slate-50 text-slate-700 border-slate-200"}`}>
                                 <span>
-                                  {typeLabels[e.entry_type] || e.entry_type}{e.hours_worked ? ` · ${e.hours_worked.toFixed(1)}h` : ""}
+                                  {typeLabels[e.entry_type] || e.entry_type}{e.entry_type === "pto" ? ` · ${(e.hours_worked || 0).toFixed(2)}h${!e.hours_worked ? " (no hours allocated)" : ""}` : e.hours_worked ? ` · ${e.hours_worked.toFixed(1)}h` : ""}
                                 </span>
                                 {isAdmin && (
                                   <button
@@ -255,7 +255,7 @@ export default function PayPeriodsView({ employeeEntries, isAdmin = false, onEdi
                                   </button>
                                 )}
                               </span>
-                              {e.entry_type === "sick" && (
+                              {(e.entry_type === "sick" || (isAdmin && ["pto", "vacation"].includes(e.entry_type))) && (
                                 <UsePtoButton
                                   entry={e}
                                   isAdmin={isAdmin}

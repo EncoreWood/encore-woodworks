@@ -36,6 +36,10 @@ export function ptoDayBreakdown(employee, timeEntries = [], vacations = []) {
   if (!employee) return [];
 
   const byDate = new Map();
+  // A saved leave entry is authoritative even when the admin sets its PTO to zero.
+  const loggedLeaveDates = new Set(timeEntries.filter(e =>
+    e.employee_id === employee.id && ["pto", "sick", "vacation"].includes(e.entry_type)
+  ).map(e => e.date));
 
   // What a logged PTO day was for, read off the entry's own note.
   const labelFromNote = (notes = "") => {
@@ -63,7 +67,7 @@ export function ptoDayBreakdown(employee, timeEntries = [], vacations = []) {
       const days = eachDayOfInterval({ start, end }).map((d) => format(d, "yyyy-MM-dd"));
       const perDay = v.pto_hours_used / days.length;
       days.forEach((date) => {
-        if (!byDate.has(date)) {
+        if (!byDate.has(date) && !loggedLeaveDates.has(date)) {
           byDate.set(date, {
             hours: perDay,
             label: v.request_type === "sick" ? "Sick day" : "Vacation",

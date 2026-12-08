@@ -90,6 +90,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
       for (const entry of sickEntries) {
         await base44.entities.TimeEntry.update(entry.id, {
           entry_type: "pto",
+          hours_worked: parseFloat(perDayHours.toFixed(2)),
           notes: `${entry.notes ? `${entry.notes} · ` : ""}PTO ${vacation.id}`
         });
       }
@@ -115,7 +116,7 @@ export default function VacationRequestForm({ employee, currentUser }) {
         notes: entry.notes.replace(marker, "").replace(/·\s*$/, "").trim()
       });
     }
-    const toDelete = allEntries.filter(e => e.notes === noteStr && (e.entry_type === "pto" || e.entry_type === "vacation" || e.entry_type === "sick"));
+    const toDelete = allEntries.filter(e => (e.notes === noteStr || e.notes?.startsWith(`${noteStr} ·`)) && (e.entry_type === "pto" || e.entry_type === "vacation" || e.entry_type === "sick"));
     for (const entry of toDelete) {
       await base44.entities.TimeEntry.delete(entry.id);
     }

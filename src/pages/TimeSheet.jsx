@@ -120,7 +120,7 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
           )}
           {otherEntries.map(e => (
             <span key={e.id} className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${typeColors[e.entry_type]}`}>
-              {e.entry_type}
+              {e.entry_type}{e.entry_type === "pto" ? ` · ${(e.hours_worked || 0).toFixed(2)}h` : ""}
             </span>
           ))}
           {workEntries.length > 0 && (
@@ -230,10 +230,15 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
                 <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full ${typeColors[entry.entry_type]}`}>
                   {entry.entry_type}
                 </span>
+                {entry.entry_type === "pto" && (
+                  <p className={cn("text-xs font-semibold mt-1 ml-1", entry.hours_worked > 0 ? "text-foreground" : "text-destructive")}>
+                    {(entry.hours_worked || 0).toFixed(2)} PTO hours{!entry.hours_worked ? " (no hours allocated)" : ""}
+                  </p>
+                )}
                 {entry.notes && <p className="text-xs text-slate-500 mt-0.5 ml-1">{entry.notes}</p>}
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
-                {entry.entry_type === "sick" && (
+                {(entry.entry_type === "sick" || (isAdmin && ["pto", "vacation"].includes(entry.entry_type))) && (
                   <UsePtoButton
                     entry={entry}
                     isAdmin={isAdmin}
@@ -1188,7 +1193,7 @@ export default function TimeSheet() {
               </div>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" onClick={() => setTimeOffDialog(null)}>Cancel</Button>
-                <Button className="bg-purple-600 hover:bg-purple-700" onClick={markTimeOff}>Mark Time Off</Button>
+                <Button className="bg-purple-600 hover:bg-purple-700" disabled={!Number.isFinite(Number(timeOffDialog.hours)) || Number(timeOffDialog.hours) < 0.01 || Number(timeOffDialog.hours) > 24} onClick={markTimeOff}>Mark Time Off</Button>
               </div>
             </div>
           )}
@@ -1228,19 +1233,28 @@ export default function TimeSheet() {
                 </div>
               </>
             )}
+            {formData.entry_type !== "work" && (
+              <div>
+                <label className="text-sm font-medium text-foreground">{formData.entry_type === "pto" ? "PTO hours" : "Hours"}</label>
+                <Input type="number" min="0" max="24" step="0.01" value={formData.hours_worked ?? ""}
+                  onChange={event => setFormData(data => ({ ...data, hours_worked: event.target.value }))} className="mt-1" />
+              </div>
+            )}
             <div>
               <label className="text-sm font-medium text-slate-700">Notes</label>
               <Input placeholder="Notes..." value={formData.notes} onChange={e => setFormData(d => ({ ...d, notes: e.target.value }))} className="mt-1" />
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => setShowAddEntry(false)}>Cancel</Button>
-              <Button className="bg-amber-600 hover:bg-amber-700" onClick={() => {
+              <Button className="bg-amber-600 hover:bg-amber-700"
+                disabled={formData.entry_type !== "work" && (formData.hours_worked == null || formData.hours_worked === "" || !Number.isFinite(Number(formData.hours_worked)) || Number(formData.hours_worked) < (formData.entry_type === "pto" ? 0.01 : 0) || Number(formData.hours_worked) > 24)}
+                onClick={() => {
                 if (!selectedEmployee) return;
-                const hours = formData.entry_type === "work" ? calculateHours(formData.clock_in, formData.clock_out) : null;
+                const hours = formData.entry_type === "work" ? calculateHours(formData.clock_in, formData.clock_out) : Number(formData.hours_worked);
                 createEntryMutation.mutate({
                   employee_id: selectedEmployee.id, employee_name: selectedEmployee.full_name,
                   date: formData.date || format(today, "yyyy-MM-dd"), clock_in: formData.clock_in || null,
-                  clock_out: formData.clock_out || null, hours_worked: hours ? parseFloat(hours) : null,
+                  clock_out: formData.clock_out || null, hours_worked: hours != null ? parseFloat(hours) : null,
                   entry_type: formData.entry_type, notes: formData.notes
                 });
               }}>Add</Button>

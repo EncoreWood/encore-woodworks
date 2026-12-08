@@ -17,6 +17,7 @@ export default function UsePtoButton({ entry, isAdmin = false, pending = false, 
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const isPending = pending || Boolean(ptoRequest);
 
@@ -24,36 +25,19 @@ export default function UsePtoButton({ entry, isAdmin = false, pending = false, 
     queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
     queryClient.invalidateQueries({ queryKey: ["vacations"] });
     queryClient.invalidateQueries({ queryKey: ["allVacations"] });
-  };
-
-  const coverWithPto = async (hours) => {
-    await base44.entities.TimeEntry.update(entry.id, {
-      entry_type: "pto",
-      hours_worked: hours,
-      notes: `${entry.notes ? `${entry.notes} · ` : ""}Covered by PTO`
-    });
-    if (ptoRequest) {
-      await base44.entities.Vacation.update(ptoRequest.id, {
-        status: "approved",
-        use_pto: true,
-        pto_hours_used: hours
-      });
-    }
-    refresh();
-    toast({ title: "PTO request accepted", description: `${hours.toFixed(2)} PTO hours applied.` });
+    queryClient.invalidateQueries({ queryKey: ["employeeVacations"] });
   };
 
   const handleClick = async (e) => {
     e.stopPropagation();
-    if (isPending && isAdmin) {
+    if (isAdmin) {
+      setSaveError("");
       setDialogOpen(true);
       return;
     }
     setSaving(true);
     try {
-      if (isAdmin) {
-        await coverWithPto(Number(entry.hours_worked) || 0);
-      } else {
+      {
         await base44.entities.Vacation.create({
           employee_id: entry.employee_id,
           employee_name: entry.employee_name,
@@ -76,14 +60,24 @@ export default function UsePtoButton({ entry, isAdmin = false, pending = false, 
     }
   };
 
-  const handleAccept = async (hours) => {
+  const handleAccept = async ({ usePto, hours }) => {
     setSaving(true);
+    setSaveError("");
     try {
-      await coverWithPto(hours);
+      const { data } = await base44.functions.invoke("setTimeOffPto", {
+        entry_id: entry.id, use_pto: usePto, hours, request_id: ptoRequest?.id
+      });
+      if (data.error) throw new Error(data.error);
+      refresh();
       setDialogOpen(false);
+      window.base44NativeBridge?.haptics?.notification('success');
+      toast({ title: "PTO coverage saved", description: usePto ? `${hours.toFixed(2)} PTO hours for ${entry.date}.` : `${entry.date} is unpaid. No PTO used.` });
     } catch (err) {
-      console.error("Failed to accept PTO request:", err);
-      toast({ variant: "destructive", title: "Couldn't accept PTO request", description: err.message });
+      console.error("Failed to save PTO coverage:", err);
+      const message = err.response?.data?.error || err.message;
+      setSaveError(message);
+      window.base44NativeBridge?.haptics?.notification('error');
+      toast({ variant: "destructive", title: "Couldn't save PTO coverage", description: message });
     } finally {
       setSaving(false);
     }
@@ -107,13 +101,14 @@ export default function UsePtoButton({ entry, isAdmin = false, pending = false, 
         className={`h-7 text-xs gap-1 border-amber-300 text-amber-700 hover:bg-amber-50 ${className}`}
       >
         {isPending ? <Check className="w-3 h-3" /> : <Wallet className="w-3 h-3" />}
-        {isPending ? "Accept PTO" : "Use PTO"}
+        {entry.entry_type === "pto" ? "Edit PTO" : isPending ? "Accept PTO" : "Use PTO"}
       </Button>
       <AcceptPtoDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         entry={entry}
         saving={saving}
+        error={saveError}
         onConfirm={handleAccept}
       />
     </>
