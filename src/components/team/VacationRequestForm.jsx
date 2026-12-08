@@ -150,6 +150,19 @@ export default function VacationRequestForm({ employee, currentUser }) {
     [timeEntries, vacations, employee]
   );
 
+  // Days off taken without PTO — sick and days-off entries that were never converted to PTO.
+  const unpaidDaysOff = useMemo(
+    () => timeEntries
+      .filter(e => e.employee_id === employee?.id && (e.entry_type === "sick" || e.entry_type === "vacation"))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+      .map(e => ({
+        date: e.date,
+        hours: e.hours_worked || 0,
+        label: e.entry_type === "sick" ? "Sick day" : "Days off",
+      })),
+    [timeEntries, employee]
+  );
+
   const calculateVacationDays = (data = formData) => {
     if (!data.start_date || !data.end_date) return 0;
     const start = parseDate(data.start_date);
@@ -318,6 +331,21 @@ export default function VacationRequestForm({ employee, currentUser }) {
                   </span>
                 ))}
               </div>
+            </div>
+          )}
+          {unpaidDaysOff.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Days off without PTO</p>
+              <div className="flex flex-wrap gap-1.5">
+                {unpaidDaysOff.map(({ date, hours, label }) => (
+                  <span key={date} className="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                    {format(parseDate(date), "MMM d, yyyy")} · {label} · Unpaid{hours > 0 ? ` (${hours.toFixed(1)}h)` : ""}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500 mt-2">
+                {unpaidDaysOff.length} day{unpaidDaysOff.length !== 1 ? "s" : ""} off taken without using PTO.
+              </p>
             </div>
           )}
           {!pto.eligible && (
