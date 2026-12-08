@@ -37,9 +37,22 @@ export function ptoDayBreakdown(employee, timeEntries = [], vacations = []) {
 
   const byDate = new Map();
 
+  // What a logged PTO day was for, read off the entry's own note.
+  const labelFromNote = (notes = "") => {
+    if (/sick/i.test(notes)) return "Sick day";
+    if (/vacation/i.test(notes)) return "Vacation";
+    return "PTO";
+  };
+
   timeEntries
     .filter((e) => e.employee_id === employee.id && e.entry_type === "pto" && (e.hours_worked || 0) > 0)
-    .forEach((e) => byDate.set(e.date, (byDate.get(e.date) || 0) + e.hours_worked));
+    .forEach((e) => {
+      const existing = byDate.get(e.date);
+      byDate.set(e.date, {
+        hours: (existing?.hours || 0) + e.hours_worked,
+        label: existing?.label || labelFromNote(e.notes),
+      });
+    });
 
   (vacations || [])
     .filter((v) => v.employee_id === employee.id && v.status === "approved" && v.use_pto && (v.pto_hours_used || 0) > 0)
@@ -50,13 +63,18 @@ export function ptoDayBreakdown(employee, timeEntries = [], vacations = []) {
       const days = eachDayOfInterval({ start, end }).map((d) => format(d, "yyyy-MM-dd"));
       const perDay = v.pto_hours_used / days.length;
       days.forEach((date) => {
-        if (!byDate.has(date)) byDate.set(date, perDay);
+        if (!byDate.has(date)) {
+          byDate.set(date, {
+            hours: perDay,
+            label: v.request_type === "sick" ? "Sick day" : "Vacation",
+          });
+        }
       });
     });
 
   return [...byDate.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([date, hours]) => ({ date, hours }));
+    .map(([date, { hours, label }]) => ({ date, hours, label }));
 }
 
 /**
