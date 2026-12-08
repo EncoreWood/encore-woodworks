@@ -40,21 +40,22 @@ export default function ProductionHeader({
   const inlineActions = actions.slice(0, 2);
   const overflowActions = actions.slice(2);
 
-  const renderAction = (action) => {
+  const renderAction = (action, showLabel = false) => {
     const Icon = action.icon;
     return (
       <Button
         key={action.key}
         onClick={action.onClick}
         variant="outline"
-        size="icon"
+        size={showLabel ? "sm" : "icon"}
         title={action.label}
         aria-label={action.label}
-        className={`h-8 w-8 flex-shrink-0 ${action.className} ${
+        className={`h-8 flex-shrink-0 gap-1.5 ${showLabel ? "px-2.5" : "w-8 px-0"} ${action.className} ${
           action.highlight ? "animate-pulse ring-2 ring-amber-400" : ""
         }`}
       >
         {Icon ? <Icon className="w-4 h-4" /> : <span className="text-sm leading-none">{action.emoji}</span>}
+        {showLabel && <span className="whitespace-nowrap">{action.label}</span>}
       </Button>
     );
   };
@@ -77,11 +78,11 @@ export default function ProductionHeader({
         <StageStrip points={points} loading={loading} error={error} onOpen={onOpenPacing} />
 
         <div className="hidden items-center gap-1.5 lg:flex">
-          {actions.map(renderAction)}
+          {actions.map((action) => renderAction(action, true))}
         </div>
 
         <div className="flex items-center gap-1.5 lg:hidden">
-          {inlineActions.map(renderAction)}
+          {inlineActions.map((action) => renderAction(action))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
