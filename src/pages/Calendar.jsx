@@ -15,7 +15,6 @@ import {
   addMonths, addDays, isWithinInterval, startOfDay, differenceInCalendarDays
 } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +27,6 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import ProjectForm from "../components/projects/ProjectForm";
 import CalendarHeader from "@/components/calendar/CalendarHeader";
 import MonthGridView, { WeekGridView } from "@/components/calendar/MonthGridView";
@@ -37,8 +35,10 @@ import DayEventsList from "@/components/calendar/DayEventsList";
 import CalendarLegend from "@/components/calendar/CalendarLegend";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
+import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
+import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
 import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
-import { canViewManagerSchedules } from "@/lib/managerRoster";
+import { canViewManagerSchedules, myManagerIdentity } from "@/lib/managerRoster";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
@@ -82,6 +82,7 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showManagerTaskDialog, setShowManagerTaskDialog] = useState(false);
   const [addType, setAddType] = useState(null);
   const [formData, setFormData] = useState({});
   const [showProjectForm, setShowProjectForm] = useState(false);
@@ -135,6 +136,8 @@ export default function CalendarPage() {
   // The aggregate tab is offered to managers and admins; the backend function
   // re-checks the same rule before it returns any rows.
   const canSeeManagerSchedules = canViewManagerSchedules(currentUser, employees);
+  // The signed-in manager's own card, so "Add Task to My Schedule" always has a real owner.
+  const managerSelf = myManagerIdentity(currentUser, employees);
 
   const [showCleaningManager, setShowCleaningManager] = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false);
@@ -864,6 +867,8 @@ export default function CalendarPage() {
             section={section}
             onSection={setSection}
             canSeeManagers={canSeeManagerSchedules}
+            canAddManagerTask={!!managerSelf}
+            onAddManagerTask={() => setShowManagerTaskDialog(true)}
             heading={heading}
             view={view}
             onView={changeView}
@@ -945,173 +950,24 @@ export default function CalendarPage() {
             <RelatedScheduleSection section={section} onBack={() => setSection("calendar")} />
           )}
       {/* Add Dialog */}
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {addType === "presenter" && "Add Meeting Presenter"}
-                {addType === "designMeeting" && "Add Design Meeting"}
-                {addType === "task" && "Add Task"}
-                {addType === "bathroomCleaning" && "Add Bathroom Cleaning"}
-                {addType === "vacation" && "Add Vacation"}
-                {addType === "generalMeeting" && "Add General Meeting"}
-                {addType === "install" && "Schedule Install"}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="date">Date</Label>
-                <Input id="date" type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
-              </div>
+      <AddCalendarItemDialog
+        open={showAddDialog}
+        onOpenChange={setShowAddDialog}
+        addType={addType}
+        formData={formData}
+        setFormData={setFormData}
+        onSubmit={handleSubmitAdd}
+        employees={employees}
+        projects={projects}
+        contacts={contacts}
+      />
 
-              {addType === "presenter" && (
-                <>
-                  <div>
-                    <Label>Presenter Name</Label>
-                    <Select value={formData.presenter_name || ""} onValueChange={(v) => setFormData({ ...formData, presenter_name: v })}>
-                      <SelectTrigger><SelectValue placeholder="Select team member" /></SelectTrigger>
-                      <SelectContent>{employees.filter(e => !e.archived).map(e => <SelectItem key={e.id} value={e.full_name}>{e.full_name}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                  <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
-                </>
-              )}
-
-              {addType === "designMeeting" && (
-                <>
-                  <div>
-                    <Label>Client Name *</Label>
-                    <div className="flex gap-2">
-                      <Input value={formData.client_name || ""} onChange={(e) => setFormData({ ...formData, client_name: e.target.value })} placeholder="Enter client name" className="flex-1" />
-                      {contacts.length > 0 && (
-                        <Select value="" onValueChange={(id) => { const c = contacts.find(x => x.id === id); if (c) setFormData(p => ({ ...p, client_name: c.name })); }}>
-                          <SelectTrigger className="w-36"><SelectValue placeholder="From contacts" /></SelectTrigger>
-                          <SelectContent>{contacts.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                        </Select>
-                      )}
-                    </div>
-                  </div>
-                  <div><Label>Project Name</Label><Input value={formData.project_name || ""} onChange={(e) => setFormData({ ...formData, project_name: e.target.value })} placeholder="Enter project name" /></div>
-                  <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
-                  <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Meeting notes..." /></div>
-                </>
-              )}
-
-              {addType === "task" && (
-                <>
-                  <div><Label>Task *</Label><Input value={formData.task || ""} onChange={(e) => setFormData({ ...formData, task: e.target.value })} placeholder="Enter task description" /></div>
-                  <div><Label>Assign To</Label><Input value={formData.assignee || ""} onChange={(e) => setFormData({ ...formData, assignee: e.target.value })} placeholder="Person's name (optional)" /></div>
-                </>
-              )}
-
-              {addType === "generalMeeting" && (
-                <>
-                  <div><Label>Title *</Label><Input value={formData.title || ""} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Meeting title" /></div>
-                  <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
-                  <div><Label>Location</Label><Input value={formData.location || ""} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="e.g. Conference Room, Zoom" /></div>
-                  <div>
-                    <Label>Attendees</Label>
-                    <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50 max-h-40 overflow-y-auto">
-                      {employees.map(emp => {
-                        const selected = (formData.attendees || []).includes(emp.full_name);
-                        return (
-                          <button key={emp.id} type="button"
-                            onClick={() => {
-                              const cur = formData.attendees || [];
-                              setFormData({ ...formData, attendees: selected ? cur.filter(n => n !== emp.full_name) : [...cur, emp.full_name] });
-                            }}
-                            className={`px-2.5 py-1 rounded-full text-xs border transition-all ${selected ? "bg-rose-500 text-white border-rose-500" : "bg-white text-slate-600 border-slate-300 hover:border-rose-400"}`}
-                          >{emp.full_name}</button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div><Label>Notes / Agenda</Label><Textarea value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Agenda or meeting notes..." /></div>
-                </>
-              )}
-
-              {addType === "bathroomCleaning" && (
-                <>
-                  <div>
-                    <Label>Assign To *</Label>
-                    <div className="space-y-2 mt-2 max-h-48 overflow-y-auto">
-                      {employees.map((emp) => (
-                        <div key={emp.id} className="flex items-center gap-2">
-                          <Checkbox id={`c-${emp.id}`} checked={formData.assigned_to?.includes(emp.full_name) || false}
-                            onCheckedChange={(checked) => {
-                              const cur = formData.assigned_to || [];
-                              setFormData({ ...formData, assigned_to: checked ? [...cur, emp.full_name] : cur.filter(n => n !== emp.full_name) });
-                            }} />
-                          <Label htmlFor={`c-${emp.id}`} className="cursor-pointer font-normal">{emp.full_name}</Label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Additional notes..." /></div>
-                </>
-              )}
-
-              {addType === "vacation" && (
-                <>
-                  <div>
-                    <Label>Employee *</Label>
-                    <Select value={formData.employee_id || ""} onValueChange={(v) => setFormData({ ...formData, employee_id: v })}>
-                      <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
-                      <SelectContent>{employees.map(e => <SelectItem key={e.id} value={e.id}>{e.full_name}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                  <div><Label>Start Date *</Label><Input type="date" value={formData.start_date || ""} onChange={(e) => setFormData({ ...formData, start_date: e.target.value })} /></div>
-                  <div><Label>End Date *</Label><Input type="date" value={formData.end_date || ""} onChange={(e) => setFormData({ ...formData, end_date: e.target.value })} /></div>
-                  <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Vacation notes..." /></div>
-                </>
-              )}
-
-              {addType === "install" && (
-                <>
-                  <div>
-                    <Label>Project *</Label>
-                    <Select value={formData.project_id || ""} onValueChange={(v) => setFormData({ ...formData, project_id: v })}>
-                      <SelectTrigger><SelectValue placeholder="Select project" /></SelectTrigger>
-                      <SelectContent>{projects.filter(p => !p.archived).map(p => <SelectItem key={p.id} value={p.id}>{p.project_name}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                  <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
-                  <div>
-                    <Label>Crew</Label>
-                    <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50 max-h-40 overflow-y-auto">
-                      {employees.filter(emp => !emp.archived).map(emp => {
-                        const selected = (formData.crew || []).includes(emp.full_name);
-                        return (
-                          <button key={emp.id} type="button"
-                            onClick={() => {
-                              const cur = formData.crew || [];
-                              setFormData({ ...formData, crew: selected ? cur.filter(n => n !== emp.full_name) : [...cur, emp.full_name] });
-                            }}
-                            className={`px-2.5 py-1 rounded-full text-xs border transition-all ${selected ? "bg-orange-500 text-white border-orange-500" : "bg-white text-slate-600 border-slate-300 hover:border-orange-400"}`}
-                          >{emp.full_name}</button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Install notes..." /></div>
-                </>
-              )}
-
-              <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => setShowAddDialog(false)}>Cancel</Button>
-                <Button onClick={handleSubmitAdd} disabled={
-                  (addType === "presenter" && !formData.presenter_name) ||
-                  (addType === "designMeeting" && !formData.client_name) ||
-                  (addType === "task" && !formData.task) ||
-                  (addType === "bathroomCleaning" && (!formData.assigned_to || formData.assigned_to.length === 0)) ||
-                  (addType === "vacation" && (!formData.employee_id || !formData.start_date || !formData.end_date)) ||
-                  (addType === "generalMeeting" && !formData.title) ||
-                  (addType === "install" && !formData.project_id)
-                  }>Add</Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+      <ManagerTaskDialog
+        open={showManagerTaskDialog}
+        onOpenChange={setShowManagerTaskDialog}
+        owner={managerSelf}
+        defaultDate={selectedDate}
+      />
 
       <ProjectForm
         open={showProjectForm}

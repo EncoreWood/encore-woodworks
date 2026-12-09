@@ -1,11 +1,13 @@
-// One row of the aggregate: what it is (Event or Task), whose calendar it is on,
-// and the item itself. Owner and kind stay legible at iPad size.
+// One row of the aggregate: whose calendar it is on, the item itself, and which
+// record it came from. Both sources are tasks, so nothing here is called an event.
 export default function ManagerScheduleRow({ row, showOwner = true }) {
-  const isEvent = row.kind === "event";
+  const isCalendarTask = row.kind === "meeting_task";
   return (
     <div className="flex items-start gap-2 px-3 py-2">
       <span
-        className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${isEvent ? "bg-violet-500" : "bg-indigo-500"}`}
+        className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${
+          isCalendarTask ? "bg-purple-500" : "bg-indigo-500"
+        }`}
         aria-hidden="true"
       />
       <div className="min-w-0 flex-1">
@@ -18,10 +20,10 @@ export default function ManagerScheduleRow({ row, showOwner = true }) {
           )}
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              isEvent ? "bg-violet-100 text-violet-800" : "bg-indigo-100 text-indigo-800"
+              isCalendarTask ? "bg-purple-100 text-purple-800" : "bg-indigo-100 text-indigo-800"
             }`}
           >
-            {isEvent ? "Event" : "Task"}
+            {isCalendarTask ? "Calendar task" : "Task"}
           </span>
           {row.overdue && (
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">

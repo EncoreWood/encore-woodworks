@@ -2,9 +2,11 @@
 // in-app record becomes a dated row. Pure functions with no SDK access so the
 // backend function and its fixture tests share exactly one implementation.
 //
-// Sources are the records the app already writes from the Calendar's "+ Add":
-//   Event  <- MeetingTask.date        (dated entry on a person's calendar, owner = assignee)
-//   Task   <- Task.due_date           (assigned task with a due date, owner = assigned_to_email)
+// Both sources are task records the app already writes:
+//   Task        <- Task.due_date     (assigned task with a due date; owner = assigned_to_email / assigned_to)
+//   MeetingTask <- MeetingTask.date  (the Calendar's dated task entry; owner = assignee)
+// Encore has no owner-scoped event record: GeneralMeeting, DesignMeeting, InstallAppointment
+// and DeliveryAppointment carry no owner field, so they never reach a manager's own schedule.
 // Nothing is copied: every row points at the record it came from.
 
 // Encore's manager mapping: an active Employee card in the Management department.
@@ -89,14 +91,14 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
     const date = isoDay(entry.date);
     if (!isIsoDay(date)) return;
     add({
-      key: `event-${entry.id}`,
-      kind: "event",
+      key: `meeting-task-${entry.id}`,
+      kind: "meeting_task",
       id: entry.id,
       date,
       owner_name: owner.name,
       owner_email: owner.email,
       title: (entry.task || "Calendar entry").trim(),
-      detail: entry.source === "meeting" ? "From the morning meeting" : "",
+      detail: entry.source === "meeting" ? "Morning meeting" : "",
       overdue: !!today && date < today,
     });
   });

@@ -58,6 +58,8 @@ export default function CalendarHeader({
   section,
   onSection,
   canSeeManagers = false,
+  canAddManagerTask = false,
+  onAddManagerTask,
   heading,
   view,
   onView,
@@ -143,6 +145,21 @@ export default function CalendarHeader({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
+                {section === "managers" && canAddManagerTask && (
+                  <>
+                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
+                      My schedule
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={onAddManagerTask} className="text-xs">
+                      <Plus className="mr-2 h-4 w-4 text-amber-600" />
+                      Add Task to My Schedule
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
+                      Calendar items
+                    </DropdownMenuLabel>
+                  </>
+                )}
                 {ADD_ITEMS.map(({ type, label, Icon }) => (
                   <DropdownMenuItem key={type} onClick={() => onAdd(type)} className="text-xs">
                     <Icon className="mr-2 h-4 w-4" />

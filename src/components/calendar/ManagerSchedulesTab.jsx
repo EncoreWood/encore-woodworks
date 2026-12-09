@@ -45,7 +45,7 @@ export default function ManagerSchedulesTab() {
   const eventsForDay = (date) =>
     rowsForDay(date).map((row) => ({
       key: row.key,
-      kind: row.kind === "event" ? "managerEvent" : "managerTask",
+      kind: "managerTask",
       // With every manager shown, the owner rides along so two people's items
       // never read the same in a month cell.
       title: manager === "all" ? `${firstName(row.owner_name)} · ${row.title}` : row.title,
@@ -243,7 +243,7 @@ export default function ManagerSchedulesTab() {
         </div>
 
         <p className="mt-1.5 text-[11px] text-slate-500">
-          Read-only roll-up of each manager's own calendar. Add or change items from the Calendar tab.
+          Each manager's own dated tasks. Add one to your own schedule with Add → Add Task to My Schedule.
         </p>
       </div>
 
