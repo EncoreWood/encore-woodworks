@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format, addDays, startOfWeek, startOfMonth, endOfMonth, endOfWeek } from "date-fns";
 import { EVENT_LABEL, toneFor } from "./calendarTones";
 
@@ -32,7 +32,30 @@ const summarize = (events) => {
     .join(", ");
 };
 
-function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTitles, cellClass, onSelect, onDrop }) {
+// Width of one of the seven equal columns, measured on the grid itself — the month
+// grid can sit in a narrow split pane even on a wide screen, so the in-cell "Today"
+// badge is hidden by cell width rather than by viewport width.
+const BADGE_MIN_CELL_WIDTH = 64;
+
+function useColumnWidth(columns = 7) {
+  const ref = useRef(null);
+  const [cellWidth, setCellWidth] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setCellWidth(el.clientWidth / columns);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [columns]);
+
+  return [ref, cellWidth];
+}
+
+function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTitles, cellClass, showTodayBadge = true, onSelect, onDrop }) {
   const [dragOver, setDragOver] = useState(false);
   const shown = compact ? [] : events.slice(0, maxTitles);
   const hidden = events.length - shown.length;
@@ -68,12 +91,12 @@ function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTit
             }
           : undefined
       }
-      className={`cursor-pointer border border-slate-200 align-top p-0 ${bg} ${isOutside ? "opacity-50" : ""} ${
-        dragOver ? "ring-2 ring-inset ring-amber-600" : ""
-      }`}
+      className={`cursor-pointer border border-slate-200 align-top p-0 ${bg} ${
+        isOutside ? "opacity-50" : ""
+      } ${dragOver ? "ring-2 ring-inset ring-amber-600" : ""}`}
     >
-      <div className={`flex flex-col ${cellClass}`}>
-        <div className="flex items-center justify-between gap-1 px-1 pt-0.5">
+      <div className={`flex min-w-0 flex-col overflow-hidden ${cellClass}`}>
+        <div className="flex min-w-0 items-center justify-between gap-1 px-1 pt-0.5">
           <button
             type="button"
             onClick={(e) => {
@@ -82,17 +105,22 @@ function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTit
             }}
             aria-label={label}
             aria-pressed={isSelected}
-            className={`min-w-[22px] rounded px-1 text-left text-xs font-semibold hover:bg-white/70 ${
+            aria-current={isToday ? "date" : undefined}
+            className={`min-w-[22px] flex-shrink-0 rounded px-1 text-left text-xs font-semibold hover:bg-white/70 ${
               isToday ? "text-blue-700" : isSelected ? "text-amber-800" : "text-slate-700"
             }`}
           >
             {format(date, "d")}
           </button>
-          {isToday && <span className="text-[8px] font-bold uppercase tracking-wide text-blue-600">Today</span>}
+          {isToday && showTodayBadge && (
+            <span className="flex-shrink-0 whitespace-nowrap text-[8px] font-bold uppercase tracking-wide text-blue-600">
+              Today
+            </span>
+          )}
         </div>
 
         {compact ? (
-          <div className="flex flex-wrap items-center gap-0.5 px-1 pb-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5 overflow-hidden px-1 pb-1">
             {events.slice(0, 3).map((ev, i) => (
               <span key={i} className={`h-1.5 w-1.5 rounded-full ${toneFor(ev).dot}`} />
             ))}
@@ -166,37 +194,43 @@ export default function MonthGridView({
   cellClass = "h-[104px]",
   onDropOnDay,
 }) {
+  const [gridRef, cellWidth] = useColumnWidth(7);
+  const showTodayBadge = cellWidth >= BADGE_MIN_CELL_WIDTH;
+
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {months.map((monthDate, mi) => (
-        <div key={mi}>
+        <div key={mi} className="min-w-0">
           {months.length > 1 && (
             <h3 className="mb-2 text-sm font-bold text-slate-700">{format(monthDate, "MMMM yyyy")}</h3>
           )}
-          <table className="w-full table-fixed border-collapse">
-            <GridHead compact={compact} />
-            <tbody>
-              {buildWeeks(monthDate).map((week, wi) => (
-                <tr key={wi}>
-                  {week.map((date) => (
-                    <DayCell
-                      key={format(date, "yyyy-MM-dd")}
-                      date={date}
-                      events={eventsForDay(date)}
-                      isOutside={date.getMonth() !== monthDate.getMonth()}
-                      isToday={isSameDayDate(date, today)}
-                      isSelected={!!selectedDate && isSameDayDate(date, selectedDate)}
-                      compact={compact}
-                      maxTitles={maxTitles}
-                      cellClass={cellClass}
-                      onSelect={onSelectDate}
-                      onDrop={onDropOnDay}
-                    />
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div ref={mi === 0 ? gridRef : undefined} className="w-full min-w-0 overflow-hidden">
+            <table className="w-full table-fixed border-collapse">
+              <GridHead compact={compact} />
+              <tbody>
+                {buildWeeks(monthDate).map((week, wi) => (
+                  <tr key={wi}>
+                    {week.map((date) => (
+                      <DayCell
+                        key={format(date, "yyyy-MM-dd")}
+                        date={date}
+                        events={eventsForDay(date)}
+                        isOutside={date.getMonth() !== monthDate.getMonth()}
+                        isToday={isSameDayDate(date, today)}
+                        isSelected={!!selectedDate && isSameDayDate(date, selectedDate)}
+                        compact={compact}
+                        maxTitles={maxTitles}
+                        cellClass={cellClass}
+                        showTodayBadge={showTodayBadge}
+                        onSelect={onSelectDate}
+                        onDrop={onDropOnDay}
+                      />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ))}
     </div>
@@ -216,29 +250,35 @@ export function WeekGridView({
   onDropOnDay,
 }) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const [gridRef, cellWidth] = useColumnWidth(7);
+  const showTodayBadge = cellWidth >= BADGE_MIN_CELL_WIDTH;
+
   return (
-    <table className="w-full table-fixed border-collapse">
-      <GridHead compact={compact} />
-      <tbody>
-        <tr>
-          {week.map((date) => (
-            <DayCell
-              key={format(date, "yyyy-MM-dd")}
-              date={date}
-              events={eventsForDay(date)}
-              isOutside={false}
-              isToday={isSameDayDate(date, today)}
-              isSelected={!!selectedDate && isSameDayDate(date, selectedDate)}
-              compact={compact}
-              maxTitles={maxTitles}
-              cellClass={cellClass}
-              onSelect={onSelectDate}
-              onDrop={onDropOnDay}
-            />
-          ))}
-        </tr>
-      </tbody>
-    </table>
+    <div ref={gridRef} className="w-full min-w-0 overflow-hidden">
+      <table className="w-full table-fixed border-collapse">
+        <GridHead compact={compact} />
+        <tbody>
+          <tr>
+            {week.map((date) => (
+              <DayCell
+                key={format(date, "yyyy-MM-dd")}
+                date={date}
+                events={eventsForDay(date)}
+                isOutside={false}
+                isToday={isSameDayDate(date, today)}
+                isSelected={!!selectedDate && isSameDayDate(date, selectedDate)}
+                compact={compact}
+                maxTitles={maxTitles}
+                cellClass={cellClass}
+                showTodayBadge={showTodayBadge}
+                onSelect={onSelectDate}
+                onDrop={onDropOnDay}
+              />
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
