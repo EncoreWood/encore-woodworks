@@ -12,6 +12,7 @@ export default function MonthDayAgenda({
   itemNoun = "event",
   emptyHint,
   readOnly = true,
+  footnote,
   onOpenEvent,
   onAddForDay,
 }) {
@@ -107,7 +108,10 @@ export default function MonthDayAgenda({
       )}
 
       <p className="px-3 pb-2 pt-1.5 text-[10px] text-slate-400">
-        {readOnly ? "Read-only preview. Open a row for its details." : "Sample data. Open a row to edit it."}
+        {footnote ||
+          (readOnly
+            ? "Read-only preview. Open a row for its details."
+            : "Sample data. Open a row to edit it.")}
       </p>
     </section>
   );
