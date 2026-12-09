@@ -42,7 +42,7 @@ import {
   sortDayEvents,
   toCalendarEvent,
 } from "@/lib/googleCalendarOverlay";
-import { matchesFilters } from "@/components/calendar/calendarFilters";
+import { matchesDayFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import { useManagerSchedules } from "../components/calendar/useManagerSchedules";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
@@ -615,6 +615,23 @@ export default function CalendarPage() {
 
   const { start: monthStart, end: monthEnd } = rangeFor(view, currentMonth);
 
+  // The dates on screen, in words, so the Google overlay can say how many of its
+  // events landed in exactly this range ("0 Google events for December 2026").
+  const googleRangeLabel = (() => {
+    switch (view) {
+      case "week":
+        return `${format(startOfWeek(currentMonth), "MMM d")} – ${format(endOfWeek(currentMonth), "MMM d, yyyy")}`;
+      case "3months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 2), "MMM yyyy")}`;
+      case "6months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 5), "MMM yyyy")}`;
+      case "year":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 11), "MMM yyyy")}`;
+      default:
+        return format(currentMonth, "MMMM yyyy");
+    }
+  })();
+
   // Read-only Google overlay for the signed-in person only: it never touches
   // Manager Schedules, shared views or the portal.
   // The window follows the visible grid (whole weeks) so leading and trailing
@@ -974,7 +991,9 @@ export default function CalendarPage() {
       : [];
 
     const merged = [...encore, ...scheduled, ...(overlay.length ? overlay.map(toCalendarEvent) : [])];
-    return merged.filter((ev) => matchesFilters(ev, filters)).sort(sortDayEvents);
+    // Google entries are governed by their own switch, so an Encore type filter
+    // never hides them (and they never leak into the Encore types).
+    return merged.filter((ev) => matchesDayFilters(ev, filters)).sort(sortDayEvents);
   };
 
   // --- View data ---
@@ -1437,6 +1456,7 @@ export default function CalendarPage() {
         open={showGoogleDialog}
         onOpenChange={setShowGoogleDialog}
         overlay={google}
+        rangeLabel={googleRangeLabel}
       />
 
       <GoogleEventDialog event={googleDetail} onOpenChange={(open) => { if (!open) setGoogleDetail(null); }} />
