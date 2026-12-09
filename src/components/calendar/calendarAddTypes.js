@@ -27,3 +27,15 @@ export const ADD_ITEMS = [
 
 // Exactly the types the item dialog can actually write.
 export const DIALOG_ADD_TYPES = ADD_ITEMS.filter((item) => item.inItemDialog);
+
+// Types that deliberately have no repeat, and the reason shown in the dialog.
+// Each one either feeds payroll / PTO, another shop schedule or the Google
+// Calendar sync, so repeating it from the calendar alone would be a lie.
+export const REPEAT_UNAVAILABLE = {
+  presenter: "The meeting presenter belongs to the Morning Meeting, not to a repeating series.",
+  designMeeting: "Design meetings are tied to a project and synced to Google Calendar.",
+  install: "Installs follow the project's own install dates.",
+  bathroomCleaning: "Cleaning follows the shop's cleaning rotation.",
+  vacation: "Time off is tracked against PTO and payroll, so it can't repeat.",
+  holiday: "Paid holiday hours are calculated per holiday.",
+};

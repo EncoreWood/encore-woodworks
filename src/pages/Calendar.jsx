@@ -59,6 +59,13 @@ import ModernCalendarView from "@/components/calendar/modern/ModernCalendarView"
 import ModernEventDetailsDialog from "@/components/calendar/modern/ModernEventDetailsDialog";
 import { parseDateKey, rangeTitle } from "@/components/calendar-tester/testerData";
 import { jobNameForRecord } from "@/lib/calendarJobLink";
+import {
+  occurrenceFor,
+  taskCompletedOn,
+  toggledCompletionDates,
+  validateRepeat,
+  withSkippedOccurrence,
+} from "@/lib/calendarRepeats";
 
 const statusConfig = {
   inquiry:           { label: "Inquiry",        short: "INQ",  color: "bg-slate-700" },
@@ -303,6 +310,15 @@ export default function CalendarPage() {
     } else {
       const invitees = form.invitees || [];
       const alreadyInvited = item.raw.invitee_emails || [];
+      const { rule, error } = validateRepeat(form.recurrence, form.date);
+      if (error) return;
+      // Turning repeats off clears the rule; a record that never had one is left
+      // without the field at all.
+      const recurrencePatch = rule
+        ? { recurrence: rule }
+        : item.raw.recurrence
+          ? { recurrence: null }
+          : {};
       await base44.entities.GeneralMeeting.update(item.raw.id, {
         title: form.title.trim(),
         date: form.date,
@@ -310,6 +326,7 @@ export default function CalendarPage() {
         description: form.description || "",
         attendees: invitees.map((i) => i.name),
         invitee_emails: invitees.map((i) => i.email),
+        ...recurrencePatch,
         ...(item.raw.kind === "event" ? {} : { location: form.location || "" }),
       });
       // Only people added on this edit get a new bell notice.
@@ -330,6 +347,30 @@ export default function CalendarPage() {
       queryClient.invalidateQueries({ queryKey: ["generalMeetings"] });
     }
     setEditingItem(null);
+  };
+
+  // Checking one repeated date of a task writes only that date — the record's own
+  // completed flag, and every other date in the series, stay untouched.
+  const toggleOccurrenceTask = async (task, dateKey) => {
+    if (!task?.id || !dateKey) return;
+    await base44.entities.MeetingTask.update(task.id, {
+      repeat_completed_dates: toggledCompletionDates(task, dateKey),
+    });
+    queryClient.invalidateQueries({ queryKey: ["tasks"] });
+  };
+
+  // "Skip this occurrence" removes one date from a series. The record, its own
+  // date and its invites are untouched, and no notice is sent.
+  const handleSkipOccurrence = async (item) => {
+    const record = item?.raw;
+    const dateKey = item?.occurrenceDate;
+    if (item?.kind !== "generalMeeting" || !record?.id || !dateKey) return;
+    await base44.entities.GeneralMeeting.update(record.id, {
+      repeat_exceptions: withSkippedOccurrence(record, dateKey),
+    });
+    queryClient.invalidateQueries({ queryKey: ["generalMeetings"] });
+    setEditingItem(null);
+    setModernDetail(null);
   };
 
   const handleDeleteCalendarItem = (item) => {
@@ -532,7 +573,9 @@ export default function CalendarPage() {
       const employee = employees.find(e => e.id === formData.employee_id);
       createVacationMutation.mutate({ employee_id: formData.employee_id, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
     } else if (addType === "event" && formData.title && formData.date) {
-      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, attendees: (formData.invitees || []).map(i => i.name), invitees: formData.invitees || [], kind: "event" });
+      const { rule, error } = validateRepeat(formData.recurrence, formData.date);
+      if (error) return;
+      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, attendees: (formData.invitees || []).map(i => i.name), invitees: formData.invitees || [], kind: "event", ...(rule ? { recurrence: rule } : {}) });
     } else if (addType === "holiday" && formData.name && formData.date) {
       const isPaid = formData.is_paid !== false;
       createHolidayMutation.mutate({
@@ -544,9 +587,13 @@ export default function CalendarPage() {
         notes: formData.notes || undefined,
       });
     } else if (addType === "generalMeeting" && formData.title && formData.date) {
-      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, location: formData.location || undefined, attendees: formData.attendees || [] });
+      const { rule, error } = validateRepeat(formData.recurrence, formData.date);
+      if (error) return;
+      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, location: formData.location || undefined, attendees: formData.attendees || [], ...(rule ? { recurrence: rule } : {}) });
     } else if (addType === "task" && formData.task) {
-      createTaskMutation.mutate({ task: formData.task, date: formData.date, assignee: formData.assignee || undefined, completed: false });
+      const { rule, error } = validateRepeat(formData.recurrence, formData.date);
+      if (error) return;
+      createTaskMutation.mutate({ task: formData.task, date: formData.date, assignee: formData.assignee || undefined, completed: false, ...(rule ? { recurrence: rule } : {}) });
       setShowAddDialog(false); setFormData({});
     } else if (addType === "install" && formData.project_id) {
       const p = projects.find(x => x.id === formData.project_id);
@@ -579,10 +626,30 @@ export default function CalendarPage() {
   // --- Data helpers ---
   const getPresenterForDate = (date) => presenters.find(p => p.date === format(date, "yyyy-MM-dd"));
   const getDesignMeetingsForDate = (date) => designMeetings.filter(m => m.date === format(date, "yyyy-MM-dd"));
-  const getTasksForDate = (date) => tasks.filter(t => t.date === format(date, "yyyy-MM-dd"));
+  // Dated tasks: the record's own date, plus the dates its optional repeat rule
+  // lands on. A repeated date is a projection of this one record — never a copy.
+  const getTasksForDate = (date) => {
+    const dateKey = format(date, "yyyy-MM-dd");
+    return tasks
+      .map((t) => {
+        const occurrence = occurrenceFor(t, dateKey);
+        return occurrence ? { record: t, occurrence } : null;
+      })
+      .filter(Boolean);
+  };
   const getInstallsForDate = (date) => installAppointments.filter(a => a.date === format(date, "yyyy-MM-dd") && a.status !== "cancelled" && a.status !== "completed");
   const getDeliveriesForDate = (date) => deliveryAppointments.filter(a => a.date === format(date, "yyyy-MM-dd") && a.status !== "cancelled" && a.status !== "delivered");
-  const getGeneralMeetingsForDate = (date) => generalMeetings.filter(m => m.date === format(date, "yyyy-MM-dd"));
+  // Meetings and events: the record's own date, plus the dates its optional
+  // repeat rule lands on (minus any date the owner skipped).
+  const getGeneralMeetingsForDate = (date) => {
+    const dateKey = format(date, "yyyy-MM-dd");
+    return generalMeetings
+      .map((m) => {
+        const occurrence = occurrenceFor(m, dateKey);
+        return occurrence ? { record: m, occurrence } : null;
+      })
+      .filter(Boolean);
+  };
   const getAssignedTasksForDate = (date) => {
     const dateStr = format(date, "yyyy-MM-dd");
     const isAdmin = currentUser?.role === "admin";
@@ -795,6 +862,7 @@ export default function CalendarPage() {
   // filter semantics and weekend rules stay exactly as they were.
   const buildDayEvents = (date) => {
     const out = [];
+    const dateKey = format(date, "yyyy-MM-dd");
     const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
     const presenter = getPresenterForDate(date);
@@ -873,9 +941,11 @@ export default function CalendarPage() {
       })
     );
 
-    getGeneralMeetingsForDate(date).forEach((m) =>
+    getGeneralMeetingsForDate(date).forEach(({ record: m, occurrence }) =>
       out.push({
-        key: `general-${m.id}`,
+        // A repeated date gets its own stable id (series + date) so it can never
+        // be mistaken for the record itself by an old one-off handler.
+        key: occurrence.isAnchor ? `general-${m.id}` : `general-${m.id}-${dateKey}`,
         kind: "generalMeeting",
         filterKeys: ["meetings"],
         category: m.kind === "event" ? "Event" : "General meeting",
@@ -883,6 +953,8 @@ export default function CalendarPage() {
         details: [m.location, m.description, m.attendees?.length ? `Attendees: ${m.attendees.join(", ")}` : null],
         time: m.time ? clockLabel(m.time) : null,
         timeMinutes: m.time ? clockMinutes(m.time) : null,
+        occurrenceDate: occurrence.isAnchor ? null : dateKey,
+        isOccurrence: !occurrence.isAnchor,
         raw: m,
       })
     );
@@ -919,14 +991,17 @@ export default function CalendarPage() {
       })
     );
 
-    getTasksForDate(date).forEach((t) =>
+    getTasksForDate(date).forEach(({ record: t, occurrence }) =>
       out.push({
-        key: `task-${t.id}`,
+        key: occurrence.isAnchor ? `task-${t.id}` : `task-${t.id}-${dateKey}`,
         kind: "task",
         filterKeys: ["tasks"],
         category: "Task",
         title: t.task || "Task",
-        completed: !!t.completed,
+        // Checking a repeated date belongs to that date only.
+        completed: occurrence.isAnchor ? !!t.completed : taskCompletedOn(t, dateKey),
+        occurrenceDate: occurrence.isAnchor ? null : dateKey,
+        isOccurrence: !occurrence.isAnchor,
         raw: t,
       })
     );
@@ -1156,8 +1231,11 @@ export default function CalendarPage() {
       setEditingSchedule({ ...cs, _subSlot: slot });
       setShowCleaningManager(true);
     },
+    // A repeated date is a projection: it can never reach a record's own delete.
+    toggleOccurrenceTask,
+    skipOccurrence: handleSkipOccurrence,
     editItem: (ev) => setEditingItem(ev),
-    deleteItem: handleDeleteCalendarItem,
+    deleteItem: (ev) => { if (ev?.isOccurrence) return; handleDeleteCalendarItem(ev); },
     // Read-only Google rows: a small detail card, never an edit.
     openGoogleEvent: (ev) => setGoogleDetail(ev),
   };
@@ -1387,6 +1465,7 @@ export default function CalendarPage() {
         onOpenChange={(open) => { if (!open) setEditingItem(null); }}
         onSave={handleSaveCalendarItem}
         onDelete={handleDeleteCalendarItem}
+        onSkipOccurrence={handleSkipOccurrence}
       />
 
       <ModernEventDetailsDialog

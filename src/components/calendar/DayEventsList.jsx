@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, Pencil, X } from "lucide-react";
+import { CalendarX, CheckCircle2, Pencil, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toneFor } from "./calendarTones";
 
@@ -19,6 +19,11 @@ function RowBody({ ev }) {
         <span className={`h-2 w-2 flex-shrink-0 rounded-full ${tone.dot}`} />
         <span className="truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">{ev.category}</span>
         {ev.completed && <CheckCircle2 className="h-3 w-3 flex-shrink-0 text-emerald-500" />}
+        {ev.isOccurrence && (
+          <span className="flex-shrink-0 rounded bg-slate-100 px-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+            Repeats
+          </span>
+        )}
       </div>
       <p
         className={`text-sm font-semibold leading-snug break-words ${
@@ -39,10 +44,15 @@ function RowBody({ ev }) {
 
 function RowActions({ ev, actions }) {
   if (ev.kind === "task") {
+    // A repeated date is checked off on its own; the series is never completed.
+    const onToggle = ev.isOccurrence
+      ? () => actions.toggleOccurrenceTask?.(ev.raw, ev.occurrenceDate)
+      : () => actions.toggleMeetingTask(ev.raw);
     return (
       <Checkbox
         checked={!!ev.completed}
-        onCheckedChange={() => actions.toggleMeetingTask(ev.raw)}
+        onCheckedChange={onToggle}
+        disabled={ev.isOccurrence && !actions.toggleOccurrenceTask}
         aria-label={`Mark "${ev.title}" ${ev.completed ? "not complete" : "complete"}`}
         className="mt-1 data-[state=checked]:bg-purple-600"
       />
@@ -87,6 +97,32 @@ function RowActions({ ev, actions }) {
     );
   }
   if (ev.kind === "generalMeeting" || ev.kind === "holiday") {
+    // A repeated date edits the series or drops just itself — it can never delete
+    // the record behind the series.
+    if (ev.isOccurrence) {
+      return (
+        <div className="flex flex-shrink-0 items-center">
+          <button
+            type="button"
+            onClick={() => actions.editItem(ev)}
+            aria-label={`Edit the series for ${ev.title}`}
+            title="Edit series"
+            className="mt-0.5 rounded p-1 text-slate-300 hover:text-slate-700"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.skipOccurrence?.(ev)}
+            aria-label={`Skip ${ev.title} on this date`}
+            title="Skip this occurrence"
+            className="mt-0.5 rounded p-1 text-amber-400 hover:text-amber-600"
+          >
+            <CalendarX className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="flex flex-shrink-0 items-center">
         <button
