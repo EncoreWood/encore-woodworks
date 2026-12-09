@@ -16,6 +16,8 @@ export const EVENT_TONE = {
   vacation: { dot: "bg-pink-500" },
   birthday: { dot: "bg-pink-400" },
   presenter: { dot: "bg-blue-600" },
+  // Manager Schedules roll-up: a manager's own dated task (both record types are tasks).
+  managerTask: { dot: "bg-indigo-500" },
 };
 
 export const toneFor = (ev) => EVENT_TONE[ev.overdue ? "overdue" : ev.kind] || EVENT_TONE.project;
@@ -37,6 +39,7 @@ export const EVENT_LABEL = {
   vacation: "time off",
   birthday: "birthday",
   presenter: "presenter",
+  managerTask: "manager task",
 };
 
 export const EVENT_LEGEND = [
