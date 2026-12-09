@@ -956,6 +956,7 @@ export default function CalendarPage() {
               onAddTask={canAddManagerTask ? () => setShowManagerTaskDialog(true) : undefined}
               managerName={managerSelf?.name || null}
               canManageAll={currentUser?.role === "admin"}
+              currentUser={currentUser}
             />
           ) : (
             <RelatedScheduleSection section={section} onBack={() => setSection("calendar")} />

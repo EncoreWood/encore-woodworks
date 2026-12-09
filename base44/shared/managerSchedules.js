@@ -82,6 +82,7 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
       owner_name: owner.name,
       owner_email: owner.email,
       title: (task.title || "Task").trim(),
+      notes: (task.description || task.notes || "").trim(),
       detail: [task.project_name, task.priority ? `${task.priority} priority` : null]
         .filter(Boolean)
         .join(" · "),
@@ -104,6 +105,7 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
       owner_name: owner.name,
       owner_email: owner.email,
       title: (entry.task || "Calendar entry").trim(),
+      notes: "",
       detail: entry.source === "meeting" ? "Morning meeting" : "",
       overdue: !!today && date < today,
     });

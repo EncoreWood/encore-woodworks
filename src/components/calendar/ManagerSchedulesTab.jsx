@@ -30,7 +30,13 @@ const firstName = (name) => (name || "").split(" ")[0];
  * task on another manager's schedule. Nothing here is copied or entered twice:
  * every row points at the real Task or calendar entry.
  */
-export default function ManagerSchedulesTab({ onSelectDay, onAddTask, managerName, canManageAll = false }) {
+export default function ManagerSchedulesTab({
+  onSelectDay,
+  onAddTask,
+  managerName,
+  canManageAll = false,
+  currentUser,
+}) {
   const tier = useViewportTier();
   const isPhone = tier === "narrow";
   const [view, setView] = useState(isPhone ? "agenda" : "month");
@@ -153,6 +159,7 @@ export default function ManagerSchedulesTab({ onSelectDay, onAddTask, managerNam
       onDragEndRow={() => setDragRow(null)}
       onAddTask={onAddTask}
       canEditRow={canEditRow}
+      currentUser={currentUser}
     />
   );
 
