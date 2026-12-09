@@ -1365,6 +1365,7 @@ export default function CalendarPage() {
         open={showAddDialog}
         onOpenChange={setShowAddDialog}
         addType={addType}
+        onTypeChange={setAddType}
         formData={formData}
         setFormData={setFormData}
         onSubmit={handleSubmitAdd}

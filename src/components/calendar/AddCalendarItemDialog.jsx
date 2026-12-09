@@ -5,18 +5,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useEffect, useRef } from "react";
 import { holidaySummary } from "@/lib/holidayRange";
+import { DIALOG_ADD_TYPES } from "./calendarAddTypes";
 
 // Radix selects cannot carry an empty-string item, so "Unassigned" is a sentinel
 // that maps back to the empty MeetingTask.assignee the schema already allows.
 const UNASSIGNED = "__unassigned__";
 
-// The Calendar's existing "+ Add" dialog, moved out of the page unchanged.
-// Every field writes the same record it wrote before; nothing here is new.
+// The Calendar's existing "+ Add" dialog. The type selector only chooses which of
+// these existing blocks and writers is used; every field still writes the same
+// record it wrote before, and switching type saves nothing.
 export default function AddCalendarItemDialog({
   open,
   onOpenChange,
   addType,
+  onTypeChange,
   formData,
   setFormData,
   onSubmit,
@@ -24,6 +28,29 @@ export default function AddCalendarItemDialog({
   projects = [],
   contacts = [],
 }) {
+  // Each type keeps its own unsaved draft, so switching back never loses typing
+  // and never carries one type's fields (invites, pay fields) into another.
+  const drafts = useRef({});
+
+  useEffect(() => {
+    if (open) drafts.current = {};
+  }, [open]);
+
+  const handleTypeChange = (next) => {
+    if (!next || next === addType) return;
+    drafts.current[addType] = formData;
+    const saved = drafts.current[next] || {};
+    // The day picked on the calendar follows the switch.
+    const nextDraft = { ...saved, date: formData.date ?? saved.date };
+    // A day off is stored as its own range, so it opens on the day picked.
+    if (next === "vacation") {
+      nextDraft.start_date = nextDraft.start_date || nextDraft.date || "";
+      nextDraft.end_date = nextDraft.end_date || nextDraft.date || "";
+    }
+    setFormData(nextDraft);
+    onTypeChange?.(next);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -42,9 +69,31 @@ export default function AddCalendarItemDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label htmlFor="date">Date</Label>
-            <Input id="date" type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
+            <Label htmlFor="add-type">Type</Label>
+            <Select value={addType || "event"} onValueChange={handleTypeChange}>
+              <SelectTrigger id="add-type" className="h-10">
+                <SelectValue placeholder="Choose a type" />
+              </SelectTrigger>
+              <SelectContent>
+                {DIALOG_ADD_TYPES.map(({ type, label, Icon }) => (
+                  <SelectItem key={type} value={type}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4 text-slate-500" />
+                      {label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+
+          {/* A day off carries its own start/end range, so it has no common date. */}
+          {addType !== "vacation" && (
+            <div>
+              <Label htmlFor="date">{addType === "task" ? "Due date" : addType === "holiday" ? "First day" : "Date"}</Label>
+              <Input id="date" type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
+            </div>
+          )}
 
           {addType === "event" && (
             <>

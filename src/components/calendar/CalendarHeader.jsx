@@ -8,25 +8,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Briefcase,
   Calendar as CalendarIcon,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Hammer,
   LayoutList,
   PanelLeft,
   Plus,
   Sparkles,
-  Star,
-  User,
-  Users,
   X,
 } from "lucide-react";
 import CalendarFiltersMenu from "./CalendarFiltersMenu";
 import { filterLabel } from "./calendarFilters";
+import { ADD_ITEMS } from "./calendarAddTypes";
 
 const VIEWS = [
   { id: "agenda", label: "Agenda" },
@@ -42,20 +37,6 @@ const SECTIONS = [
   { id: "design", label: "Design Meetings" },
   { id: "install", label: "Installs" },
   { id: "delivery", label: "Deliveries" },
-];
-
-// The existing Add menu, in its existing order.
-const ADD_ITEMS = [
-  { type: "event", label: "Event", Icon: CalendarIcon },
-  { type: "presenter", label: "Meeting Presenter", Icon: User },
-  { type: "task", label: "Task", Icon: CheckCircle2 },
-  { type: "project", label: "New Project", Icon: Briefcase },
-  { type: "install", label: "Install", Icon: Hammer },
-  { type: "designMeeting", label: "Design Meeting", Icon: Users },
-  { type: "bathroomCleaning", label: "Bathroom Cleaning", Icon: Sparkles },
-  { type: "vacation", label: "Vacation", Icon: CalendarIcon },
-  { type: "holiday", label: "Holiday", Icon: Star },
-  { type: "generalMeeting", label: "General Meeting", Icon: CalendarIcon },
 ];
 
 export default function CalendarHeader({
