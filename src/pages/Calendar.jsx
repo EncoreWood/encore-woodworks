@@ -198,7 +198,10 @@ export default function CalendarPage() {
   const createGeneralMeetingMutation = useMutation({
     mutationFn: async (data) => {
       const { invitees = [], ...payload } = data;
-      const record = await base44.entities.GeneralMeeting.create(payload);
+      const record = await base44.entities.GeneralMeeting.create({
+        ...payload,
+        invitee_emails: invitees.map((i) => i.email),
+      });
       // Everyone invited to an event gets a notice in their bell.
       await Promise.all(invitees.map((i) =>
         base44.entities.Notification.create({
@@ -239,13 +242,32 @@ export default function CalendarPage() {
       });
       queryClient.invalidateQueries({ queryKey: ["companyHolidays"] });
     } else {
+      const invitees = form.invitees || [];
+      const alreadyInvited = item.raw.invitee_emails || [];
       await base44.entities.GeneralMeeting.update(item.raw.id, {
         title: form.title.trim(),
         date: form.date,
         time: form.time || "",
         description: form.description || "",
+        attendees: invitees.map((i) => i.name),
+        invitee_emails: invitees.map((i) => i.email),
         ...(item.raw.kind === "event" ? {} : { location: form.location || "" }),
       });
+      // Only people added on this edit get a new bell notice.
+      await Promise.all(
+        invitees
+          .filter((i) => !alreadyInvited.includes(i.email))
+          .map((i) =>
+            base44.entities.Notification.create({
+              user_email: i.email,
+              title: `Invited: ${form.title.trim()}`,
+              message: [form.date, form.time, form.location].filter(Boolean).join(" · "),
+              kind: "event_invite",
+              page: "Calendar",
+              date: form.date,
+            }).catch(() => null)
+          )
+      );
       queryClient.invalidateQueries({ queryKey: ["generalMeetings"] });
     }
     setEditingItem(null);
@@ -1110,6 +1132,7 @@ export default function CalendarPage() {
 
       <EditCalendarItemDialog
         item={editingItem}
+        employees={employees}
         onOpenChange={(open) => { if (!open) setEditingItem(null); }}
         onSave={handleSaveCalendarItem}
         onDelete={handleDeleteCalendarItem}

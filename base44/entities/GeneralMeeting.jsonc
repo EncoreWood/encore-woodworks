@@ -26,6 +26,13 @@
       },
       "description": "List of attendees"
     },
+    "invitee_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails of the team members invited to this event or meeting, so new invites can be spotted when it is edited"
+    },
     "location": {
       "type": "string",
       "description": "Meeting location"
