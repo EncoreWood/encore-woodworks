@@ -133,6 +133,21 @@ export default function DayEventsList({ events, actions }) {
           </>
         );
 
+        // Google overlay rows are read-only: no checkbox, no edit, no navigation.
+        if (ev.kind === "google") {
+          return (
+            <li key={ev.key}>
+              <button
+                type="button"
+                onClick={() => actions?.openGoogleEvent?.(ev)}
+                className="flex w-full gap-2 px-3 py-2.5 text-left hover:bg-slate-50"
+              >
+                {inner}
+              </button>
+            </li>
+          );
+        }
+
         return ev.to ? (
           <li key={ev.key}>
             <Link to={ev.to} className="flex gap-2 px-3 py-2.5 hover:bg-slate-50">

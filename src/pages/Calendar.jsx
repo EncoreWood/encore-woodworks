@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   format, isSameDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  addMonths, addDays, isWithinInterval, startOfDay, differenceInCalendarDays
+  addMonths, addDays, isWithinInterval, startOfDay, endOfDay, differenceInCalendarDays
 } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,15 @@ import MonthGridView, { WeekGridView } from "@/components/calendar/MonthGridView
 import AgendaList from "@/components/calendar/AgendaList";
 import DayEventsList from "@/components/calendar/DayEventsList";
 import CalendarLegend from "@/components/calendar/CalendarLegend";
+import GoogleCalendarDialog from "@/components/calendar/GoogleCalendarDialog";
+import GoogleEventDialog from "@/components/calendar/GoogleEventDialog";
+import useGoogleCalendarOverlay from "@/hooks/useGoogleCalendarOverlay";
+import { useAuth } from "@/lib/AuthContext";
+import {
+  shouldShowGoogleControl,
+  sortDayEvents,
+  toCalendarEvent,
+} from "@/lib/googleCalendarOverlay";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
@@ -74,6 +83,18 @@ const clockMinutes = (t) => {
   return h * 60 + (isNaN(m) ? 0 : m);
 };
 
+// The date window each calendar view covers. Pure, so the Google overlay asks
+// for exactly the same visible range the Encore calendar is showing.
+const rangeFor = (viewName, month) => {
+  switch (viewName) {
+    case "week": return { start: startOfWeek(month), end: endOfWeek(month) };
+    case "3months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 2)) };
+    case "6months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 5)) };
+    case "year": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 11)) };
+    default: return { start: startOfMonth(month), end: endOfMonth(month) };
+  }
+};
+
 const isProjectOverdue = (project) => {
   if (!project.estimated_completion) return false;
   if (project.status === "completed") return false;
@@ -92,6 +113,8 @@ export default function CalendarPage() {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [newTask, setNewTask] = useState("");
+  const [showGoogleDialog, setShowGoogleDialog] = useState(false);
+  const [googleDetail, setGoogleDetail] = useState(null);
   // Multi-select event-type filters. An empty set shows everything, which is the
   // same default the old single "All Events" filter had.
   const [filters, setFilters] = useState(() => new Set());
@@ -142,6 +165,10 @@ export default function CalendarPage() {
 
   const [currentUser, setCurrentUser] = useState(null);
   useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
+
+  // The signed-in identity from the app's auth context, used only to decide
+  // whether a Google control is drawn. The server re-checks its own allowlist.
+  const { user: authUser } = useAuth();
 
   // The aggregate tab is offered to managers and admins; the backend function
   // re-checks the same rule before it returns any rows.
@@ -582,16 +609,17 @@ export default function CalendarPage() {
   const todayNextActions = projects.filter(p => p.next_action_due && isSameDay(parseLocalDate(p.next_action_due), TODAY) && !todayActiveProjects.find(a => a.id === p.id));
   const next7Days = Array.from({ length: 7 }, (_, i) => addDays(TODAY, i + 1));
 
-  const rangeFor = (viewName, month) => {
-    switch (viewName) {
-      case "week": return { start: startOfWeek(month), end: endOfWeek(month) };
-      case "3months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 2)) };
-      case "6months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 5)) };
-      case "year": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 11)) };
-      default: return { start: startOfMonth(month), end: endOfMonth(month) };
-    }
-  };
   const { start: monthStart, end: monthEnd } = rangeFor(view, currentMonth);
+
+  // Read-only Google overlay for the signed-in person only: it never touches
+  // Manager Schedules, shared views or the portal.
+  // The window follows the visible grid (whole weeks) so leading and trailing
+  // cells carry their Google dots too, and stays bounded for every view.
+  const google = useGoogleCalendarOverlay({
+    user: authUser,
+    startIso: startOfDay(startOfWeek(monthStart)).toISOString(),
+    endIso: endOfDay(endOfWeek(monthEnd)).toISOString(),
+  });
 
   // Where focus lands when the visible period moves: the same day of the month
   // (clamped to that month's end) inside the new range, so the selected-day heading
@@ -916,7 +944,12 @@ export default function CalendarPage() {
     });
   };
 
-  const eventsForDay = (date) => buildDayEvents(date).filter((ev) => matchesFilters(ev, filters));
+  const eventsForDay = (date) => {
+    const encore = buildDayEvents(date);
+    const overlay = google.enabled ? google.dayMap[format(date, "yyyy-MM-dd")] || [] : [];
+    const merged = overlay.length ? [...encore, ...overlay.map(toCalendarEvent)] : encore;
+    return merged.filter((ev) => matchesFilters(ev, filters)).sort(sortDayEvents);
+  };
 
   // --- View data ---
   const overdueCount = overdueProjects.length;
@@ -989,6 +1022,8 @@ export default function CalendarPage() {
     },
     editItem: (ev) => setEditingItem(ev),
     deleteItem: handleDeleteCalendarItem,
+    // Read-only Google rows: a small detail card, never an edit.
+    openGoogleEvent: (ev) => setGoogleDetail(ev),
   };
 
   const renderSelectedDay = () => {
@@ -1046,6 +1081,9 @@ export default function CalendarPage() {
             filters={filters}
             onToggleFilter={toggleFilter}
             onResetFilters={resetFilters}
+            showGoogle={shouldShowGoogleControl(google.eligible, google.status)}
+            googleStatus={google.status}
+            onOpenGoogle={() => setShowGoogleDialog(true)}
           />
 
           {section === "calendar" ? (
@@ -1090,7 +1128,7 @@ export default function CalendarPage() {
                       )}
                     </div>
 
-                    <CalendarLegend />
+                    <CalendarLegend showGoogle={google.enabled} />
 
                     {tier !== "desktop" && (
                       <div className="border-t border-slate-200">{renderSelectedDay()}</div>
@@ -1368,6 +1406,14 @@ export default function CalendarPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <GoogleCalendarDialog
+        open={showGoogleDialog}
+        onOpenChange={setShowGoogleDialog}
+        overlay={google}
+      />
+
+      <GoogleEventDialog event={googleDetail} onOpenChange={(open) => { if (!open) setGoogleDetail(null); }} />
     </div>
   );
 }
