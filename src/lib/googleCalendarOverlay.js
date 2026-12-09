@@ -133,6 +133,31 @@ export function isCurrentResponse(responseId, currentId) {
   return responseId === currentId;
 }
 
+// The server enforces the same cap; the menu stops at it so a checked box
+// always means "its events were actually requested".
+export const MAX_SELECTED_CALENDARS = 8;
+
+// What the menu counts as selected: nothing chosen yet means the primary
+// calendar, exactly what the server reads by default.
+export function selectedCalendarIds(selection) {
+  if (!Array.isArray(selection)) return ["primary"];
+  return selection.filter((id) => typeof id === "string" && id !== "");
+}
+
+// Compact overlay status. "Connected" only means the Google account is linked;
+// this line is the one that says whether anything was actually fetched.
+export function googleOverlaySummaryText({ state, count, rangeLabel, partial }) {
+  const range = rangeLabel ? ` for ${rangeLabel}` : "";
+  if (state === "loading") return `Loading Google events${range}...`;
+  if (state === "error") return `Couldn't load Google events${range}.`;
+  if (state === "ok") {
+    const total = Number.isFinite(count) ? count : 0;
+    const base = `${total} Google event${total === 1 ? "" : "s"}${range}`;
+    return partial ? `${base} · some calendars couldn't be read` : base;
+  }
+  return "Not loaded yet.";
+}
+
 // All-day entries first, then timed entries in chronological order.
 export function sortDayEvents(a, b) {
   const at = a.timeMinutes ?? null;

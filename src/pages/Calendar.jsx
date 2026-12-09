@@ -42,8 +42,9 @@ import {
   sortDayEvents,
   toCalendarEvent,
 } from "@/lib/googleCalendarOverlay";
-import { matchesFilters } from "@/components/calendar/calendarFilters";
+import { matchesDayFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
+import { useManagerSchedules } from "../components/calendar/useManagerSchedules";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
 import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
@@ -179,6 +180,9 @@ export default function CalendarPage() {
   // both the owner picker and whether the add action is offered at all.
   const managerList = managerRoster(employees);
   const canAddManagerTask = !!managerSelf || (currentUser?.role === "admin" && managerList.length > 0);
+  // The same manager-schedule rows the Manager Schedules tab shows are drawn on
+  // the main calendar too, so a task is never only visible on one of the two.
+  const { data: managerSchedule } = useManagerSchedules({ enabled: canSeeManagerSchedules });
 
   const [showCleaningManager, setShowCleaningManager] = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false);
@@ -611,6 +615,23 @@ export default function CalendarPage() {
 
   const { start: monthStart, end: monthEnd } = rangeFor(view, currentMonth);
 
+  // The dates on screen, in words, so the Google overlay can say how many of its
+  // events landed in exactly this range ("0 Google events for December 2026").
+  const googleRangeLabel = (() => {
+    switch (view) {
+      case "week":
+        return `${format(startOfWeek(currentMonth), "MMM d")} – ${format(endOfWeek(currentMonth), "MMM d, yyyy")}`;
+      case "3months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 2), "MMM yyyy")}`;
+      case "6months":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 5), "MMM yyyy")}`;
+      case "year":
+        return `${format(currentMonth, "MMM yyyy")} – ${format(addMonths(currentMonth, 11), "MMM yyyy")}`;
+      default:
+        return format(currentMonth, "MMMM yyyy");
+    }
+  })();
+
   // Read-only Google overlay for the signed-in person only: it never touches
   // Manager Schedules, shared views or the portal.
   // The window follows the visible grid (whole weeks) so leading and trailing
@@ -947,8 +968,32 @@ export default function CalendarPage() {
   const eventsForDay = (date) => {
     const encore = buildDayEvents(date);
     const overlay = google.enabled ? google.dayMap[format(date, "yyyy-MM-dd")] || [] : [];
-    const merged = overlay.length ? [...encore, ...overlay.map(toCalendarEvent)] : encore;
-    return merged.filter((ev) => matchesFilters(ev, filters)).sort(sortDayEvents);
+
+    // Manager schedule tasks (dated tasks, calendar entries and project checklist
+    // tasks). Anything already drawn from the same record is skipped so a task
+    // never appears twice on one day.
+    const dateStr = format(date, "yyyy-MM-dd");
+    const drawnIds = new Set(encore.map((ev) => ev.raw?.id).filter(Boolean));
+    const scheduled = canSeeManagerSchedules
+      ? (managerSchedule?.rows || [])
+          .filter((row) => row.date === dateStr && !drawnIds.has(row.id))
+          .map((row) => ({
+            key: `scheduled-${row.key}`,
+            kind: "managerTask",
+            filterKeys: ["tasks"],
+            category: row.kind === "checklist" ? "Project task" : "Task",
+            title: `${(row.owner_name || "").split(" ")[0]} · ${row.title}`,
+            job: row.job || null,
+            subtitle: row.job || null,
+            completed: false,
+            raw: row,
+          }))
+      : [];
+
+    const merged = [...encore, ...scheduled, ...(overlay.length ? overlay.map(toCalendarEvent) : [])];
+    // Google entries are governed by their own switch, so an Encore type filter
+    // never hides them (and they never leak into the Encore types).
+    return merged.filter((ev) => matchesDayFilters(ev, filters)).sort(sortDayEvents);
   };
 
   // --- View data ---
@@ -1411,6 +1456,7 @@ export default function CalendarPage() {
         open={showGoogleDialog}
         onOpenChange={setShowGoogleDialog}
         overlay={google}
+        rangeLabel={googleRangeLabel}
       />
 
       <GoogleEventDialog event={googleDetail} onOpenChange={(open) => { if (!open) setGoogleDetail(null); }} />
