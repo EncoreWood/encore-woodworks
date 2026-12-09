@@ -669,6 +669,9 @@ export default function CalendarPage() {
     return null;
   };
   const vacationLabel = (v) => (v.request_type === "sick" ? "Sick day" : "Vacation");
+  // Short tag shown right after the name in the day cells, so a name reads as
+  // "Christian Hamilton (SICK)" without opening the day.
+  const vacationTag = (v) => (v.request_type === "sick" ? "SICK" : "VAC");
   const getHolidaysForDate = (date) => {
     const dateStr = format(date, "yyyy-MM-dd");
     return companyHolidays.filter(h => holidayDates(h).includes(dateStr));
@@ -1062,7 +1065,7 @@ export default function CalendarPage() {
         kind: "vacation",
         filterKeys: ["vacations"],
         category: vacationLabel(v),
-        title: v.employee_name || "Time off",
+        title: `${v.employee_name || "Time off"} (${vacationTag(v)})`,
         details: [v.notes || null],
         raw: v,
       })
@@ -1080,7 +1083,7 @@ export default function CalendarPage() {
         kind: "vacation",
         filterKeys: ["vacations"],
         category: label,
-        title: e.employee_name || label,
+        title: `${e.employee_name || label} (${label === "Sick day" ? "SICK" : "VAC"})`,
         details: [e.hours_worked ? `${e.hours_worked} hrs` : null],
         raw: e,
       });
