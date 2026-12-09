@@ -1,10 +1,12 @@
 import { addDays, format, isToday } from "date-fns";
 import { CalendarDays, Plus } from "lucide-react";
-import { CALENDAR_BY_ID, formatTimeLabel, sortDayEvents, toDateKey } from "./testerData";
+import { displayTime, displayTimeRange, eventTone, sortDayEvents, toDateKey } from "./testerData";
 
 export default function ScheduleView({
   startDate,
   events,
+  readOnly = false,
+  rangeLabel,
   onCreateAt,
   onOpenEvent,
   onOpenDay,
@@ -23,18 +25,24 @@ export default function ScheduleView({
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-white px-6 text-center">
         <CalendarDays className="h-8 w-8 text-slate-300" />
         <div>
-          <p className="text-sm font-semibold text-slate-800">No sample events in this range</p>
+          <p className="text-sm font-semibold text-slate-800">
+            {readOnly ? "No Encore events in this range" : "No sample events in this range"}
+          </p>
           <p className="mt-1 text-xs text-slate-500">
-            Use the arrows or Today, or create a sample event to keep testing.
+            {readOnly
+              ? `${rangeLabel || "These two weeks"} — nothing on your calendar for these days.`
+              : "Use the arrows or Today, or create a sample event to keep testing."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onCreateAt({ date: toDateKey(startDate), allDay: false })}
-          className="rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-        >
-          Create sample event
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => onCreateAt({ date: toDateKey(startDate), allDay: false })}
+            className="rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            Create sample event
+          </button>
+        )}
       </div>
     );
   }
@@ -65,33 +73,33 @@ export default function ScheduleView({
                     </span>
                   )}
                 </button>
-                <button
-                  type="button"
-                  aria-label={`Add sample event on ${format(day, "EEEE, MMMM d")}`}
-                  onClick={() => onCreateAt({ date: toDateKey(day), allDay: false })}
-                  className="ml-auto flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    aria-label={`Add sample event on ${format(day, "EEEE, MMMM d")}`}
+                    onClick={() => onCreateAt({ date: toDateKey(day), allDay: false })}
+                    className="ml-auto flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1">
                 {items.map((item) => {
-                  const calendar = CALENDAR_BY_ID[item.calendar] || CALENDAR_BY_ID.shop;
+                  const calendar = eventTone(item);
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => onOpenEvent(item)}
                       aria-label={`${item.title}, ${calendar.label}, ${
-                        item.allDay
-                          ? "all day"
-                          : `${formatTimeLabel(item.start)} to ${formatTimeLabel(item.end)}`
+                        item.allDay ? "all day" : displayTimeRange(item)
                       }`}
                       className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-50"
                     >
                       <span className="w-16 shrink-0 text-[11px] font-medium tabular-nums text-slate-500">
-                        {item.allDay ? "All day" : formatTimeLabel(item.start)}
+                        {item.allDay ? "All day" : displayTime(item)}
                       </span>
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"

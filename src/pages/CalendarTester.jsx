@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { addDays, addMonths } from "date-fns";
+import {
+  addDays,
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
 import { X } from "lucide-react";
 import useViewportTier from "@/hooks/useViewportTier";
+import { useAuth } from "@/lib/AuthContext";
+import { buildEncoreTesterEvents, useEncoreCalendarSources } from "@/lib/encoreCalendarRead";
 import TesterToolbar from "@/components/calendar-tester/TesterToolbar";
 import TesterSidebar from "@/components/calendar-tester/TesterSidebar";
 import WeekTimeGrid from "@/components/calendar-tester/WeekTimeGrid";
@@ -9,6 +19,8 @@ import MonthView from "@/components/calendar-tester/MonthView";
 import ScheduleView from "@/components/calendar-tester/ScheduleView";
 import EventEditorDialog from "@/components/calendar-tester/EventEditorDialog";
 import DayEventsDialog from "@/components/calendar-tester/DayEventsDialog";
+import LiveEventDetailsDialog from "@/components/calendar-tester/LiveEventDetailsDialog";
+import LiveCalendarState from "@/components/calendar-tester/LiveCalendarState";
 import {
   buildSampleEvents,
   clearStoredEvents,
@@ -25,14 +37,22 @@ import {
   weekDays,
 } from "@/components/calendar-tester/testerData";
 
+const SAMPLE_CALENDARS_ON = { shop: true, installs: true, design: true, tasks: true };
+
 export default function CalendarTester() {
   const tier = useViewportTier();
   const isNarrow = tier === "narrow";
+  const { user } = useAuth();
 
+  // "live" = Current Encore, read-only, the viewer's own calendar.
+  // "sample" = the existing editable sandbox.
+  const [mode, setMode] = useState("live");
   const [view, setView] = useState(() => (isNarrow ? "schedule" : "week"));
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [events, setEvents] = useState(() => loadStoredEvents() || buildSampleEvents());
-  const [visible, setVisible] = useState({ shop: true, installs: true, design: true, tasks: true });
+  const [visible, setVisible] = useState(SAMPLE_CALENDARS_ON);
+  const [liveFilters, setLiveFilters] = useState(() => new Set());
+  const [liveDetail, setLiveDetail] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editor, setEditor] = useState(null);
@@ -41,15 +61,57 @@ export default function CalendarTester() {
   const [now, setNow] = useState(() => new Date());
 
   const timezone = useMemo(() => timezoneLabel(), []);
+  const isLive = mode === "live";
+
+  // The Calendar tab's own sources, read as the signed-in viewer and only while
+  // this mode is showing. Nothing is fetched for Sample data.
+  const { sources, isLoading, isError, error, refetch } = useEncoreCalendarSources({
+    enabled: isLive && Boolean(user),
+  });
+
+  // Exactly the days the current view is showing.
+  const liveDays = useMemo(() => {
+    if (view === "day") return [selectedDate];
+    if (view === "week") return weekDays(selectedDate);
+    if (view === "month") {
+      return eachDayOfInterval({
+        start: startOfWeek(startOfMonth(selectedDate), { weekStartsOn: 1 }),
+        end: endOfWeek(endOfMonth(selectedDate), { weekStartsOn: 1 }),
+      });
+    }
+    return Array.from({ length: 14 }, (_, index) => addDays(startOfWeekMonday(selectedDate), index));
+  }, [view, selectedDate]);
+
+  const liveEvents = useMemo(
+    () => (isLive ? buildEncoreTesterEvents(liveDays, sources, user, liveFilters) : []),
+    [isLive, liveDays, sources, user, liveFilters]
+  );
+
+  const sampleEvents = events.filter((event) => visible[event.calendar]);
+  const activeEvents = isLive ? liveEvents : sampleEvents;
+
+  const liveStatus = !isLive
+    ? "ready"
+    : !user
+      ? "auth"
+      : isError
+        ? "error"
+        : isLoading
+          ? "loading"
+          : liveEvents.length === 0
+            ? "empty"
+            : "ready";
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
     return () => window.clearInterval(timer);
   }, []);
 
+  // Only the sample sandbox is stored, and only while it is the active mode.
   useEffect(() => {
+    if (mode !== "sample") return;
     saveStoredEvents(events);
-  }, [events]);
+  }, [events, mode]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -57,10 +119,12 @@ export default function CalendarTester() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const visibleEvents = useMemo(
-    () => events.filter((event) => visible[event.calendar]),
-    [events, visible]
-  );
+  // Nothing live survives a different account.
+  useEffect(() => {
+    setLiveDetail(null);
+    setEditor(null);
+    setDayDialog(null);
+  }, [user?.email]);
 
   const pickDate = (value) => {
     const next = typeof value === "string" ? parseDateKey(value) : value;
@@ -70,7 +134,24 @@ export default function CalendarTester() {
   const shift = (direction) => setSelectedDate((prev) => shiftDate(view, prev, direction));
   const goToday = () => setSelectedDate(new Date());
 
+  const handleModeChange = (next) => {
+    if (next === mode) return;
+    setEditor(null);
+    setDayDialog(null);
+    setLiveDetail(null);
+    setNotice(null);
+    setMode(next);
+  };
+
   const toggleCalendar = (id) => setVisible((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const toggleLiveFilter = (id) =>
+    setLiveFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const toggleSidebar = () => {
     if (isNarrow) setDrawerOpen(true);
@@ -106,6 +187,22 @@ export default function CalendarTester() {
     setEditor({ mode: "edit", draft: item });
   };
 
+  const openLiveDetail = (item) => {
+    setDayDialog(null);
+    setLiveDetail(item);
+  };
+
+  const openEvent = isLive ? openLiveDetail : openEdit;
+
+  // Current Encore has no quick create: an empty slot just moves the focus.
+  const handleEmptySlot = (payload) => {
+    if (isLive) {
+      pickDate(payload.date);
+      return;
+    }
+    openCreate(payload);
+  };
+
   const handleSave = (form) => {
     if (form.id) {
       setEvents((prev) =>
@@ -139,7 +236,7 @@ export default function CalendarTester() {
   const handleReset = () => {
     clearStoredEvents();
     setEvents(buildSampleEvents());
-    setVisible({ shop: true, installs: true, design: true, tasks: true });
+    setVisible(SAMPLE_CALENDARS_ON);
     setSelectedDate(new Date());
     setEditor(null);
     setDayDialog(null);
@@ -152,8 +249,11 @@ export default function CalendarTester() {
     setView("day");
   };
 
+  const dataLabel = isLive ? "Encore" : "sample";
+
   const sidebar = (
     <TesterSidebar
+      mode={mode}
       selectedDate={selectedDate}
       onSelectDate={(value) => {
         pickDate(value);
@@ -163,12 +263,20 @@ export default function CalendarTester() {
       visible={visible}
       onToggleCalendar={toggleCalendar}
       onCreate={openCreate}
+      filters={liveFilters}
+      onToggleFilter={toggleLiveFilter}
+      onClearFilters={() => setLiveFilters(new Set())}
     />
   );
+
+  const showsStatePanel =
+    isLive && (liveStatus === "loading" || liveStatus === "error" || liveStatus === "auth");
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-white text-slate-900">
       <TesterToolbar
+        mode={mode}
+        onModeChange={handleModeChange}
         view={view}
         onViewChange={setView}
         title={rangeTitle(view, selectedDate)}
@@ -189,36 +297,58 @@ export default function CalendarTester() {
         )}
 
         <main className="flex min-w-0 flex-1 flex-col" aria-label="Calendar tester">
-          {view === "month" ? (
-            <MonthView
-              selectedDate={selectedDate}
-              events={visibleEvents}
-              isNarrow={isNarrow}
-              onSelectDate={pickDate}
-              onOpenDay={openDayView}
-              onOpenEvent={openEdit}
-              onShowDay={(day) => setDayDialog(day)}
-              onKeyNavigate={(delta) => setSelectedDate((prev) => addDays(prev, delta))}
-            />
-          ) : view === "schedule" ? (
-            <ScheduleView
-              startDate={startOfWeekMonday(selectedDate)}
-              events={visibleEvents}
-              onCreateAt={openCreate}
-              onOpenEvent={openEdit}
-              onOpenDay={openDayView}
+          {showsStatePanel ? (
+            <LiveCalendarState
+              status={liveStatus}
+              message={error?.message}
+              onRetry={refetch}
             />
           ) : (
-            <WeekTimeGrid
-              days={view === "day" ? [selectedDate] : weekDays(selectedDate)}
-              events={visibleEvents}
-              selectedDate={selectedDate}
-              now={now}
-              onOpenEvent={openEdit}
-              onCreateAt={openCreate}
-              onShowDay={(day) => setDayDialog(day)}
-              onMoveEvent={handleMove}
-            />
+            <>
+              {isLive && liveStatus === "empty" && view !== "schedule" && (
+                <p className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+                  {liveFilters.size > 0
+                    ? `No Encore events match the selected event types for ${rangeTitle(view, selectedDate)}.`
+                    : `No Encore events for ${rangeTitle(view, selectedDate)}.`}
+                </p>
+              )}
+
+              {view === "month" ? (
+                <MonthView
+                  selectedDate={selectedDate}
+                  events={activeEvents}
+                  isNarrow={isNarrow}
+                  dataLabel={dataLabel}
+                  onSelectDate={pickDate}
+                  onOpenDay={openDayView}
+                  onOpenEvent={openEvent}
+                  onShowDay={(day) => setDayDialog(day)}
+                  onKeyNavigate={(delta) => setSelectedDate((prev) => addDays(prev, delta))}
+                />
+              ) : view === "schedule" ? (
+                <ScheduleView
+                  startDate={startOfWeekMonday(selectedDate)}
+                  events={activeEvents}
+                  readOnly={isLive}
+                  rangeLabel={rangeTitle("schedule", selectedDate)}
+                  onCreateAt={openCreate}
+                  onOpenEvent={openEvent}
+                  onOpenDay={openDayView}
+                />
+              ) : (
+                <WeekTimeGrid
+                  days={view === "day" ? [selectedDate] : weekDays(selectedDate)}
+                  events={activeEvents}
+                  selectedDate={selectedDate}
+                  now={now}
+                  readOnly={isLive}
+                  onOpenEvent={openEvent}
+                  onEmptySlot={handleEmptySlot}
+                  onShowDay={(day) => setDayDialog(day)}
+                  onMoveEvent={isLive ? undefined : handleMove}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -234,7 +364,7 @@ export default function CalendarTester() {
           <div className="relative flex h-full w-[282px] max-w-[86vw] flex-col overflow-y-auto bg-white shadow-xl">
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Tester calendars
+                {isLive ? "Calendar filters" : "Tester calendars"}
               </span>
               <button
                 type="button"
@@ -259,12 +389,21 @@ export default function CalendarTester() {
         onDelete={handleDelete}
       />
 
+      <LiveEventDetailsDialog
+        open={Boolean(liveDetail)}
+        event={liveDetail}
+        onClose={() => setLiveDetail(null)}
+      />
+
       <DayEventsDialog
         open={Boolean(dayDialog)}
         date={dayDialog}
-        events={dayDialog ? visibleEvents.filter((event) => event.date === toDateKey(dayDialog)) : []}
+        events={
+          dayDialog ? activeEvents.filter((event) => event.date === toDateKey(dayDialog)) : []
+        }
+        dataLabel={dataLabel}
         onClose={() => setDayDialog(null)}
-        onOpenEvent={openEdit}
+        onOpenEvent={openEvent}
         onOpenDay={openDayView}
       />
 

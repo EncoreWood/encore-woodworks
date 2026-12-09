@@ -18,6 +18,15 @@ export const CALENDAR_BY_ID = TESTER_CALENDARS.reduce((map, cal) => {
   return map;
 }, {});
 
+// Sample events resolve to their tester calendar. Current Encore events carry
+// their own Encore tone, so the same grids can draw both.
+export const eventTone = (item) => {
+  if (item?.accent && item?.tint) {
+    return { accent: item.accent, tint: item.tint, label: item.calendarLabel || "Encore" };
+  }
+  return CALENDAR_BY_ID[item?.calendar] || CALENDAR_BY_ID.shop;
+};
+
 export const HOUR_HEIGHT = 56;
 export const PX_PER_MIN = HOUR_HEIGHT / 60;
 export const DAY_MINUTES = 24 * 60;
@@ -65,6 +74,16 @@ export const formatTimeLabel = (time) => {
 
 export const formatTimeRange = (start, end) =>
   `${formatTimeLabel(start)} – ${formatTimeLabel(end)}`;
+
+// Encore records carry a start time only, so a live event keeps its real label
+// and never shows an invented end time.
+export const displayTime = (item) =>
+  item?.timeLabel || formatTimeLabel(item?.start) || "";
+
+export const displayTimeRange = (item) =>
+  item?.endKnown === false
+    ? displayTime(item)
+    : `${displayTime(item)} – ${formatTimeLabel(item?.end)}`;
 
 export const eventDuration = (event) => {
   const start = minutesFromTime(event.start);

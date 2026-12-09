@@ -9,17 +9,17 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { CALENDAR_BY_ID, formatTimeLabel, sortDayEvents, toDateKey } from "./testerData";
+import { displayTime, displayTimeRange, eventTone, sortDayEvents, toDateKey } from "./testerData";
 
 function MonthPill({ item, onOpen }) {
-  const calendar = CALENDAR_BY_ID[item.calendar] || CALENDAR_BY_ID.shop;
-  const label = item.allDay ? item.title : `${formatTimeLabel(item.start)} ${item.title}`;
+  const calendar = eventTone(item);
+  const label = item.allDay ? item.title : `${displayTime(item)} ${item.title}`;
   return (
     <button
       type="button"
       title={item.title}
       aria-label={`${item.title}, ${calendar.label}, ${
-        item.allDay ? "all day" : `${formatTimeLabel(item.start)} to ${formatTimeLabel(item.end)}`
+        item.allDay ? "all day" : displayTimeRange(item)
       }`}
       onClick={(event) => {
         event.stopPropagation();
@@ -41,6 +41,7 @@ export default function MonthView({
   selectedDate,
   events,
   isNarrow,
+  dataLabel = "sample",
   onSelectDate,
   onOpenDay,
   onOpenEvent,
@@ -91,7 +92,7 @@ export default function MonthView({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div
           role="grid"
-          aria-label={`${format(monthStart, "MMMM yyyy")} sample calendar`}
+          aria-label={`${format(monthStart, "MMMM yyyy")} ${dataLabel} calendar`}
           tabIndex={0}
           onKeyDown={handleKeyDown}
           className="grid grid-cols-7 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"
@@ -108,7 +109,7 @@ export default function MonthView({
                 key={key}
                 role="gridcell"
                 aria-selected={selected}
-                aria-label={`${format(day, "EEEE, MMMM d")}, ${list.length} sample events`}
+                aria-label={`${format(day, "EEEE, MMMM d")}, ${list.length} ${dataLabel} events`}
                 onClick={() => onSelectDate(day)}
                 className={`min-h-[86px] min-w-0 cursor-pointer border-b border-r border-slate-200 p-1 ${
                   selected

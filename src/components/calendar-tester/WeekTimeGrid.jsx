@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { format, isToday } from "date-fns";
 import {
-  CALENDAR_BY_ID,
   HOUR_HEIGHT,
   PX_PER_MIN,
+  displayTime,
+  displayTimeRange,
+  eventTone,
   formatTimeLabel,
   layoutTimedEvents,
   minutesFromTime,
@@ -16,7 +18,7 @@ const HOURS = Array.from({ length: 24 }, (_, index) => index);
 const LAST_START = 23 * 60;
 
 function AllDayChip({ item, onOpen }) {
-  const calendar = CALENDAR_BY_ID[item.calendar] || CALENDAR_BY_ID.shop;
+  const calendar = eventTone(item);
   return (
     <button
       type="button"
@@ -39,8 +41,9 @@ export default function WeekTimeGrid({
   events,
   selectedDate,
   now,
+  readOnly = false,
   onOpenEvent,
-  onCreateAt,
+  onEmptySlot,
   onShowDay,
   onMoveEvent,
 }) {
@@ -83,8 +86,8 @@ export default function WeekTimeGrid({
   };
 
   const beginDrag = (pointerEvent, item, mode) => {
-    // Touch uses the dialog's date/time fields instead of drag.
-    if (pointerEvent.pointerType !== "mouse") return;
+    // Current Encore is read-only; touch uses the fields instead of drag.
+    if (readOnly || pointerEvent.pointerType !== "mouse") return;
     pointerEvent.preventDefault();
     pointerEvent.stopPropagation();
 
@@ -173,8 +176,12 @@ export default function WeekTimeGrid({
             <button
               key={key}
               type="button"
-              onClick={() => onCreateAt({ date: key, allDay: true })}
-              aria-label={`Add all-day sample event on ${format(day, "EEEE, MMMM d")}`}
+              onClick={() => onEmptySlot({ date: key, allDay: true })}
+              aria-label={
+                readOnly
+                  ? `Select ${format(day, "EEEE, MMMM d")}`
+                  : `Add all-day sample event on ${format(day, "EEEE, MMMM d")}`
+              }
               className="flex h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-l border-slate-200 hover:bg-slate-50"
             >
               <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
@@ -214,7 +221,7 @@ export default function WeekTimeGrid({
           return (
             <div
               key={key}
-              onClick={() => onCreateAt({ date: key, allDay: true })}
+              onClick={() => onEmptySlot({ date: key, allDay: true })}
               className="min-h-[34px] min-w-0 flex-1 cursor-pointer border-l border-slate-200 p-0.5"
             >
               {allDay.slice(0, 3).map((item) => (
@@ -277,7 +284,7 @@ export default function WeekTimeGrid({
                       const rect = event.currentTarget.getBoundingClientRect();
                       const offset = ((event.clientY - rect.top) / HOUR_HEIGHT) * 60;
                       const start = Math.min(hour * 60 + snapTo(offset, 30), LAST_START);
-                      onCreateAt({
+                      onEmptySlot({
                         date: key,
                         allDay: false,
                         start: timeFromMinutes(start),
@@ -288,7 +295,7 @@ export default function WeekTimeGrid({
                 ))}
 
                 {timed.map((item) => {
-                  const calendar = CALENDAR_BY_ID[item.calendar] || CALENDAR_BY_ID.shop;
+                  const calendar = eventTone(item);
                   const start = minutesFromTime(item.start);
                   const end = minutesFromTime(item.end);
                   if (start == null || end == null || end <= start) return null;
@@ -316,7 +323,7 @@ export default function WeekTimeGrid({
                           if (suppressClickRef.current) return;
                           onOpenEvent(item);
                         }}
-                        aria-label={`${item.title}, ${calendar.label}, ${format(day, "EEEE")} ${formatTimeLabel(item.start)} to ${formatTimeLabel(item.end)}`}
+                        aria-label={`${item.title}, ${calendar.label}, ${format(day, "EEEE")} ${displayTimeRange(item)}`}
                         className={`group relative flex h-full w-full flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left shadow-sm transition-shadow hover:shadow ${
                           isDragged ? "opacity-90 ring-2 ring-blue-400" : ""
                         }`}
@@ -329,18 +336,22 @@ export default function WeekTimeGrid({
                           className="truncate text-[10px] font-semibold leading-tight tabular-nums"
                           style={{ color: calendar.accent }}
                         >
-                          {formatTimeLabel(item.start)}
-                          {height >= 42 ? ` – ${formatTimeLabel(item.end)}` : ""}
+                          {displayTime(item)}
+                          {height >= 42 && item.endKnown !== false
+                            ? ` – ${formatTimeLabel(item.end)}`
+                            : ""}
                         </span>
                         <span className="truncate text-[11px] font-semibold leading-tight text-slate-800">
                           {item.title}
                         </span>
-                        <span
-                          data-resize="true"
-                          aria-hidden="true"
-                          onPointerDown={(event) => beginDrag(event, item, "resize")}
-                          className="absolute inset-x-0 bottom-0 hidden h-2 cursor-ns-resize sm:block"
-                        />
+                        {!readOnly && (
+                          <span
+                            data-resize="true"
+                            aria-hidden="true"
+                            onPointerDown={(event) => beginDrag(event, item, "resize")}
+                            className="absolute inset-x-0 bottom-0 hidden h-2 cursor-ns-resize sm:block"
+                          />
+                        )}
                       </button>
                     </div>
                   );
