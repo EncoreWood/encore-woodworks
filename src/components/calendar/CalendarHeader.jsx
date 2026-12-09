@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import CalendarFiltersMenu from "./CalendarFiltersMenu";
 import { filterLabel } from "./calendarFilters";
-import { ADD_ITEMS } from "./calendarAddTypes";
+import { addItemsFor } from "./calendarAddTypes";
 
 const VIEWS = [
   { id: "agenda", label: "Agenda" },
@@ -59,6 +59,7 @@ export default function CalendarHeader({
   onNext,
   onToday,
   onAdd,
+  canManage = true,
   onRequestTimeOff,
   onAddCleaningSchedule,
   onCleaningSchedule,
@@ -183,7 +184,7 @@ export default function CalendarHeader({
                     <DropdownMenuSeparator />
                   </>
                 )}
-                {ADD_ITEMS.map(({ type, label, Icon }) => (
+                {addItemsFor(canManage).map(({ type, label, Icon }) => (
                   <DropdownMenuItem key={type} onClick={() => onAdd(type)} className="text-xs">
                     <Icon className="mr-2 h-4 w-4" />
                     {label}

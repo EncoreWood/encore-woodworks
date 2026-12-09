@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useEffect, useRef } from "react";
 import { holidaySummary } from "@/lib/holidayRange";
 import { validateRepeat } from "@/lib/calendarRepeats";
-import { DIALOG_ADD_TYPES, REPEAT_UNAVAILABLE } from "./calendarAddTypes";
+import { dialogAddTypesFor, REPEAT_UNAVAILABLE } from "./calendarAddTypes";
 import RepeatField from "./RepeatField";
 
 // Radix selects cannot carry an empty-string item, so "Unassigned" is a sentinel
@@ -29,6 +29,9 @@ export default function AddCalendarItemDialog({
   employees = [],
   projects = [],
   contacts = [],
+  // Non-admins only get the everyday items, and their time off is always their own.
+  canManage = true,
+  lockedEmployee = null,
 }) {
   // Each type keeps its own unsaved draft, so switching back never loses typing
   // and never carries one type's fields (invites, pay fields) into another.
@@ -48,6 +51,7 @@ export default function AddCalendarItemDialog({
     if (next === "vacation") {
       nextDraft.start_date = nextDraft.start_date || nextDraft.date || "";
       nextDraft.end_date = nextDraft.end_date || nextDraft.date || "";
+      if (lockedEmployee) nextDraft.employee_id = lockedEmployee.id;
     }
     setFormData(nextDraft);
     onTypeChange?.(next);
@@ -84,7 +88,7 @@ export default function AddCalendarItemDialog({
                 <SelectValue placeholder="Choose a type" />
               </SelectTrigger>
               <SelectContent>
-                {DIALOG_ADD_TYPES.map(({ type, label, Icon }) => (
+                {dialogAddTypesFor(canManage).map(({ type, label, Icon }) => (
                   <SelectItem key={type} value={type}>
                     <span className="flex items-center gap-2">
                       <Icon className="h-4 w-4 text-slate-500" />
@@ -283,10 +287,16 @@ export default function AddCalendarItemDialog({
             <>
               <div>
                 <Label>Employee *</Label>
-                <Select value={formData.employee_id || ""} onValueChange={(v) => setFormData({ ...formData, employee_id: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
-                  <SelectContent>{employees.map(e => <SelectItem key={e.id} value={e.id}>{e.full_name}</SelectItem>)}</SelectContent>
-                </Select>
+                {lockedEmployee ? (
+                  <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">
+                    {lockedEmployee.full_name}
+                  </p>
+                ) : (
+                  <Select value={formData.employee_id || ""} onValueChange={(v) => setFormData({ ...formData, employee_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                    <SelectContent>{employees.map(e => <SelectItem key={e.id} value={e.id}>{e.full_name}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
               </div>
               <div><Label>Start Date *</Label><Input type="date" value={formData.start_date || ""} onChange={(e) => setFormData({ ...formData, start_date: e.target.value })} /></div>
               <div><Label>End Date *</Label><Input type="date" value={formData.end_date || ""} onChange={(e) => setFormData({ ...formData, end_date: e.target.value })} /></div>

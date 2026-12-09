@@ -47,6 +47,7 @@ import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import { useManagerSchedules } from "../components/calendar/useManagerSchedules";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
+import { isAdminOnlyAddType } from "../components/calendar/calendarAddTypes";
 import RequestTimeOffDialog from "../components/calendar/RequestTimeOffDialog";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
@@ -145,6 +146,8 @@ export default function CalendarPage() {
   const [editingProject, setEditingProject] = useState(null);
   const [newTask, setNewTask] = useState("");
   const [showRequestTimeOff, setShowRequestTimeOff] = useState(false);
+  // The day a time-off request starts on: the day picked in the grid, or the selected day.
+  const [timeOffDate, setTimeOffDate] = useState(null);
   const [showGoogleDialog, setShowGoogleDialog] = useState(false);
   const [googleDetail, setGoogleDetail] = useState(null);
   // Multi-select event-type filters. An empty set shows everything, which is the
@@ -216,6 +219,13 @@ export default function CalendarPage() {
   const managerSelf = myManagerIdentity(currentUser, employees);
   // The signed-in person's own employee card, so a time-off request is always for themselves.
   const myEmployee = findMyEmployee(employees, currentUser?.email);
+  const isAdmin = currentUser?.role === "admin";
+  // Anyone without an employee card (and without admin rights) gets the everyday
+  // items only: their own time off, events, tasks and meetings.
+  const openTimeOff = (dateKey) => {
+    setTimeOffDate(dateKey || null);
+    setShowRequestTimeOff(true);
+  };
   // Admins can put a task on another manager's schedule, so the roster decides
   // both the owner picker and whether the add action is offered at all.
   const managerList = managerRoster(employees);
@@ -543,11 +553,21 @@ export default function CalendarPage() {
   // `preset` lets a clicked day or time slot prefill the existing Add flow with
   // that date (and start time). Same dialog, same submit handler, same checks.
   const handleOpenAdd = (type, preset) => {
+    // Shop-wide items (presenters, holidays, installs, projects…) are managers only.
+    if (!isAdmin && isAdminOnlyAddType(type)) return;
     const defaultDate =
       preset?.date ||
       (selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
     setAddType(type);
-    setFormData({ date: defaultDate, ...(preset?.time ? { time: preset.time } : {}) });
+    const next = { date: defaultDate, ...(preset?.time ? { time: preset.time } : {}) };
+    // Time off is only ever for the signed-in person.
+    if (type === "vacation" && !isAdmin) {
+      if (!myEmployee) return;
+      next.employee_id = myEmployee.id;
+      next.start_date = defaultDate;
+      next.end_date = defaultDate;
+    }
+    setFormData(next);
     if (type === "project") { setEditingProject({ start_date: defaultDate }); setShowProjectForm(true); }
     else setShowAddDialog(true);
   };
@@ -567,6 +587,12 @@ export default function CalendarPage() {
     // Local calendar day, never a UTC-shifted one.
     const date = typeof clicked === "string" ? clicked : format(picked, "yyyy-MM-dd");
     selectDay(picked);
+    // A regular user tapping a day asks for that day off; the full Add menu stays
+    // for admins and for everything else.
+    if (!isAdmin && myEmployee) {
+      openTimeOff(date);
+      return;
+    }
     handleOpenAdd("event", { date, time: payload?.start || undefined });
   };
 
@@ -574,9 +600,12 @@ export default function CalendarPage() {
     if (addType === "presenter" && formData.presenter_name) createPresenterMutation.mutate(formData);
     else if (addType === "designMeeting" && formData.client_name) createDesignMeetingMutation.mutate(formData);
     else if (addType === "bathroomCleaning" && formData.assigned_to?.length > 0) createBathroomCleaningMutation.mutate(formData);
-    else if (addType === "vacation" && formData.employee_id && formData.start_date && formData.end_date) {
-      const employee = employees.find(e => e.id === formData.employee_id);
-      createVacationMutation.mutate({ employee_id: formData.employee_id, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
+    else if (addType === "vacation" && formData.start_date && formData.end_date) {
+      // A non-admin can only ever write their own time off, whatever the form holds.
+      const employeeId = isAdmin ? formData.employee_id : myEmployee?.id;
+      const employee = employees.find(e => e.id === employeeId);
+      if (!employeeId) return;
+      createVacationMutation.mutate({ employee_id: employeeId, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
     } else if (addType === "event" && formData.title && formData.date) {
       const { rule, error } = validateRepeat(formData.recurrence, formData.date);
       if (error) return;
@@ -840,6 +869,13 @@ export default function CalendarPage() {
     setSelectedDate(date);
     setCurrentMonth(date);
     setShowEarlier(false);
+  };
+
+  // A regular user tapping a day opens their own time-off request for that day,
+  // the same flow the Add menu offers. Admins just move the selection.
+  const handleGridSelect = (date) => {
+    selectDay(date);
+    if (!isAdmin && myEmployee) openTimeOff(format(date, "yyyy-MM-dd"));
   };
 
   const projectsInMonth = projects.filter((p) => {
@@ -1350,7 +1386,8 @@ export default function CalendarPage() {
             onNext={() => moveRange(1)}
             onToday={goToday}
             onAdd={handleOpenAdd}
-            onRequestTimeOff={myEmployee ? () => setShowRequestTimeOff(true) : undefined}
+            canManage={isAdmin}
+            onRequestTimeOff={myEmployee ? () => openTimeOff(null) : undefined}
             onAddCleaningSchedule={() => {
               setShowGenerateDialog(true);
               setGenWeekStart(selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
@@ -1408,7 +1445,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={selectDay}
+                          onSelectDate={handleGridSelect}
                           compact={isPhone}
                           maxTitles={isPhone ? 1 : 4}
                           cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
@@ -1419,7 +1456,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={selectDay}
+                          onSelectDate={handleGridSelect}
                           compact={isPhone}
                           maxTitles={maxTitles}
                           cellClass={cellClass}
@@ -1466,13 +1503,17 @@ export default function CalendarPage() {
         employees={employees}
         projects={projects}
         contacts={contacts}
+        canManage={isAdmin}
+        lockedEmployee={isAdmin ? null : myEmployee}
       />
 
       <RequestTimeOffDialog
         open={showRequestTimeOff}
         onOpenChange={setShowRequestTimeOff}
         employee={myEmployee}
-        defaultDate={selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd")}
+        defaultDate={
+          timeOffDate || (selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"))
+        }
       />
 
       <EditCalendarItemDialog
