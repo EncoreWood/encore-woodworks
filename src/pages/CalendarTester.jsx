@@ -30,6 +30,12 @@ import {
   eventsOnDay,
   overlayManagerEvents,
 } from "@/lib/testerMonthAgenda";
+import {
+  canSaveQuickAdd,
+  draftToSampleEvent,
+  quickDraftFor,
+  transferDraftToSample,
+} from "@/lib/testerQuickAdd";
 import { useManagerSchedules } from "@/components/calendar/useManagerSchedules";
 import TesterToolbar from "@/components/calendar-tester/TesterToolbar";
 import TesterSidebar from "@/components/calendar-tester/TesterSidebar";
@@ -44,6 +50,7 @@ import LivePartialNotice from "@/components/calendar-tester/LivePartialNotice";
 import ManagerCalendarState from "@/components/calendar-tester/ManagerCalendarState";
 import ManagerNoDateStrip from "@/components/calendar-tester/ManagerNoDateStrip";
 import MonthDayAgenda from "@/components/calendar-tester/MonthDayAgenda";
+import QuickAddDialog from "@/components/calendar-tester/QuickAddDialog";
 import {
   buildSampleEvents,
   clearStoredEvents,
@@ -89,6 +96,7 @@ export default function CalendarTester() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const [dayDialog, setDayDialog] = useState(null);
+  const [quickAdd, setQuickAdd] = useState(null);
   const [notice, setNotice] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -289,6 +297,7 @@ export default function CalendarTester() {
     setEditor(null);
     setDayDialog(null);
     setLiveDetail(null);
+    setQuickAdd(null);
     setNotice(null);
     setMode(next);
   };
@@ -397,6 +406,36 @@ export default function CalendarTester() {
     setDayDialog(null);
     setSelectedDate(date);
     setView("day");
+  };
+
+  // Month quick add: a blank cell click selects the day first, then opens this.
+  const openQuickAdd = (value) => {
+    const next = typeof value === "string" ? parseDateKey(value) : value || selectedDate;
+    if (!next || Number.isNaN(next.getTime())) return;
+    pickDate(next);
+    setQuickAdd({ draft: quickDraftFor(toDateKey(next)) });
+  };
+
+  const updateQuickDraft = (patch) =>
+    setQuickAdd((prev) => (prev ? { draft: { ...prev.draft, ...patch } } : prev));
+
+  // Only Sample data saves, through the same sample save path the editor uses.
+  const saveQuickAdd = () => {
+    // The gate is checked here too: a read-only preview has no write path.
+    if (!quickAdd || !canSaveQuickAdd(mode)) return;
+    handleSave(draftToSampleEvent(quickAdd.draft));
+    setQuickAdd(null);
+  };
+
+  // Carries the draft into the sandbox. Nothing is stored until Add is pressed.
+  const tryQuickAddInSample = () => {
+    if (!quickAdd) return;
+    setEditor(null);
+    setDayDialog(null);
+    setLiveDetail(null);
+    setNotice(null);
+    setMode("sample");
+    setQuickAdd({ draft: transferDraftToSample(quickAdd.draft) });
   };
 
   const dataLabel = isLive ? "Encore" : isManager ? "manager" : "sample";
@@ -538,6 +577,7 @@ export default function CalendarTester() {
                   onOpenEvent={openEvent}
                   onShowDay={(day) => setDayDialog(day)}
                   onKeyNavigate={(delta) => setSelectedDate((prev) => addDays(prev, delta))}
+                  onQuickAdd={openQuickAdd}
                   agenda={
                     <MonthDayAgenda
                       date={selectedDate}
@@ -546,6 +586,7 @@ export default function CalendarTester() {
                       emptyHint={agendaEmptyHint}
                       readOnly={readOnlyGrid}
                       onOpenEvent={openEvent}
+                      onAddForDay={() => openQuickAdd(selectedDate)}
                     />
                   }
                 />
@@ -613,6 +654,16 @@ export default function CalendarTester() {
           </div>
         </div>
       )}
+
+      <QuickAddDialog
+        open={Boolean(quickAdd)}
+        draft={quickAdd?.draft}
+        mode={mode}
+        onChange={updateQuickDraft}
+        onClose={() => setQuickAdd(null)}
+        onSave={saveQuickAdd}
+        onTryInSample={tryQuickAddInSample}
+      />
 
       <EventEditorDialog
         open={Boolean(editor)}

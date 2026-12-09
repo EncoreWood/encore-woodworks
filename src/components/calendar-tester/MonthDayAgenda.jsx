@@ -21,7 +21,7 @@ export default function MonthDayAgenda({
       aria-label={`Agenda for ${format(date, "EEEE, MMMM d")}`}
       className="border-t border-slate-200 bg-white"
     >
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-3 pb-1.5 pt-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 pb-1.5 pt-3">
         <h3 className="text-[13px] font-semibold text-slate-800">
           {format(date, "EEEE, MMMM d")}
         </h3>
