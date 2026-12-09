@@ -7,6 +7,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { holidaySummary } from "@/lib/holidayRange";
 
+// Radix selects cannot carry an empty-string item, so "Unassigned" is a sentinel
+// that maps back to the empty MeetingTask.assignee the schema already allows.
+const UNASSIGNED = "__unassigned__";
+
 // The Calendar's existing "+ Add" dialog, moved out of the page unchanged.
 // Every field writes the same record it wrote before; nothing here is new.
 export default function AddCalendarItemDialog({
@@ -124,7 +128,22 @@ export default function AddCalendarItemDialog({
           {addType === "task" && (
             <>
               <div><Label>Task *</Label><Input value={formData.task || ""} onChange={(e) => setFormData({ ...formData, task: e.target.value })} placeholder="Enter task description" /></div>
-              <div><Label>Assign To</Label><Input value={formData.assignee || ""} onChange={(e) => setFormData({ ...formData, assignee: e.target.value })} placeholder="Person's name (optional)" /></div>
+              <div>
+                <Label>Assign To</Label>
+                <Select
+                  value={formData.assignee || UNASSIGNED}
+                  onValueChange={(v) => setFormData({ ...formData, assignee: v === UNASSIGNED ? "" : v })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                    {employees.filter((e) => !e.archived).map((e) => (
+                      <SelectItem key={e.id} value={e.full_name}>{e.full_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-slate-500">Unassigned tasks still show on the calendar.</p>
+              </div>
             </>
           )}
 
