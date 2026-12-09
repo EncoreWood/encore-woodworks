@@ -108,6 +108,8 @@ export default function ManagerSchedulesTab({
       // With every manager shown, the owner rides along so two people's items
       // never read the same in a month cell.
       title: manager === "all" ? `${firstName(row.owner_name)} · ${row.title}` : row.title,
+      // The job the task belongs to, shown muted right after the task title.
+      job: row.job || null,
       completed: false,
       overdue: row.overdue,
     }));

@@ -109,9 +109,10 @@ function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTit
                   className={`truncate text-[10px] leading-tight ${
                     ev.completed ? "text-slate-400 line-through" : "text-slate-700"
                   }`}
-                  title={ev.title}
+                  title={ev.job ? `${ev.title} · ${ev.job}` : ev.title}
                 >
                   {ev.title}
+                  {ev.job && <span className="text-slate-400"> · {ev.job}</span>}
                 </span>
               </div>
             ))}

@@ -121,6 +121,7 @@ export function buildManagerSchedule({
       owner_email: owner.email,
       title: (task.title || "Task").trim(),
       notes: (task.description || task.notes || "").trim(),
+      job: (task.project_name || "").trim(),
       detail: [task.project_name, task.priority ? `${task.priority} priority` : null]
         .filter(Boolean)
         .join(" · "),
@@ -173,6 +174,7 @@ export function buildManagerSchedule({
       owner_email: owner.email,
       title: (item.text || "Checklist task").trim(),
       notes: (item.notes || "").trim(),
+      job: projectNames.get(item.project_id) || "",
       detail: projectNames.get(item.project_id) || "",
       overdue: !undated && !!today && date < today,
     });
