@@ -40,6 +40,7 @@ import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog"
 import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
 import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
 import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
+import { holidayDates, holidayDailyHours, holidayTotalPaidHours } from "@/lib/holidayRange";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
@@ -231,6 +232,7 @@ export default function CalendarPage() {
       await base44.entities.CompanyHoliday.update(item.raw.id, {
         name: form.name.trim(),
         date: form.date,
+        end_date: form.end_date || "",
         is_paid: isPaid,
         paid_hours: isPaid ? parseFloat(form.paid_hours) || 0 : 0,
         notes: form.notes || "",
@@ -433,6 +435,7 @@ export default function CalendarPage() {
       createHolidayMutation.mutate({
         name: formData.name.trim(),
         date: formData.date,
+        end_date: formData.end_date || undefined,
         is_paid: isPaid,
         paid_hours: isPaid ? (parseFloat(formData.paid_hours) || 10) : 0,
         notes: formData.notes || undefined,
@@ -496,7 +499,10 @@ export default function CalendarPage() {
     return null;
   };
   const vacationLabel = (v) => (v.request_type === "sick" ? "Sick day" : "Vacation");
-  const getHolidaysForDate = (date) => companyHolidays.filter(h => h.date === format(date, "yyyy-MM-dd"));
+  const getHolidaysForDate = (date) => {
+    const dateStr = format(date, "yyyy-MM-dd");
+    return companyHolidays.filter(h => holidayDates(h).includes(dateStr));
+  };
 
   // Projects hidden from the calendar via the timeline "On Calendar" toggle
   const calendarVisibleProjects = projects.filter(p => p.show_on_calendar !== false);
@@ -845,17 +851,25 @@ export default function CalendarPage() {
       });
     });
 
-    getHolidaysForDate(date).forEach((h) =>
+    getHolidaysForDate(date).forEach((h) => {
+      const days = holidayDates(h);
+      const dayIndex = days.indexOf(format(date, "yyyy-MM-dd")) + 1;
       out.push({
         key: `holiday-${h.id}`,
         kind: "holiday",
         filterKeys: ["holidays"],
         category: h.is_paid === false ? "Holiday (unpaid)" : "Paid holiday",
         title: h.name || "Holiday",
-        details: [h.is_paid === false ? null : `${h.paid_hours ?? 10} paid hrs`, h.notes || null],
+        subtitle: days.length > 1 ? `Day ${dayIndex} of ${days.length}` : null,
+        details: [
+          h.is_paid === false
+            ? null
+            : `${holidayTotalPaidHours(h)} paid hrs${days.length > 1 ? ` (${holidayDailyHours(h)}/day)` : ""}`,
+          h.notes || null,
+        ],
         raw: h,
-      })
-    );
+      });
+    });
 
     getBirthdaysForDate(date).forEach((e) =>
       out.push({

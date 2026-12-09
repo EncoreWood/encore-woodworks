@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { usePaneNavigate } from "@/lib/paneSearch";
 import { format } from "date-fns";
+import { holidayDates } from "@/lib/holidayRange";
 import {
   User, Mail, Phone, Calendar, Cake, FileText, ShieldCheck, Pencil, ListTodo,
   Upload, Trash2, DollarSign, CalendarX, Award, Clock, Timer, Loader2
@@ -115,7 +116,7 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
 
     // Days the employee was not expected to work: clocked in, logged hours,
     // took paid time off, or the shop was closed for a company holiday.
-    const excusedDates = new Set(companyHolidays.map(h => h.date).filter(Boolean));
+    const excusedDates = new Set(companyHolidays.flatMap((h) => holidayDates(h)));
     timeEntries.forEach((e) => {
       if (!e.date) return;
       const tookPaidLeave = ["pto", "vacation", "sick", "holiday"].includes(e.entry_type);

@@ -7,10 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays, Plus, Pencil, Trash2 } from "lucide-react";
-import { format } from "date-fns";
-import { parseDate } from "@/lib/parseDate";
+import { holidayRangeLabel, holidayDayCount, holidayDailyHours, holidayTotalPaidHours, holidaySummary } from "@/lib/holidayRange";
 
-const emptyForm = { name: "", date: "", is_paid: true, paid_hours: "10", notes: "" };
+const emptyForm = { name: "", date: "", end_date: "", is_paid: true, paid_hours: "10", notes: "" };
 
 export default function CompanyHolidaysCard({ isAdmin }) {
   const queryClient = useQueryClient();
@@ -54,6 +53,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
     setForm({
       name: holiday.name || "",
       date: holiday.date || "",
+      end_date: holiday.end_date || "",
       is_paid: holiday.is_paid !== false,
       paid_hours: String(holiday.paid_hours ?? 10),
       notes: holiday.notes || "",
@@ -66,6 +66,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
     saveMutation.mutate({
       name: form.name.trim(),
       date: form.date,
+      end_date: form.end_date || "",
       is_paid: form.is_paid,
       paid_hours: form.is_paid ? (parseFloat(form.paid_hours) || 10) : 0,
       notes: form.notes.trim() || undefined,
@@ -103,13 +104,12 @@ export default function CompanyHolidaysCard({ isAdmin }) {
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-xs bg-teal-50 text-teal-700 border-teal-200">
-                        Paid · {holiday.paid_hours ?? 10} hrs
+                        Paid · {holidayTotalPaidHours(holiday)} hrs
+                        {holidayDayCount(holiday) > 1 ? ` (${holidayDailyHours(holiday)}/day)` : ""}
                       </Badge>
                     )}
                   </div>
-                  <p className="text-sm text-slate-600">
-                    {holiday.date ? format(parseDate(holiday.date), "EEEE, MMM d, yyyy") : ""}
-                  </p>
+                  <p className="text-sm text-slate-600">{holidayRangeLabel(holiday)}</p>
                   {holiday.notes && <p className="text-xs text-slate-500 mt-0.5">{holiday.notes}</p>}
                 </div>
                 {isAdmin && (
@@ -157,6 +157,17 @@ export default function CompanyHolidaysCard({ isAdmin }) {
                 onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
               />
             </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700">Last day (multi-day break)</label>
+              <Input
+                type="date"
+                className="mt-1"
+                min={form.date || undefined}
+                value={form.end_date}
+                onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))}
+              />
+              <p className="mt-1 text-xs text-slate-500">Leave empty for a single day.</p>
+            </div>
             <div className="flex items-center gap-2">
               <input
                 id="holiday-is-paid"
@@ -169,7 +180,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
             </div>
             {form.is_paid && (
               <div>
-                <label className="text-sm font-medium text-slate-700">Paid Hours</label>
+                <label className="text-sm font-medium text-slate-700">Paid Hours per Day</label>
                 <Input
                   type="number"
                   min="1"
@@ -179,6 +190,7 @@ export default function CompanyHolidaysCard({ isAdmin }) {
                   value={form.paid_hours}
                   onChange={(e) => setForm((f) => ({ ...f, paid_hours: e.target.value }))}
                 />
+                <p className="mt-1 text-xs text-slate-500">{holidaySummary(form)}</p>
               </div>
             )}
             <div>

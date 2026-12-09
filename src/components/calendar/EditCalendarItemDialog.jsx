@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { holidaySummary } from "@/lib/holidayRange";
 
 // Edit an event / general meeting / holiday straight from the calendar day list.
 // Same fields the Add dialog writes; the record type never changes.
@@ -21,6 +22,7 @@ export default function EditCalendarItemDialog({ item, onOpenChange, onSave, onD
         ? {
             name: r.name || "",
             date: r.date || "",
+            end_date: r.end_date || "",
             is_paid: r.is_paid !== false,
             paid_hours: r.paid_hours ?? 10,
             notes: r.notes || "",
@@ -59,6 +61,16 @@ export default function EditCalendarItemDialog({ item, onOpenChange, onSave, onD
                 <Label>Date *</Label>
                 <Input type="date" value={form.date || ""} onChange={(e) => setForm({ ...form, date: e.target.value })} />
               </div>
+              <div>
+                <Label>Last day (multi-day break)</Label>
+                <Input
+                  type="date"
+                  value={form.end_date || ""}
+                  min={form.date || undefined}
+                  onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+                />
+                <p className="mt-1 text-xs text-slate-500">Leave empty for a single day.</p>
+              </div>
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="holiday-paid"
@@ -69,13 +81,16 @@ export default function EditCalendarItemDialog({ item, onOpenChange, onSave, onD
               </div>
               {form.is_paid !== false && (
                 <div>
-                  <Label>Paid hours</Label>
+                  <Label>Paid hours per day</Label>
                   <Input
                     type="number"
                     step="0.5"
                     value={form.paid_hours ?? 10}
                     onChange={(e) => setForm({ ...form, paid_hours: e.target.value })}
                   />
+                  <p className="mt-1 text-xs text-slate-500">
+                    {holidaySummary({ date: form.date, end_date: form.end_date, paid_hours: form.paid_hours })}
+                  </p>
                 </div>
               )}
               <div>

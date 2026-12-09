@@ -4,12 +4,17 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Holiday name, e.g. Thanksgiving, Christmas Day"
+      "description": "Holiday name, e.g. Thanksgiving, Christmas Break"
     },
     "date": {
       "type": "string",
       "format": "date",
-      "description": "Date of the holiday"
+      "description": "First day of the holiday"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day of a multi-day break (e.g. a Christmas break running the 24th through the 26th). Empty means a single day."
     },
     "is_paid": {
       "type": "boolean",
@@ -19,7 +24,7 @@
     "paid_hours": {
       "type": "number",
       "default": 10,
-      "description": "Paid hours given for the holiday (hourly employees) \u2014 the shop runs 10-hour days. Zero for unpaid holidays."
+      "description": "Paid hours given for EACH day of the holiday (hourly employees) \u2014 the shop runs 10-hour days. A multi-day break pays this per day, so 10 over a 3-day break is 30 paid hours. Zero for unpaid holidays."
     },
     "notes": {
       "type": "string",

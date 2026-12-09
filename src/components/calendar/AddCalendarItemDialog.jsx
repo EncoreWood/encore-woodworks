@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { holidaySummary } from "@/lib/holidayRange";
 
 // The Calendar's existing "+ Add" dialog, moved out of the page unchanged.
 // Every field writes the same record it wrote before; nothing here is new.
@@ -171,7 +172,13 @@ export default function AddCalendarItemDialog({
 
           {addType === "holiday" && (
             <>
-              <div><Label>Holiday Name *</Label><Input value={formData.name || ""} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Thanksgiving" /></div>
+              <div><Label>Holiday Name *</Label><Input value={formData.name || ""} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Christmas Break" /></div>
+              <div>
+                <Label>Last day (multi-day break)</Label>
+                <Input type="date" value={formData.end_date || ""} min={formData.date || undefined}
+                  onChange={(e) => setFormData({ ...formData, end_date: e.target.value })} />
+                <p className="mt-1 text-xs text-slate-500">Leave empty for a single day.</p>
+              </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="holiday-paid" checked={formData.is_paid !== false}
                   onCheckedChange={(checked) => setFormData({ ...formData, is_paid: !!checked })} />
@@ -179,9 +186,10 @@ export default function AddCalendarItemDialog({
               </div>
               {formData.is_paid !== false && (
                 <div>
-                  <Label>Paid Hours</Label>
+                  <Label>Paid Hours per Day</Label>
                   <Input type="number" min="0" max="24" step="0.5" value={formData.paid_hours ?? "10"}
                     onChange={(e) => setFormData({ ...formData, paid_hours: e.target.value })} />
+                  <p className="mt-1 text-xs text-slate-500">{holidaySummary(formData)}</p>
                 </div>
               )}
               <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Optional" /></div>
