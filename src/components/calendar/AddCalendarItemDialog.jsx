@@ -45,6 +45,24 @@ export default function AddCalendarItemDialog({
             <>
               <div><Label>Title *</Label><Input value={formData.title || ""} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Event title" /></div>
               <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
+              <div>
+                <Label>Invite</Label>
+                <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50 max-h-40 overflow-y-auto">
+                  {employees.filter(emp => !emp.archived && (emp.user_email || emp.email)).map(emp => {
+                    const email = emp.user_email || emp.email;
+                    const selected = (formData.invitees || []).some(i => i.email === email);
+                    return (
+                      <button key={emp.id} type="button"
+                        onClick={() => {
+                          const cur = formData.invitees || [];
+                          setFormData({ ...formData, invitees: selected ? cur.filter(i => i.email !== email) : [...cur, { name: emp.full_name, email }] });
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-xs border transition-all ${selected ? "bg-violet-500 text-white border-violet-500" : "bg-white text-slate-600 border-slate-300 hover:border-violet-400"}`}
+                      >{emp.full_name}</button>
+                    );
+                  })}
+                </div>
+              </div>
               <div><Label>Notes</Label><Textarea value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Details..." /></div>
             </>
           )}

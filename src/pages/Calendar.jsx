@@ -188,7 +188,22 @@ export default function CalendarPage() {
   });
 
   const createGeneralMeetingMutation = useMutation({
-    mutationFn: (data) => base44.entities.GeneralMeeting.create(data),
+    mutationFn: async (data) => {
+      const { invitees = [], ...payload } = data;
+      const record = await base44.entities.GeneralMeeting.create(payload);
+      // Everyone invited to an event gets a notice in their bell.
+      await Promise.all(invitees.map((i) =>
+        base44.entities.Notification.create({
+          user_email: i.email,
+          title: `Invited: ${payload.title}`,
+          message: [payload.date, payload.time, payload.location].filter(Boolean).join(" · "),
+          kind: "event_invite",
+          page: "Calendar",
+          date: payload.date,
+        }).catch(() => null)
+      ));
+      return record;
+    },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["generalMeetings"] }); setShowAddDialog(false); setFormData({}); }
   });
 
@@ -369,7 +384,7 @@ export default function CalendarPage() {
       const employee = employees.find(e => e.id === formData.employee_id);
       createVacationMutation.mutate({ employee_id: formData.employee_id, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
     } else if (addType === "event" && formData.title && formData.date) {
-      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, kind: "event" });
+      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, attendees: (formData.invitees || []).map(i => i.name), invitees: formData.invitees || [], kind: "event" });
     } else if (addType === "holiday" && formData.name && formData.date) {
       const isPaid = formData.is_paid !== false;
       createHolidayMutation.mutate({

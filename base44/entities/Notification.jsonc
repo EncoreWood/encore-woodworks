@@ -17,7 +17,12 @@
     "kind": {
       "type": "string",
       "enum": [
-        "end_of_day"
+        "end_of_day",
+        "event_invite"
+      ],
+      "enumColors": [
+        "amber",
+        "violet"
       ],
       "description": "Notification type \u2014 drives the icon and the action it opens"
     },

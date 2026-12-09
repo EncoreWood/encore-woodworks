@@ -10,6 +10,7 @@ const KIND_STYLE = {
   time_edit: { Icon: Clock, chip: "bg-blue-100 text-blue-700" },
   time_off: { Icon: CalendarDays, chip: "bg-violet-100 text-violet-700" },
   end_of_day: { Icon: Sun, chip: "bg-amber-100 text-amber-600" },
+  event_invite: { Icon: CalendarDays, chip: "bg-violet-100 text-violet-700" },
 };
 
 /**
