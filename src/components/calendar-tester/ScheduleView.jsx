@@ -11,6 +11,8 @@ export default function ScheduleView({
   onOpenEvent,
   onOpenDay,
   days = 14,
+  emptyTitle,
+  emptyHint,
 }) {
   const range = Array.from({ length: days }, (_, index) => addDays(startDate, index));
   const groups = range
@@ -26,12 +28,14 @@ export default function ScheduleView({
         <CalendarDays className="h-8 w-8 text-slate-300" />
         <div>
           <p className="text-sm font-semibold text-slate-800">
-            {readOnly ? "No Encore events in this range" : "No sample events in this range"}
+            {emptyTitle ||
+              (readOnly ? "No Encore events in this range" : "No sample events in this range")}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {readOnly
-              ? `${rangeLabel || "These two weeks"} — nothing on your calendar for these days.`
-              : "Use the arrows or Today, or create a sample event to keep testing."}
+            {emptyHint ||
+              (readOnly
+                ? `${rangeLabel || "These two weeks"} — nothing on your calendar for these days.`
+                : "Use the arrows or Today, or create a sample event to keep testing.")}
           </p>
         </div>
         {!readOnly && (
@@ -109,7 +113,8 @@ export default function ScheduleView({
                         {item.title}
                       </span>
                       <span className="hidden shrink-0 text-[11px] text-slate-400 sm:inline">
-                        {calendar.label}
+                        {/* A manager task names the project it belongs to here. */}
+                        {item.job || calendar.label}
                       </span>
                     </button>
                   );

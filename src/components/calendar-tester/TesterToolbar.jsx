@@ -8,8 +8,11 @@ const VIEWS = [
   { id: "schedule", label: "Schedule" },
 ];
 
+// Manager Schedules is only offered to the people the Calendar tab already lets
+// in, so it carries the flag the page resolves before showing it.
 const MODES = [
   { id: "live", label: "Current Encore" },
+  { id: "managers", label: "Manager Schedules", managerAccess: true },
   { id: "sample", label: "Sample data" },
 ];
 
@@ -26,7 +29,10 @@ export default function TesterToolbar({
   onToggleSidebar,
   onReset,
   isNarrow,
+  showManagerMode = false,
 }) {
+  const modes = MODES.filter((option) => !option.managerAccess || showManagerMode);
+
   return (
     <header className="shrink-0 border-b border-slate-200 bg-white">
       {/* Data source: Current Encore is the default and is read-only. */}
@@ -36,7 +42,7 @@ export default function TesterToolbar({
           aria-label="Data source"
           className="flex shrink-0 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5"
         >
-          {MODES.map((option) => (
+          {modes.map((option) => (
             <button
               key={option.id}
               type="button"
@@ -58,6 +64,11 @@ export default function TesterToolbar({
             <Lock className="h-3 w-3" aria-hidden="true" />
             Read-only preview
           </span>
+        ) : mode === "managers" ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-300">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            Managers only · read-only
+          </span>
         ) : (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
             Tester <span aria-hidden="true">•</span> Sample data only
@@ -76,7 +87,9 @@ export default function TesterToolbar({
           </Button>
         ) : (
           <span className="ml-auto hidden text-[11px] text-slate-400 sm:inline">
-            Your Encore data · Google not included
+            {mode === "managers"
+              ? "Manager tasks · nothing is edited here"
+              : "Your Encore data · Google not included"}
           </span>
         )}
       </div>

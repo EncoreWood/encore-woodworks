@@ -1,6 +1,7 @@
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CALENDAR_FILTERS } from "@/components/calendar/calendarFilters";
+import { FEDERAL_HOLIDAY_TONE } from "@/lib/federalHolidays";
 import MiniMonth from "./MiniMonth";
 import { TESTER_CALENDARS, toDateKey } from "./testerData";
 
@@ -37,12 +38,25 @@ export default function TesterSidebar({
   filters,
   onToggleFilter,
   onClearFilters,
+  managers = [],
+  manager = "all",
+  onManagerChange,
+  federalHolidays = true,
+  onToggleFederalHolidays,
 }) {
   const isLive = mode === "live";
+  const isManager = mode === "managers";
+  const isSample = mode === "sample";
+
+  const note = isLive
+    ? "Read-only preview of your Encore calendar. Nothing here is saved or changed, and personal Google events are not shown."
+    : isManager
+      ? "Read-only preview of the manager schedules. Nothing here is dragged, edited or completed."
+      : "Fictional events for testing layout and workflow. Changes stay in this browser and never touch Encore records.";
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      {!isLive && (
+      {isSample && (
         <Button
           onClick={() => onCreate({})}
           className="h-10 w-full gap-1.5 bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700"
@@ -76,7 +90,54 @@ export default function TesterSidebar({
         />
       </div>
 
-      {isLive ? (
+      {isManager && (
+        <div className="border-t border-slate-200 pt-3">
+          <label
+            htmlFor="tester-manager"
+            className="text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+          >
+            Managers
+          </label>
+          <select
+            id="tester-manager"
+            aria-label="Filter by manager"
+            value={manager}
+            onChange={(event) => onManagerChange?.(event.target.value)}
+            className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700"
+          >
+            <option value="all">All managers</option>
+            {managers.map((option) => (
+              <option key={option.name} value={option.name}>
+                {option.name}
+                {typeof option.count === "number" ? ` (${option.count})` : ""}
+              </option>
+            ))}
+          </select>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Only tasks are on a manager&apos;s own schedule. Encore&apos;s meetings and installs
+            carry no owner, so they are not shown here.
+          </p>
+        </div>
+      )}
+
+      {(isLive || isManager) && (
+        <div className="border-t border-slate-200 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Layers
+          </p>
+          <div className="mt-1.5 space-y-0.5">
+            <ToggleRow
+              on={Boolean(federalHolidays)}
+              accent={FEDERAL_HOLIDAY_TONE.accent}
+              label="U.S. federal holidays"
+              pressedLabel={`${federalHolidays ? "Hide" : "Show"} U.S. federal holidays`}
+              onClick={onToggleFederalHolidays}
+            />
+          </div>
+        </div>
+      )}
+
+      {isLive && (
         <div className="border-t border-slate-200 pt-3">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
             Event types
@@ -101,7 +162,9 @@ export default function TesterSidebar({
             ))}
           </div>
         </div>
-      ) : (
+      )}
+
+      {isSample && (
         <div className="border-t border-slate-200 pt-3">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
             Calendars
@@ -121,11 +184,7 @@ export default function TesterSidebar({
         </div>
       )}
 
-      <p className="mt-auto text-[11px] leading-relaxed text-slate-400">
-        {isLive
-          ? "Read-only preview of your Encore calendar. Nothing here is saved or changed, and personal Google events are not shown."
-          : "Fictional events for testing layout and workflow. Changes stay in this browser and never touch Encore records."}
-      </p>
+      <p className="mt-auto text-[11px] leading-relaxed text-slate-400">{note}</p>
     </div>
   );
 }

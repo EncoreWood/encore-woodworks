@@ -9,13 +9,20 @@ import {
 } from "@/components/ui/dialog";
 import { displayTime, parseDateKey } from "./testerData";
 
-// Current Encore details: concise and read-only. No edit, delete or move
-// controls, and no notes, attendees or contact details.
-export default function LiveEventDetailsDialog({ open, event, onClose }) {
+// Current Encore and Manager Schedules details: concise and read-only. No edit,
+// delete or move controls, and no notes, attendees or contact details.
+export default function LiveEventDetailsDialog({
+  open,
+  event,
+  onClose,
+  note = "Read-only preview of your Encore calendar. To change this item, open it from the Calendar tab.",
+}) {
   if (!event) return null;
   const date = parseDateKey(event.date);
 
   const facts = [
+    event.owner ? { label: "Manager", value: event.owner } : null,
+    event.job ? { label: "Project", value: event.job } : null,
     event.subtitle ? { label: "For", value: event.subtitle } : null,
     event.multiDay ? { label: "Spans", value: "Multiple days" } : null,
     event.completed ? { label: "Status", value: "Marked complete" } : null,
@@ -58,8 +65,7 @@ export default function LiveEventDetailsDialog({ open, event, onClose }) {
 
         <p className="flex items-start gap-1.5 rounded-md bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
           <Lock className="mt-[1px] h-3 w-3 shrink-0" aria-hidden="true" />
-          Read-only preview of your Encore calendar. To change this item, open it from the Calendar
-          tab.
+          {note}
         </p>
       </DialogContent>
     </Dialog>

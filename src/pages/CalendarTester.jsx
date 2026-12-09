@@ -9,9 +9,22 @@ import {
   startOfWeek,
 } from "date-fns";
 import { X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
 import useViewportTier from "@/hooks/useViewportTier";
 import { useAuth } from "@/lib/AuthContext";
-import { buildEncoreTesterEvents, useEncoreCalendarSources } from "@/lib/encoreCalendarRead";
+import { canViewManagerSchedules } from "@/lib/managerRoster";
+import {
+  buildEncoreTesterEvents,
+  buildFederalHolidayTesterEvents,
+  useEncoreCalendarSources,
+} from "@/lib/encoreCalendarRead";
+import {
+  buildManagerTesterEvents,
+  managerRowsFor,
+  undatedManagerRows,
+} from "@/lib/managerSchedulePreview";
+import { useManagerSchedules } from "@/components/calendar/useManagerSchedules";
 import TesterToolbar from "@/components/calendar-tester/TesterToolbar";
 import TesterSidebar from "@/components/calendar-tester/TesterSidebar";
 import WeekTimeGrid from "@/components/calendar-tester/WeekTimeGrid";
@@ -22,6 +35,8 @@ import DayEventsDialog from "@/components/calendar-tester/DayEventsDialog";
 import LiveEventDetailsDialog from "@/components/calendar-tester/LiveEventDetailsDialog";
 import LiveCalendarState from "@/components/calendar-tester/LiveCalendarState";
 import LivePartialNotice from "@/components/calendar-tester/LivePartialNotice";
+import ManagerCalendarState from "@/components/calendar-tester/ManagerCalendarState";
+import ManagerNoDateStrip from "@/components/calendar-tester/ManagerNoDateStrip";
 import {
   buildSampleEvents,
   clearStoredEvents,
@@ -46,6 +61,7 @@ export default function CalendarTester() {
   const { user } = useAuth();
 
   // "live" = Current Encore, read-only, the viewer's own calendar.
+  // "managers" = the Calendar's Manager Schedules roll-up, read-only.
   // "sample" = the existing editable sandbox.
   const [mode, setMode] = useState("live");
   const [view, setView] = useState(() => (isNarrow ? "schedule" : "week"));
@@ -53,6 +69,8 @@ export default function CalendarTester() {
   const [events, setEvents] = useState(() => loadStoredEvents() || buildSampleEvents());
   const [visible, setVisible] = useState(SAMPLE_CALENDARS_ON);
   const [liveFilters, setLiveFilters] = useState(() => new Set());
+  const [managerFilter, setManagerFilter] = useState("all");
+  const [federalHolidays, setFederalHolidays] = useState(true);
   const [liveDetail, setLiveDetail] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -72,6 +90,39 @@ export default function CalendarTester() {
       viewerEmail: user?.email || null,
     });
 
+  // The same managers-only access the Calendar tab uses for its Manager Schedules
+  // tab, over the roster already in the app. Shared with the Calendar's own
+  // employees query, and never polled from here.
+  // An admin passes without a roster, so no read is made for one; anyone else is
+  // checked against it, and only outside the Sample sandbox.
+  const needsRoster = Boolean(user) && user.role !== "admin" && mode !== "sample";
+
+  const { data: employees = [], isFetched: employeesFetched } = useQuery({
+    queryKey: ["employees"],
+    queryFn: () => base44.entities.Employee.list(),
+    enabled: needsRoster,
+    staleTime: 10 * 60 * 1000,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 0,
+  });
+
+  const canSeeManagers = Boolean(user) && canViewManagerSchedules(user, employees);
+  const inManagerMode = mode === "managers";
+  const isManager = inManagerMode && canSeeManagers;
+
+  // The Calendar's own manager roll-up, read through the same hook and endpoint
+  // it uses. Nothing is read until the access check passes, and it never polls.
+  const managerQuery = useManagerSchedules({
+    enabled: isManager,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 0,
+  });
+
   // Exactly the days the current view is showing.
   const liveDays = useMemo(() => {
     if (view === "day") return [selectedDate];
@@ -86,12 +137,37 @@ export default function CalendarTester() {
   }, [view, selectedDate]);
 
   const liveEvents = useMemo(
-    () => (isLive ? buildEncoreTesterEvents(liveDays, sources, user, liveFilters) : []),
-    [isLive, liveDays, sources, user, liveFilters]
+    () =>
+      isLive
+        ? buildEncoreTesterEvents(liveDays, sources, user, liveFilters, { federalHolidays })
+        : [],
+    [isLive, liveDays, sources, user, liveFilters, federalHolidays]
   );
 
+  const managerDayKeys = useMemo(() => liveDays.map(toDateKey), [liveDays]);
+
+  const managerRows = useMemo(
+    () => managerRowsFor(managerQuery.data?.rows || [], managerFilter),
+    [managerQuery.data, managerFilter]
+  );
+
+  // Dated rows land on the same Day/Week/Month/Schedule grids; undated ones wait
+  // in the "No date yet" list. The federal holiday layer is the only extra.
+  const managerEvents = useMemo(() => {
+    if (!isManager) return [];
+    const tasks = buildManagerTesterEvents(
+      managerQuery.data?.rows || [],
+      managerDayKeys,
+      managerFilter
+    );
+    const holidays = federalHolidays ? buildFederalHolidayTesterEvents(managerDayKeys) : [];
+    return [...holidays, ...tasks];
+  }, [isManager, managerQuery.data, managerDayKeys, managerFilter, federalHolidays]);
+
+  const undatedManager = useMemo(() => undatedManagerRows(managerRows), [managerRows]);
+
   const sampleEvents = events.filter((event) => visible[event.calendar]);
-  const activeEvents = isLive ? liveEvents : sampleEvents;
+  const activeEvents = isLive ? liveEvents : isManager ? managerEvents : sampleEvents;
 
   const liveStatus = !isLive
     ? "ready"
@@ -106,6 +182,27 @@ export default function CalendarTester() {
             : liveEvents.length === 0
               ? "empty"
               : "ready";
+
+  // Manager Schedules: the access check comes first, so a viewer the Calendar tab
+  // would not let in never causes a read and sees why.
+  const managerErrorStatus = managerQuery.error?.response?.status;
+  const managerStatus = !user
+    ? "auth"
+    : needsRoster && !employeesFetched
+      ? "checking"
+      : !canSeeManagers
+        ? "denied"
+        : managerQuery.isError
+          ? managerErrorStatus === 403
+            ? "denied"
+            : managerErrorStatus === 401
+              ? "auth"
+              : managerErrorStatus === 429
+                ? "throttled"
+                : "error"
+          : managerQuery.isLoading
+            ? "loading"
+            : "ready";
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
@@ -197,11 +294,11 @@ export default function CalendarTester() {
     setLiveDetail(item);
   };
 
-  const openEvent = isLive ? openLiveDetail : openEdit;
+  const openEvent = mode === "sample" ? openEdit : openLiveDetail;
 
-  // Current Encore has no quick create: an empty slot just moves the focus.
+  // The read-only modes have no quick create: an empty slot just moves the focus.
   const handleEmptySlot = (payload) => {
-    if (isLive) {
+    if (mode !== "sample") {
       pickDate(payload.date);
       return;
     }
@@ -254,7 +351,9 @@ export default function CalendarTester() {
     setView("day");
   };
 
-  const dataLabel = isLive ? "Encore" : "sample";
+  const dataLabel = isLive ? "Encore" : isManager ? "manager" : "sample";
+  const itemNoun = isManager ? "task" : "event";
+  const readOnlyGrid = mode !== "sample";
 
   const sidebar = (
     <TesterSidebar
@@ -271,11 +370,18 @@ export default function CalendarTester() {
       filters={liveFilters}
       onToggleFilter={toggleLiveFilter}
       onClearFilters={() => setLiveFilters(new Set())}
+      managers={managerQuery.data?.managers || []}
+      manager={managerFilter}
+      onManagerChange={setManagerFilter}
+      federalHolidays={federalHolidays}
+      onToggleFederalHolidays={() => setFederalHolidays((value) => !value)}
     />
   );
 
-  const showsStatePanel =
+  const showsLiveState =
     isLive && (liveStatus === "loading" || liveStatus === "error" || liveStatus === "auth");
+  const showsManagerState = inManagerMode && managerStatus !== "ready";
+  const showsStatePanel = showsLiveState || showsManagerState;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-white text-slate-900">
@@ -292,6 +398,7 @@ export default function CalendarTester() {
         onToggleSidebar={toggleSidebar}
         onReset={handleReset}
         isNarrow={isNarrow}
+        showManagerMode={canSeeManagers}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -303,12 +410,19 @@ export default function CalendarTester() {
 
         <main className="flex min-w-0 flex-1 flex-col" aria-label="Calendar tester">
           {showsStatePanel ? (
-            <LiveCalendarState
-              status={liveStatus}
-              errorKind={errorKind}
-              cooldownLeft={cooldownLeft}
-              onRetry={retry}
-            />
+            showsManagerState ? (
+              <ManagerCalendarState
+                status={managerStatus}
+                onRetry={() => managerQuery.refetch()}
+              />
+            ) : (
+              <LiveCalendarState
+                status={liveStatus}
+                errorKind={errorKind}
+                cooldownLeft={cooldownLeft}
+                onRetry={retry}
+              />
+            )
           ) : (
             <>
               {isLive && liveStatus === "partial" && (
@@ -328,12 +442,25 @@ export default function CalendarTester() {
                 </p>
               )}
 
+              {isManager && undatedManager.length > 0 && (
+                <ManagerNoDateStrip rows={undatedManager} showOwner={managerFilter === "all"} />
+              )}
+
+              {isManager &&
+                managerQuery.data &&
+                (managerQuery.data.rows || []).length === 0 && (
+                  <p className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+                    Nothing on the managers&apos; schedules right now.
+                  </p>
+                )}
+
               {view === "month" ? (
                 <MonthView
                   selectedDate={selectedDate}
                   events={activeEvents}
                   isNarrow={isNarrow}
                   dataLabel={dataLabel}
+                  itemNoun={itemNoun}
                   onSelectDate={pickDate}
                   onOpenDay={openDayView}
                   onOpenEvent={openEvent}
@@ -344,11 +471,17 @@ export default function CalendarTester() {
                 <ScheduleView
                   startDate={startOfWeekMonday(selectedDate)}
                   events={activeEvents}
-                  readOnly={isLive}
+                  readOnly={readOnlyGrid}
                   rangeLabel={rangeTitle("schedule", selectedDate)}
                   onCreateAt={openCreate}
                   onOpenEvent={openEvent}
                   onOpenDay={openDayView}
+                  emptyTitle={isManager ? "No manager tasks in this range" : undefined}
+                  emptyHint={
+                    isManager
+                      ? `${rangeTitle("schedule", selectedDate)} — nothing scheduled for the selected managers.`
+                      : undefined
+                  }
                 />
               ) : (
                 <WeekTimeGrid
@@ -356,11 +489,11 @@ export default function CalendarTester() {
                   events={activeEvents}
                   selectedDate={selectedDate}
                   now={now}
-                  readOnly={isLive}
+                  readOnly={readOnlyGrid}
                   onOpenEvent={openEvent}
                   onEmptySlot={handleEmptySlot}
                   onShowDay={(day) => setDayDialog(day)}
-                  onMoveEvent={isLive ? undefined : handleMove}
+                  onMoveEvent={readOnlyGrid ? undefined : handleMove}
                 />
               )}
             </>
@@ -379,7 +512,11 @@ export default function CalendarTester() {
           <div className="relative flex h-full w-[282px] max-w-[86vw] flex-col overflow-y-auto bg-white shadow-xl">
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {isLive ? "Calendar filters" : "Tester calendars"}
+                {isLive
+                  ? "Calendar filters"
+                  : isManager
+                    ? "Manager schedules"
+                    : "Tester calendars"}
               </span>
               <button
                 type="button"
@@ -408,6 +545,11 @@ export default function CalendarTester() {
         open={Boolean(liveDetail)}
         event={liveDetail}
         onClose={() => setLiveDetail(null)}
+        note={
+          isManager
+            ? "Read-only preview of the manager schedules. To change this task, open Manager Schedules in the Calendar tab."
+            : undefined
+        }
       />
 
       <DayEventsDialog
@@ -417,6 +559,7 @@ export default function CalendarTester() {
           dayDialog ? activeEvents.filter((event) => event.date === toDateKey(dayDialog)) : []
         }
         dataLabel={dataLabel}
+        itemNoun={itemNoun}
         onClose={() => setDayDialog(null)}
         onOpenEvent={openEvent}
         onOpenDay={openDayView}

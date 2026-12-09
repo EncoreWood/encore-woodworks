@@ -14,6 +14,11 @@ import {
   getWeekMonday,
 } from "@/components/dashboard/cleaningRotation";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
+import {
+  FEDERAL_HOLIDAY_TONE,
+  federalHolidayLabel,
+  federalHolidaysOn,
+} from "@/lib/federalHolidays";
 
 /* ---------------------------------------------------------------------------
  * Read-only view model for the Calendar Tester's "Current Encore" mode.
@@ -76,6 +81,27 @@ const spanDays = (a, b) => {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 1;
   return Math.max(1, differenceInCalendarDays(end, start) + 1);
 };
+
+/* ---------------------------- federal holidays ---------------------------- */
+
+// The U.S. federal holiday layer: its own category and colour, all day, and
+// never marked as paid time off or a shop closure — a CompanyHoliday row stays
+// the only thing that says the shop is closed or paid.
+export function federalHolidayEntries(dateStr) {
+  return federalHolidaysOn(dateStr).map((holiday) => ({
+    key: `federal-${holiday.id}-${holiday.date}`,
+    kind: "federalHoliday",
+    filterKeys: ["holidays"],
+    category: holiday.observed ? "U.S. federal holiday (observed)" : "U.S. federal holiday",
+    title: federalHolidayLabel(holiday),
+  }));
+}
+
+export function buildFederalHolidayTesterEvents(dayKeys = []) {
+  return dayKeys.flatMap((key) =>
+    federalHolidayEntries(key).map((entry) => toTesterEvent(entry, key))
+  );
+}
 
 /* --------------------------------- sources -------------------------------- */
 
@@ -309,7 +335,7 @@ export function useEncoreCalendarSources({ enabled = true, viewerEmail = null } 
 // The same events the ordinary Calendar draws for one day, with the same
 // visibility rules (archived/hidden projects, weekend opt-in, cancelled
 // appointments, admin-vs-own assigned tasks) and the same dedupe.
-export function buildEncoreDayEvents(date, sources, user) {
+export function buildEncoreDayEvents(date, sources, user, options = {}) {
   const {
     projects = [],
     presenters = [],
@@ -657,6 +683,10 @@ export function buildEncoreDayEvents(date, sources, user) {
     });
   });
 
+  if (options.federalHolidays !== false) {
+    federalHolidayEntries(dateStr).forEach((entry) => out.push(entry));
+  }
+
   const month = date.getMonth() + 1;
   const dayOfMonth = date.getDate();
   employees.forEach((employee) => {
@@ -703,6 +733,8 @@ const TONE_BY_KIND = {
   vacation: { accent: "#ec4899", tint: "#fdf2f8" },
   birthday: { accent: "#f472b6", tint: "#fdf2f8" },
   holiday: { accent: "#059669", tint: "#ecfdf5" },
+  federalHoliday: FEDERAL_HOLIDAY_TONE,
+  managerTask: { accent: "#334155", tint: "#eef1f5" },
   presenter: { accent: "#2563eb", tint: "#eff6ff" },
 };
 
@@ -728,6 +760,8 @@ export function toTesterEvent(event, dateKey) {
     category: event.category,
     title: event.title,
     subtitle: event.subtitle || null,
+    owner: event.owner || null,
+    job: event.job || null,
     date: dateKey,
     allDay,
     start: allDay ? null : minutesToTime(startMin),
@@ -746,10 +780,10 @@ export function toTesterEvent(event, dateKey) {
 
 // Every event for the given days, filtered with the Calendar's own filter rules
 // (an empty filter set means everything) and shaped for the tester's grids.
-export function buildEncoreTesterEvents(days, sources, user, filters) {
+export function buildEncoreTesterEvents(days, sources, user, filters, options = {}) {
   return days.flatMap((day) => {
     const dateKey = format(day, "yyyy-MM-dd");
-    return buildEncoreDayEvents(day, sources, user)
+    return buildEncoreDayEvents(day, sources, user, options)
       .filter((event) => matchesFilters(event, filters))
       .map((event) => toTesterEvent(event, dateKey));
   });

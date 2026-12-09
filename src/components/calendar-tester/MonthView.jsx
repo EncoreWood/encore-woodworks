@@ -42,6 +42,7 @@ export default function MonthView({
   events,
   isNarrow,
   dataLabel = "sample",
+  itemNoun = "event",
   onSelectDate,
   onOpenDay,
   onOpenEvent,
@@ -109,7 +110,9 @@ export default function MonthView({
                 key={key}
                 role="gridcell"
                 aria-selected={selected}
-                aria-label={`${format(day, "EEEE, MMMM d")}, ${list.length} ${dataLabel} events`}
+                aria-label={`${format(day, "EEEE, MMMM d")}, ${list.length} ${dataLabel} ${
+                  list.length === 1 ? itemNoun : `${itemNoun}s`
+                }`}
                 onClick={() => onSelectDate(day)}
                 className={`min-h-[86px] min-w-0 cursor-pointer border-b border-r border-slate-200 p-1 ${
                   selected

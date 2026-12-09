@@ -14,6 +14,7 @@ export default function DayEventsDialog({
   date,
   events,
   dataLabel = "sample",
+  itemNoun = "event",
   onClose,
   onOpenEvent,
   onOpenDay,
@@ -27,7 +28,7 @@ export default function DayEventsDialog({
         <DialogHeader>
           <DialogTitle className="text-base">{format(date, "EEEE, MMMM d")}</DialogTitle>
           <DialogDescription className="text-xs text-slate-500">
-            {list.length} {dataLabel} {list.length === 1 ? "event" : "events"}
+            {list.length} {dataLabel} {list.length === 1 ? itemNoun : `${itemNoun}s`}
           </DialogDescription>
         </DialogHeader>
 
