@@ -1,5 +1,4 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   differenceInCalendarDays,
   format,
@@ -26,10 +25,11 @@ import { matchesFilters } from "@/components/calendar/calendarFilters";
  * already a pure helper: parseDate, holidayRange, cleaningRotation,
  * calendarFilters and calendarTones.
  *
- * The queries below use the exact same query keys and fetchers as Calendar, so
- * both pages share one in-memory React Query cache and read only the signed-in
- * viewer's own records under the existing entity permissions. Nothing in this
- * file writes, subscribes, seeds or syncs anything.
+ * The reads below are the same records and filters as Calendar, made as the
+ * signed-in viewer under the existing entity permissions. They run as one
+ * bounded, sequential pass kept in a viewer-scoped memory cache, so a remount or
+ * a mode switch does not read again. Nothing in this file writes, subscribes,
+ * seeds or syncs anything.
  * ------------------------------------------------------------------------- */
 
 const STATUS_LABEL = {
@@ -79,147 +79,228 @@ const spanDays = (a, b) => {
 
 /* --------------------------------- sources -------------------------------- */
 
-// Same keys and fetchers as Calendar, so a visit to either page warms the other.
-export function useEncoreCalendarSources({ enabled = true } = {}) {
-  const projects = useQuery({
-    queryKey: ["projects"],
-    queryFn: () => base44.entities.Project.list("-created_date"),
-    enabled,
-  });
-  const presenters = useQuery({
-    queryKey: ["presenters"],
-    queryFn: () => base44.entities.MeetingPresenter.list(),
-    enabled,
-  });
-  const designMeetings = useQuery({
-    queryKey: ["designMeetings"],
-    queryFn: () => base44.entities.DesignMeeting.list(),
-    enabled,
-  });
-  const tasks = useQuery({
-    queryKey: ["tasks"],
-    queryFn: () => base44.entities.MeetingTask.list(),
-    enabled,
-  });
-  const employees = useQuery({
-    queryKey: ["employees"],
-    queryFn: () => base44.entities.Employee.list(),
-    enabled,
-  });
-  const bathroomCleanings = useQuery({
-    queryKey: ["bathroomCleanings"],
-    queryFn: () => base44.entities.BathroomCleaning.list(),
-    enabled,
-  });
-  const vacations = useQuery({
-    queryKey: ["vacations"],
-    queryFn: () => base44.entities.Vacation.list(),
-    enabled,
-  });
-  const timeOffEntries = useQuery({
-    queryKey: ["timeOffEntries"],
-    queryFn: () =>
-      base44.entities.TimeEntry.filter({ entry_type: { $in: ["vacation", "sick", "pto"] } }),
-    enabled,
-  });
-  const cleaningSchedules = useQuery({
-    queryKey: ["cleaningSchedules"],
-    queryFn: () => base44.entities.CleaningSchedule.list(),
-    enabled,
-  });
-  const installAppointments = useQuery({
-    queryKey: ["InstallAppointment"],
-    queryFn: () => base44.entities.InstallAppointment.list("date", 500),
-    enabled,
-  });
-  const deliveryAppointments = useQuery({
-    queryKey: ["DeliveryAppointment"],
-    queryFn: () => base44.entities.DeliveryAppointment.list("date", 500),
-    enabled,
-  });
-  const assignedTasks = useQuery({
-    queryKey: ["assignmentTasks"],
-    queryFn: () => base44.entities.Task.list("-created_date", 200),
-    enabled,
-  });
-  const generalMeetings = useQuery({
-    queryKey: ["generalMeetings"],
-    queryFn: () => base44.entities.GeneralMeeting.list("date", 500),
-    enabled,
-  });
-  const companyHolidays = useQuery({
-    queryKey: ["companyHolidays"],
-    queryFn: () => base44.entities.CompanyHoliday.list("date", 500),
-    enabled,
-  });
-  const timelineEvents = useQuery({
-    queryKey: ["timelineEvents"],
-    queryFn: () => base44.entities.TimelineEvent.list("sort_order", 500),
-    enabled,
+// One descriptor per entity read, in the order they are read. Same records and
+// same filters as Calendar. The label is what a partial warning can name.
+const SOURCE_SPECS = [
+  { key: "projects", label: "Projects", fetch: () => base44.entities.Project.list("-created_date") },
+  { key: "presenters", label: "Meeting presenters", fetch: () => base44.entities.MeetingPresenter.list() },
+  { key: "designMeetings", label: "Design meetings", fetch: () => base44.entities.DesignMeeting.list() },
+  { key: "tasks", label: "Meeting tasks", fetch: () => base44.entities.MeetingTask.list() },
+  { key: "employees", label: "Employees", fetch: () => base44.entities.Employee.list() },
+  { key: "bathroomCleanings", label: "Cleaning", fetch: () => base44.entities.BathroomCleaning.list() },
+  { key: "vacations", label: "Time off", fetch: () => base44.entities.Vacation.list() },
+  {
+    key: "timeOffEntries",
+    label: "Time sheet time off",
+    fetch: () => base44.entities.TimeEntry.filter({ entry_type: { $in: ["vacation", "sick", "pto"] } }),
+  },
+  { key: "cleaningSchedules", label: "Cleaning rotation", fetch: () => base44.entities.CleaningSchedule.list() },
+  { key: "installAppointments", label: "Install appointments", fetch: () => base44.entities.InstallAppointment.list("date", 500) },
+  { key: "deliveryAppointments", label: "Deliveries", fetch: () => base44.entities.DeliveryAppointment.list("date", 500) },
+  { key: "assignedTasks", label: "Assigned tasks", fetch: () => base44.entities.Task.list("-created_date", 200) },
+  { key: "generalMeetings", label: "Meetings and events", fetch: () => base44.entities.GeneralMeeting.list("date", 500) },
+  { key: "companyHolidays", label: "Holidays", fetch: () => base44.entities.CompanyHoliday.list("date", 500) },
+  { key: "timelineEvents", label: "Timeline phases", fetch: () => base44.entities.TimelineEvent.list("sort_order", 500) },
+];
+
+// The tester's own memory cache: one entry per signed-in viewer, holding only
+// records that actually loaded. A remount, a mode switch, a window focus or a
+// reconnect reads from here instead of asking the API again.
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_RETRY_AFTER_MS = 120 * 1000;
+const DEFAULT_COOLDOWN_MS = 30 * 1000;
+
+const viewerCache = new Map();
+let inFlightPass = null;
+
+const EMPTY_STATE = {
+  status: "idle", // idle | loading | ready | partial | failed
+  data: null,
+  missing: [],
+  errorKind: null,
+  cooldownUntil: 0,
+};
+
+const isRateLimited = (error) =>
+  error?.status === 429 ||
+  error?.response?.status === 429 ||
+  /429|rate limit|too many requests/i.test(String(error?.message || ""));
+
+const readRetryAfter = (error) => {
+  const header =
+    error?.retryAfter ??
+    error?.response?.headers?.["retry-after"] ??
+    error?.headers?.["retry-after"];
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+  return DEFAULT_COOLDOWN_MS;
+};
+
+// One bounded, sequential pass: at most one request per source, no retries and no
+// polling. A rate-limited read stops the pass so nothing is hammered.
+async function readSpecs(specs) {
+  const data = {};
+  const missing = [];
+  let cooldownMs = 0;
+
+  for (let index = 0; index < specs.length; index += 1) {
+    const spec = specs[index];
+    try {
+      const rows = await spec.fetch();
+      data[spec.key] = Array.isArray(rows) ? rows : [];
+    } catch (error) {
+      missing.push(spec.key);
+      if (isRateLimited(error)) {
+        cooldownMs = readRetryAfter(error);
+        specs.slice(index + 1).forEach((rest) => missing.push(rest.key));
+        break;
+      }
+    }
+  }
+
+  return { data, missing, cooldownMs };
+}
+
+// A pass already running for this viewer is shared, never duplicated.
+function startPass(viewerEmail, keys) {
+  if (inFlightPass?.email === viewerEmail) return inFlightPass.promise;
+
+  const specs = keys ? SOURCE_SPECS.filter((spec) => keys.includes(spec.key)) : SOURCE_SPECS;
+
+  const promise = (async () => {
+    const previous = viewerCache.get(viewerEmail);
+    const { data, missing, cooldownMs } = await readSpecs(specs);
+    const entry = {
+      at: Date.now(),
+      data: { ...(previous?.data || {}), ...data },
+      // A retry only re-reads what was missing, so previously loaded records stay.
+      missing: [
+        ...new Set([...(previous?.missing || []).filter((key) => !(key in data)), ...missing]),
+      ],
+      cooldownUntil: cooldownMs ? Date.now() + cooldownMs : 0,
+    };
+    viewerCache.set(viewerEmail, entry);
+    return entry;
+  })().finally(() => {
+    if (inFlightPass?.email === viewerEmail) inFlightPass = null;
   });
 
-  const all = [
-    projects,
-    presenters,
-    designMeetings,
-    tasks,
-    employees,
-    bathroomCleanings,
-    vacations,
-    timeOffEntries,
-    cleaningSchedules,
-    installAppointments,
-    deliveryAppointments,
-    assignedTasks,
-    generalMeetings,
-    companyHolidays,
-    timelineEvents,
-  ];
+  inFlightPass = { email: viewerEmail, promise };
+  return promise;
+}
 
-  // Stable identity so the tester's day builder only reruns when a source changes.
-  const sources = useMemo(
-    () => ({
-      projects: projects.data ?? [],
-      presenters: presenters.data ?? [],
-      designMeetings: designMeetings.data ?? [],
-      tasks: tasks.data ?? [],
-      employees: employees.data ?? [],
-      bathroomCleanings: bathroomCleanings.data ?? [],
-      vacations: vacations.data ?? [],
-      timeOffEntries: timeOffEntries.data ?? [],
-      cleaningSchedules: cleaningSchedules.data ?? [],
-      installAppointments: installAppointments.data ?? [],
-      deliveryAppointments: deliveryAppointments.data ?? [],
-      assignedTasks: assignedTasks.data ?? [],
-      generalMeetings: generalMeetings.data ?? [],
-      companyHolidays: companyHolidays.data ?? [],
-      timelineEvents: timelineEvents.data ?? [],
-    }),
-    [
-      projects.data,
-      presenters.data,
-      designMeetings.data,
-      tasks.data,
-      employees.data,
-      bathroomCleanings.data,
-      vacations.data,
-      timeOffEntries.data,
-      cleaningSchedules.data,
-      installAppointments.data,
-      deliveryAppointments.data,
-      assignedTasks.data,
-      generalMeetings.data,
-      companyHolidays.data,
-      timelineEvents.data,
-    ]
+const toState = (entry) => {
+  if (!entry) return EMPTY_STATE;
+  const missing = entry.missing || [];
+  return {
+    status:
+      missing.length === 0 ? "ready" : missing.length >= SOURCE_SPECS.length ? "failed" : "partial",
+    data: entry.data || {},
+    missing,
+    errorKind: missing.length === 0 ? null : entry.cooldownUntil ? "throttled" : "failed",
+    cooldownUntil: entry.cooldownUntil || 0,
+  };
+};
+
+// Read-only sources for Current Encore: only the signed-in viewer's own records,
+// under the existing entity permissions. Nothing here writes or syncs anything.
+export function useEncoreCalendarSources({ enabled = true, viewerEmail = null } = {}) {
+  const [state, setState] = useState(() =>
+    toState(viewerEmail ? viewerCache.get(viewerEmail) : null)
+  );
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  // Another account never sees this one's records.
+  useEffect(() => {
+    setState(toState(viewerEmail ? viewerCache.get(viewerEmail) : null));
+  }, [viewerEmail]);
+
+  // Exactly one pass: on first open, or when the cached copy is older than the
+  // TTL. Mode switches, remounts, focus and reconnect never add a pass.
+  useEffect(() => {
+    if (!enabled || !viewerEmail) return undefined;
+
+    const cached = viewerCache.get(viewerEmail);
+    if (cached && Date.now() - cached.at < CACHE_TTL_MS) return undefined;
+
+    if (!cached) setState({ ...EMPTY_STATE, status: "loading" });
+
+    startPass(viewerEmail)
+      .then((entry) => {
+        if (aliveRef.current) setState(toState(entry));
+      })
+      .catch(() => {
+        if (aliveRef.current) setState({ ...EMPTY_STATE, status: "failed", errorKind: "failed" });
+      });
+
+    return undefined;
+  }, [enabled, viewerEmail]);
+
+  const cooldownUntil = state.cooldownUntil;
+  useEffect(() => {
+    if (!cooldownUntil) {
+      setCooldownLeft(0);
+      return undefined;
+    }
+    const remaining = () => Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+    setCooldownLeft(remaining());
+    if (remaining() <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      const left = remaining();
+      setCooldownLeft(left);
+      if (left <= 0) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+
+  // Only the sources that failed are read again, and only when the user asks.
+  const retry = useCallback(() => {
+    if (!viewerEmail) return;
+    const cached = viewerCache.get(viewerEmail);
+    if (cached && cached.missing.length === 0) return;
+    if (cached?.cooldownUntil && cached.cooldownUntil > Date.now()) return;
+
+    if (!cached) setState({ ...EMPTY_STATE, status: "loading" });
+    startPass(viewerEmail, cached?.missing || null)
+      .then((entry) => {
+        if (aliveRef.current) setState(toState(entry));
+      })
+      .catch(() => {
+        if (aliveRef.current) setState({ ...EMPTY_STATE, status: "failed", errorKind: "failed" });
+      });
+  }, [viewerEmail]);
+
+  const sources = useMemo(() => {
+    const next = {};
+    SOURCE_SPECS.forEach((spec) => {
+      next[spec.key] = state.data?.[spec.key] || [];
+    });
+    return next;
+  }, [state.data]);
+
+  const missingLabels = useMemo(
+    () =>
+      state.missing
+        .map((key) => SOURCE_SPECS.find((spec) => spec.key === key)?.label)
+        .filter(Boolean),
+    [state.missing]
   );
 
   return {
     sources,
-    isLoading: enabled && all.some((query) => query.isPending),
-    isError: all.some((query) => query.isError),
-    error: all.find((query) => query.error)?.error ?? null,
-    refetch: () => Promise.all(all.map((query) => query.refetch())),
+    status: state.status,
+    missingLabels,
+    errorKind: state.errorKind,
+    cooldownLeft,
+    retry,
   };
 }
 

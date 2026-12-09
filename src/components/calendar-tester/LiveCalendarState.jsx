@@ -2,10 +2,13 @@ import { AlertTriangle, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Loading / failure / not-signed-in states for Current Encore. Sample data is
-// never shown here: the viewer has to switch modes on purpose.
-export default function LiveCalendarState({ status, message, onRetry }) {
+// never shown here: the viewer has to switch modes on purpose. The failure copy
+// stays plain on purpose: no raw status codes or internal quota text.
+export default function LiveCalendarState({ status, errorKind, cooldownLeft = 0, onRetry }) {
   const loading = status === "loading";
   const needsAuth = status === "auth";
+  const throttled = errorKind === "throttled";
+  const blocked = cooldownLeft > 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-white px-6 text-center">
@@ -32,13 +35,21 @@ export default function LiveCalendarState({ status, message, onRetry }) {
             ? "Reading the same events the Calendar tab shows you."
             : needsAuth
               ? "This preview reads your own Encore calendar, so it needs the signed-in account."
-              : message || "The request failed. Nothing was changed."}
+              : throttled
+                ? "Encore asked us to slow down for a moment. Nothing was changed."
+                : "Nothing was loaded and nothing was changed. Please try again in a moment."}
         </p>
       </div>
 
       {!loading && !needsAuth && onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} className="h-9">
-          Try again
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onRetry}
+          disabled={blocked}
+          className="h-9"
+        >
+          {blocked ? `Try again in ${cooldownLeft}s` : "Try again"}
         </Button>
       )}
 

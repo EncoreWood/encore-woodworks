@@ -21,6 +21,7 @@ import EventEditorDialog from "@/components/calendar-tester/EventEditorDialog";
 import DayEventsDialog from "@/components/calendar-tester/DayEventsDialog";
 import LiveEventDetailsDialog from "@/components/calendar-tester/LiveEventDetailsDialog";
 import LiveCalendarState from "@/components/calendar-tester/LiveCalendarState";
+import LivePartialNotice from "@/components/calendar-tester/LivePartialNotice";
 import {
   buildSampleEvents,
   clearStoredEvents,
@@ -65,9 +66,11 @@ export default function CalendarTester() {
 
   // The Calendar tab's own sources, read as the signed-in viewer and only while
   // this mode is showing. Nothing is fetched for Sample data.
-  const { sources, isLoading, isError, error, refetch } = useEncoreCalendarSources({
-    enabled: isLive && Boolean(user),
-  });
+  const { sources, status: liveLoad, missingLabels, errorKind, cooldownLeft, retry } =
+    useEncoreCalendarSources({
+      enabled: isLive && Boolean(user),
+      viewerEmail: user?.email || null,
+    });
 
   // Exactly the days the current view is showing.
   const liveDays = useMemo(() => {
@@ -94,13 +97,15 @@ export default function CalendarTester() {
     ? "ready"
     : !user
       ? "auth"
-      : isError
+      : liveLoad === "failed"
         ? "error"
-        : isLoading
+        : liveLoad === "loading" || liveLoad === "idle"
           ? "loading"
-          : liveEvents.length === 0
-            ? "empty"
-            : "ready";
+          : liveLoad === "partial"
+            ? "partial"
+            : liveEvents.length === 0
+              ? "empty"
+              : "ready";
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
@@ -300,11 +305,21 @@ export default function CalendarTester() {
           {showsStatePanel ? (
             <LiveCalendarState
               status={liveStatus}
-              message={error?.message}
-              onRetry={refetch}
+              errorKind={errorKind}
+              cooldownLeft={cooldownLeft}
+              onRetry={retry}
             />
           ) : (
             <>
+              {isLive && liveStatus === "partial" && (
+                <LivePartialNotice
+                  missingLabels={missingLabels}
+                  errorKind={errorKind}
+                  cooldownLeft={cooldownLeft}
+                  onRetry={retry}
+                />
+              )}
+
               {isLive && liveStatus === "empty" && view !== "schedule" && (
                 <p className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
                   {liveFilters.size > 0
