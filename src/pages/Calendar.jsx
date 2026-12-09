@@ -36,7 +36,12 @@ import CalendarLegend from "@/components/calendar/CalendarLegend";
 import GoogleCalendarDialog from "@/components/calendar/GoogleCalendarDialog";
 import GoogleEventDialog from "@/components/calendar/GoogleEventDialog";
 import useGoogleCalendarOverlay from "@/hooks/useGoogleCalendarOverlay";
-import { toCalendarEvent, sortDayEvents } from "@/lib/googleCalendarOverlay";
+import { useAuth } from "@/lib/AuthContext";
+import {
+  shouldShowGoogleControl,
+  sortDayEvents,
+  toCalendarEvent,
+} from "@/lib/googleCalendarOverlay";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
@@ -160,6 +165,10 @@ export default function CalendarPage() {
 
   const [currentUser, setCurrentUser] = useState(null);
   useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
+
+  // The signed-in identity from the app's auth context, used only to decide
+  // whether a Google control is drawn. The server re-checks its own allowlist.
+  const { user: authUser } = useAuth();
 
   // The aggregate tab is offered to managers and admins; the backend function
   // re-checks the same rule before it returns any rows.
@@ -607,7 +616,7 @@ export default function CalendarPage() {
   // The window follows the visible grid (whole weeks) so leading and trailing
   // cells carry their Google dots too, and stays bounded for every view.
   const google = useGoogleCalendarOverlay({
-    user: currentUser,
+    user: authUser,
     startIso: startOfDay(startOfWeek(monthStart)).toISOString(),
     endIso: endOfDay(endOfWeek(monthEnd)).toISOString(),
   });
@@ -1072,7 +1081,8 @@ export default function CalendarPage() {
             filters={filters}
             onToggleFilter={toggleFilter}
             onResetFilters={resetFilters}
-            googleConnected={google.status === "connected"}
+            showGoogle={shouldShowGoogleControl(google.eligible, google.status)}
+            googleStatus={google.status}
             onOpenGoogle={() => setShowGoogleDialog(true)}
           />
 

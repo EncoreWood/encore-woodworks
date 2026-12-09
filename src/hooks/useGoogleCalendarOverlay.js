@@ -4,8 +4,20 @@ import {
   GOOGLE_CONNECTOR_ID,
   buildGoogleDayMap,
   isCurrentResponse,
+  isPilotIdentity,
   overlayCacheKey,
 } from "@/lib/googleCalendarOverlay";
+
+const KNOWN_STATUSES = new Set([
+  "connected",
+  "not_connected",
+  "revoked",
+  "mismatch",
+  "unverified",
+  "unavailable",
+  "disabled",
+  "signed_out",
+]);
 
 // Read-only Google overlay state for the signed-in user.
 //
@@ -20,6 +32,7 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
   const [loading, setLoading] = useState(false);
 
   const requestId = useRef(0);
+  const probeId = useRef(0);
   const ownerRef = useRef(user?.email || null);
   const loadedKey = useRef("");
 
@@ -40,32 +53,42 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
     setStatus(email ? "unknown" : "signed_out");
   }, [user?.email, clear]);
 
-  // Connection probe (no Google API read) so the menu can say Connect or Manage.
-  useEffect(() => {
+  // UI gate, from the signed-in identity only. A shared login, a client, an
+  // admin who isn't the pilot, and a signed-out visitor are all "disabled"
+  // here without a single network call.
+  const eligible = isPilotIdentity(user?.email);
+
+  // Connection probe (no Google API read). Only an eligible identity asks; the
+  // server still re-checks the same allowlist and stays authoritative.
+  const probe = useCallback(async () => {
     if (!user?.email) {
       setStatus("signed_out");
       return;
     }
-    let cancelled = false;
+    if (!isPilotIdentity(user.email)) {
+      setStatus("disabled");
+      return;
+    }
+    const id = probeId.current + 1;
+    probeId.current = id;
     setStatus("unknown");
-    base44.functions
-      .invoke("googleCalendarOverlay", { check: true })
-      .then((res) => {
-        if (cancelled) return;
-        const next = res?.data?.status || "unavailable";
-        setStatus(next);
-        if (next !== "connected") setEnabled(false);
-      })
-      .catch(() => {
-        if (!cancelled) setStatus("unavailable");
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const res = await base44.functions.invoke("googleCalendarOverlay", { check: true });
+      if (probeId.current !== id) return;
+      const next = res?.data?.status;
+      setStatus(KNOWN_STATUSES.has(next) ? next : "unavailable");
+      if (next !== "connected") setEnabled(false);
+    } catch {
+      if (probeId.current === id) setStatus("unavailable");
+    }
   }, [user?.email]);
 
+  useEffect(() => {
+    probe();
+  }, [probe]);
+
   const load = useCallback(async () => {
-    if (!user?.email) return;
+    if (!isPilotIdentity(user?.email)) return;
     const id = requestId.current + 1;
     requestId.current = id;
     setLoading(true);
@@ -107,6 +130,8 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
   }, [load, user?.email, startIso, endIso]);
 
   const connect = useCallback(async () => {
+    // OAuth is only ever reached from an eligible identity with a missing grant.
+    if (!isPilotIdentity(user?.email)) return;
     const url = await base44.connectors.connectAppUser(GOOGLE_CONNECTOR_ID);
     // A handle is needed to notice when consent finishes; the URL is the
     // platform's own OAuth page, never user input.
@@ -116,12 +141,9 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
       if (!popup.closed) return;
       clearInterval(timer);
       loadedKey.current = "";
-      base44.functions
-        .invoke("googleCalendarOverlay", { check: true })
-        .then((res) => setStatus(res?.data?.status || "unavailable"))
-        .catch(() => setStatus("unavailable"));
+      probe();
     }, 500);
-  }, []);
+  }, [probe, user?.email]);
 
   const disconnect = useCallback(async () => {
     clear();
@@ -150,6 +172,7 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
   const dayMap = useMemo(() => buildGoogleDayMap(events), [events]);
 
   return {
+    eligible,
     status,
     events,
     dayMap,
@@ -159,5 +182,6 @@ export default function useGoogleCalendarOverlay({ user, startIso, endIso }) {
     connect,
     disconnect,
     refresh,
+    retryStatus: probe,
   };
 }

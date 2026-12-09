@@ -76,7 +76,8 @@ export default function CalendarHeader({
   filters,
   onToggleFilter,
   onResetFilters,
-  googleConnected = false,
+  showGoogle = false,
+  googleStatus = "unknown",
   onOpenGoogle,
 }) {
   const viewLabel = VIEWS.find((v) => v.id === view)?.label || "Month";
@@ -140,7 +141,9 @@ export default function CalendarHeader({
                 <Sparkles className="mr-2 h-3.5 w-3.5 text-teal-600" />
                 Cleaning Schedule
               </DropdownMenuItem>
-              {onCalendar && (
+              {/* Drawn only for the pilot identity with a settled status, so a
+                  shared login never sees a Google control at all. */}
+              {onCalendar && showGoogle && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
@@ -148,7 +151,11 @@ export default function CalendarHeader({
                   </DropdownMenuLabel>
                   <DropdownMenuItem onClick={onOpenGoogle} className="text-xs">
                     <CalendarIcon className="mr-2 h-3.5 w-3.5 text-sky-600" />
-                    {googleConnected ? "Manage Google Calendar" : "Connect Google Calendar"}
+                    {googleStatus === "connected"
+                      ? "Manage Google Calendar"
+                      : googleStatus === "not_connected"
+                        ? "Connect Google Calendar"
+                        : "Google Calendar status"}
                   </DropdownMenuItem>
                 </>
               )}

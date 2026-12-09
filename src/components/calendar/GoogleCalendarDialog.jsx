@@ -23,7 +23,7 @@ const MESSAGES = {
   },
   unavailable: {
     tone: "slate",
-    text: "Google Calendar is unavailable right now. The Encore calendar keeps working; try again in a moment.",
+    text: "Couldn't reach the Google Calendar status check just now. The Encore calendar keeps working. Retry the status check in a moment.",
   },
   invalid_range: {
     tone: "slate",
@@ -39,9 +39,12 @@ function Notice({ message }) {
 // Connect / manage / disconnect the read-only Google overlay. Consent happens
 // only when the person taps Connect; nothing is read before that.
 export default function GoogleCalendarDialog({ open, onOpenChange, overlay }) {
-  const { status, enabled, toggleEnabled, loading, connect, disconnect, refresh } = overlay;
+  const { status, enabled, toggleEnabled, loading, connect, disconnect, refresh, retryStatus } = overlay;
   const connected = status === "connected";
   const notice = MESSAGES[status];
+  // Consent is offered only for a state that says the grant is missing or stale.
+  // Anything else (unknown, disabled, unavailable) gets a status retry, never OAuth.
+  const needsConsent = status === "not_connected" || status === "revoked" || status === "mismatch" || status === "unverified";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -75,9 +78,15 @@ export default function GoogleCalendarDialog({ open, onOpenChange, overlay }) {
             </p>
           )}
 
-          {!connected && status !== "disabled" && status !== "unknown" && status !== "signed_out" && (
+          {needsConsent && (
             <Button className="w-full bg-sky-600 hover:bg-sky-700" onClick={connect}>
               {status === "not_connected" ? "Connect Google Calendar" : "Reconnect Google Calendar"}
+            </Button>
+          )}
+
+          {status === "unavailable" && (
+            <Button variant="outline" className="w-full" onClick={retryStatus}>
+              Retry status
             </Button>
           )}
 

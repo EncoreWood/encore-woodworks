@@ -10,8 +10,10 @@ import {
   expandGoogleEvent,
   googleEventBounds,
   isCurrentResponse,
+  isPilotIdentity,
   overlayCacheKey,
   parseGoogleDateOnly,
+  shouldShowGoogleControl,
   sortDayEvents,
   toCalendarEvent,
 } from "../src/lib/googleCalendarOverlay.js";
@@ -146,6 +148,37 @@ import {
   // Only the newest in-flight request may write state.
   assert.equal(isCurrentResponse(4, 4), true);
   assert.equal(isCurrentResponse(3, 4), false);
+}
+
+// --- identity gate for the UI (no role is ever consulted) ---------------
+{
+  assert.equal(isPilotIdentity("ben@encorewood.com"), true);
+  assert.equal(isPilotIdentity("  Ben@EncoreWood.com "), true);
+  assert.equal(isPilotIdentity("team@encorewood.com"), false);
+  assert.equal(isPilotIdentity("shop@encorewood.com"), false);
+  assert.equal(isPilotIdentity("mitch@encorewood.com"), false);
+  assert.equal(isPilotIdentity("ben@encorewood.com.evil.com"), false);
+  assert.equal(isPilotIdentity("ben@encorewood.co"), false);
+  assert.equal(isPilotIdentity(""), false);
+  assert.equal(isPilotIdentity(null), false);
+  assert.equal(isPilotIdentity(undefined), false);
+}
+
+// --- when a Google control may be drawn --------------------------------
+{
+  // Shared logins and everyone else: never, whatever the server said.
+  for (const status of ["connected", "not_connected", "unavailable", "unknown", "disabled"]) {
+    assert.equal(shouldShowGoogleControl(false, status), false);
+  }
+  // Eligible identity: hidden while loading, and hidden if the server refuses.
+  assert.equal(shouldShowGoogleControl(true, "unknown"), false);
+  assert.equal(shouldShowGoogleControl(true, "disabled"), false);
+  assert.equal(shouldShowGoogleControl(true, "signed_out"), false);
+  // Eligible identity with a settled status.
+  assert.equal(shouldShowGoogleControl(true, "connected"), true);
+  assert.equal(shouldShowGoogleControl(true, "not_connected"), true);
+  assert.equal(shouldShowGoogleControl(true, "revoked"), true);
+  assert.equal(shouldShowGoogleControl(true, "unavailable"), true);
 }
 
 console.log("googleCalendarOverlay: all assertions passed");

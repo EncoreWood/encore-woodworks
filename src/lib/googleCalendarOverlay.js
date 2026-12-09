@@ -103,6 +103,25 @@ export function toCalendarEvent(event) {
   };
 }
 
+// UI-only allowlist. The server holds the authoritative copy and re-checks every
+// call, so this only decides whether a Google control is drawn at all. No admin
+// bypass: a role is never consulted.
+export const PILOT_ALLOWLIST = ["ben@encorewood.com"];
+
+export const normalizeIdentity = (email) => String(email || "").trim().toLowerCase();
+
+export function isPilotIdentity(email) {
+  const id = normalizeIdentity(email);
+  return id !== "" && PILOT_ALLOWLIST.includes(id);
+}
+
+// A Google control is drawn only for the pilot identity, and only once the
+// status has settled. Loading/unknown, disabled and signed-out stay hidden.
+export function shouldShowGoogleControl(eligible, status) {
+  if (!eligible) return false;
+  return status !== "unknown" && status !== "disabled" && status !== "signed_out";
+}
+
 // In-memory fetch key: owner + visible window. A different person or a moved
 // range must refetch; the same pair must not.
 export function overlayCacheKey(email, startIso, endIso) {

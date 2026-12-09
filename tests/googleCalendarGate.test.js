@@ -219,4 +219,31 @@ assert.equal(parseVisibleRange(RANGE.start, RANGE.end).ok, true);
   assert.equal(safeGoogleLink(undefined), null);
 }
 
+// --- shared vs eligible identity, end to end through the gate ------------
+{
+  // A shared login and a non-pilot admin are refused before any network call.
+  for (const email of ["team@encorewood.com", "shop@encorewood.com", "mitch@encorewood.com"]) {
+    const shared = makeDeps();
+    const result = await loadGoogleOverlay({ appEmail: email, start: RANGE.start, end: RANGE.end, deps: shared.deps });
+    assert.equal(result.status, "disabled");
+    assert.deepEqual(result.events, []);
+    assert.equal(shared.calls.length, 0, "no Google request for a shared or non-pilot identity");
+  }
+}
+{
+  // Eligible identity with a matching Google account reads only its own events.
+  const ok = makeDeps({ info: { email: PILOT, verified_email: true }, pages: [[rawEvent("mine")]] });
+  const result = await loadGoogleOverlay({ appEmail: PILOT, start: RANGE.start, end: RANGE.end, deps: ok.deps });
+  assert.equal(result.status, "connected");
+  assert.deepEqual(result.events.map((e) => e.id), ["mine"]);
+}
+{
+  // Eligible identity with the wrong Google account: mismatch, zero event reads.
+  const wrong = makeDeps({ info: { email: "someoneelse@gmail.com", verified_email: true } });
+  const result = await loadGoogleOverlay({ appEmail: PILOT, start: RANGE.start, end: RANGE.end, deps: wrong.deps });
+  assert.equal(result.status, "mismatch");
+  assert.deepEqual(result.events, []);
+  assert.equal(eventsCalls(wrong.calls).length, 0);
+}
+
 console.log("googleCalendarGate: all assertions passed");
