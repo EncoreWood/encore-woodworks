@@ -9,24 +9,51 @@
 // and DeliveryAppointment carry no owner field, so they never reach a manager's own schedule.
 // Nothing is copied: every row points at the record it came from.
 
-// Encore's manager mapping: an active Employee card in the Management department.
+// Encore's manager mapping: an active Employee card in the Management department,
+// plus the managers listed below whose card sits in the department they actually
+// work in (Jordan runs Production, Mitch runs Sales). Keeping the card in its real
+// department means Team, Skills and Productivity still group them correctly.
 // src/lib/managerRoster.js holds the same rule for the tab's visibility check.
 export const MANAGER_DEPARTMENT = "management";
 
+export const EXTRA_MANAGERS = [
+  { name: "Mitch Ivie", emails: ["mitch@encorewood.com"] },
+  { name: "Jordan Svedin", emails: ["jordan.svedin@encorewood.com"] },
+  { name: "Dillon Croft", emails: ["dillon@encorewood.com"] },
+];
+
 const norm = (value) => (value || "").trim().toLowerCase();
 
-export const isManagerEmployee = (employee) =>
-  !!employee && !employee.archived && norm(employee.department) === MANAGER_DEPARTMENT;
+const cardEmails = (employee) =>
+  [employee?.email, employee?.user_email].filter(Boolean).map(norm);
 
-// [{ id, name, email, emails }] for every current manager.
+const extraManagerFor = (employee) => {
+  const emails = cardEmails(employee);
+  if (emails.length === 0) return null;
+  return EXTRA_MANAGERS.find((manager) => manager.emails.some((e) => emails.includes(norm(e)))) || null;
+};
+
+export const isManagerEmployee = (employee) =>
+  !!employee &&
+  !employee.archived &&
+  (norm(employee.department) === MANAGER_DEPARTMENT || !!extraManagerFor(employee));
+
+// [{ id, name, names, email, emails }] for every current manager. `names` carries
+// both the roster name and the Employee card's own name, because a task or a
+// calendar entry may name the person either way.
 export function managerRoster(employees = []) {
   return (employees || [])
     .filter(isManagerEmployee)
     .map((employee) => {
-      const emails = [employee.email, employee.user_email].filter(Boolean).map(norm);
+      const emails = cardEmails(employee);
+      const extra = extraManagerFor(employee);
+      const cardName = (employee.full_name || "").trim();
+      const name = (extra?.name || cardName).trim();
+      const names = [name, cardName].filter(Boolean);
       return {
         id: employee.id,
-        name: (employee.full_name || "").trim(),
+        name,
+        names,
         email: emails[0] || "",
         emails,
       };
@@ -48,7 +75,9 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
   const byName = new Map();
   (managers || []).forEach((manager) => {
     (manager.emails || []).forEach((email) => byEmail.set(email, manager));
-    byName.set(norm(manager.name), manager);
+    (manager.names?.length ? manager.names : [manager.name]).forEach((name) => {
+      if (norm(name)) byName.set(norm(name), manager);
+    });
   });
 
   const rows = [];
