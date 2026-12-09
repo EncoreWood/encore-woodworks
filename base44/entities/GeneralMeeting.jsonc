@@ -50,6 +50,15 @@
       "default": "meeting",
       "description": "Whether this calendar entry is a general meeting or a plain event added from the calendar"
     },
+    "is_personal": {
+      "type": "boolean",
+      "default": false,
+      "description": "Personal event: only the person who created it and admins see it on the calendar."
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the person who owns a personal event, so it stays on their calendar only."
+    },
     "recurrence": {
       "type": "object",
       "description": "Optional repeat rule for this calendar entry. Empty means it happens once on its own date. The Calendar expands the rule only while a window is on screen; no copies of the entry are stored and no notice is sent for a repeated date.",

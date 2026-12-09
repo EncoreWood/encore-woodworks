@@ -35,6 +35,15 @@
       "default": true,
       "description": "Whether to display in morning meeting"
     },
+    "is_personal": {
+      "type": "boolean",
+      "default": false,
+      "description": "Personal task: only the person who created it and admins see it on the calendar."
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the person who owns a personal task, so it stays on their calendar only."
+    },
     "recurrence": {
       "type": "object",
       "description": "Optional repeat rule for this calendar task. Empty means it happens once on its own date. The Calendar expands the rule only while a window is on screen; no copies of the task are stored and no notice is sent for a repeated date.",

@@ -48,6 +48,7 @@ import { useManagerSchedules } from "../components/calendar/useManagerSchedules"
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
 import { isAdminOnlyAddType } from "../components/calendar/calendarAddTypes";
+import { personalFields, visibleToUser } from "../lib/personalCalendar";
 import RequestTimeOffDialog from "../components/calendar/RequestTimeOffDialog";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
@@ -186,7 +187,11 @@ export default function CalendarPage() {
   });
   const { data: presenters = [] } = useQuery({ queryKey: ["presenters"], queryFn: () => base44.entities.MeetingPresenter.list() });
   const { data: designMeetings = [] } = useQuery({ queryKey: ["designMeetings"], queryFn: () => base44.entities.DesignMeeting.list() });
-  const { data: tasks = [] } = useQuery({ queryKey: ["tasks"], queryFn: () => base44.entities.MeetingTask.list() });
+  // Personal tasks/events are filtered out for everyone but their owner and admins.
+  const { data: tasks = [] } = useQuery({
+    queryKey: ["tasks", currentUser?.id],
+    queryFn: async () => (await base44.entities.MeetingTask.list()).filter((t) => visibleToUser(t, currentUser)),
+  });
   const { data: employees = [] } = useQuery({ queryKey: ["employees"], queryFn: () => base44.entities.Employee.list() });
   const archivedNames = new Set(employees.filter(e => e.archived).map(e => e.full_name));
   const { data: contacts = [] } = useQuery({ queryKey: ["contacts"], queryFn: () => base44.entities.Contact.list() });
@@ -201,7 +206,11 @@ export default function CalendarPage() {
   const { data: installAppointments = [] } = useQuery({ queryKey: ["InstallAppointment"], queryFn: () => base44.entities.InstallAppointment.list("date", 500) });
   const { data: deliveryAppointments = [] } = useQuery({ queryKey: ["DeliveryAppointment"], queryFn: () => base44.entities.DeliveryAppointment.list("date", 500) });
   const { data: assignedTasks = [] } = useQuery({ queryKey: ["assignmentTasks"], queryFn: () => base44.entities.Task.list("-created_date", 200) });
-  const { data: generalMeetings = [] } = useQuery({ queryKey: ["generalMeetings"], queryFn: () => base44.entities.GeneralMeeting.list("date", 500) });
+  const { data: generalMeetings = [] } = useQuery({
+    queryKey: ["generalMeetings", currentUser?.id],
+    queryFn: async () =>
+      (await base44.entities.GeneralMeeting.list("date", 500)).filter((m) => visibleToUser(m, currentUser)),
+  });
   const { data: companyHolidays = [] } = useQuery({ queryKey: ["companyHolidays"], queryFn: () => base44.entities.CompanyHoliday.list("date", 500) });
   const { data: timelineEvents = [] } = useQuery({ queryKey: ["timelineEvents"], queryFn: () => base44.entities.TimelineEvent.list("sort_order", 500) });
 
@@ -587,12 +596,6 @@ export default function CalendarPage() {
     // Local calendar day, never a UTC-shifted one.
     const date = typeof clicked === "string" ? clicked : format(picked, "yyyy-MM-dd");
     selectDay(picked);
-    // A regular user tapping a day asks for that day off; the full Add menu stays
-    // for admins and for everything else.
-    if (!isAdmin && myEmployee) {
-      openTimeOff(date);
-      return;
-    }
     handleOpenAdd("event", { date, time: payload?.start || undefined });
   };
 
@@ -609,7 +612,7 @@ export default function CalendarPage() {
     } else if (addType === "event" && formData.title && formData.date) {
       const { rule, error } = validateRepeat(formData.recurrence, formData.date);
       if (error) return;
-      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, attendees: (formData.invitees || []).map(i => i.name), invitees: formData.invitees || [], kind: "event", ...(rule ? { recurrence: rule } : {}) });
+      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, attendees: (formData.invitees || []).map(i => i.name), invitees: formData.invitees || [], kind: "event", ...personalFields(currentUser, isAdmin), ...(rule ? { recurrence: rule } : {}) });
     } else if (addType === "holiday" && formData.name && formData.date) {
       const isPaid = formData.is_paid !== false;
       createHolidayMutation.mutate({
@@ -627,7 +630,8 @@ export default function CalendarPage() {
     } else if (addType === "task" && formData.task) {
       const { rule, error } = validateRepeat(formData.recurrence, formData.date);
       if (error) return;
-      createTaskMutation.mutate({ task: formData.task, date: formData.date, assignee: formData.assignee || undefined, completed: false, ...(rule ? { recurrence: rule } : {}) });
+      const personal = personalFields(currentUser, isAdmin);
+      createTaskMutation.mutate({ task: formData.task, date: formData.date, assignee: formData.assignee || undefined, completed: false, ...personal, ...(personal.is_personal ? { show_in_meeting: false } : {}), ...(rule ? { recurrence: rule } : {}) });
       setShowAddDialog(false); setFormData({});
     } else if (addType === "install" && formData.project_id) {
       const p = projects.find(x => x.id === formData.project_id);
@@ -648,7 +652,8 @@ export default function CalendarPage() {
   const handleAddTask = () => {
     if (newTask.trim()) {
       const dateToUse = selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd");
-      createTaskMutation.mutate({ task: newTask.trim(), date: dateToUse, completed: false });
+      const personal = personalFields(currentUser, isAdmin);
+      createTaskMutation.mutate({ task: newTask.trim(), date: dateToUse, completed: false, ...personal, ...(personal.is_personal ? { show_in_meeting: false } : {}) });
     }
   };
 
@@ -871,12 +876,7 @@ export default function CalendarPage() {
     setShowEarlier(false);
   };
 
-  // A regular user tapping a day opens their own time-off request for that day,
-  // the same flow the Add menu offers. Admins just move the selection.
-  const handleGridSelect = (date) => {
-    selectDay(date);
-    if (!isAdmin && myEmployee) openTimeOff(format(date, "yyyy-MM-dd"));
-  };
+
 
   const projectsInMonth = projects.filter((p) => {
     const s = p.start_date ? parseLocalDate(p.start_date) : null;
@@ -1445,7 +1445,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={handleGridSelect}
+                          onSelectDate={selectDay}
                           compact={isPhone}
                           maxTitles={isPhone ? 1 : 4}
                           cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
@@ -1456,7 +1456,7 @@ export default function CalendarPage() {
                           selectedDate={selectedDate}
                           today={TODAY}
                           eventsForDay={eventsForDay}
-                          onSelectDate={handleGridSelect}
+                          onSelectDate={selectDay}
                           compact={isPhone}
                           maxTitles={maxTitles}
                           cellClass={cellClass}
