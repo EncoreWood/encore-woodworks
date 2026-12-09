@@ -153,7 +153,7 @@ export function buildManagerSchedule({
   // project. Its date is the task's own due date on that project; with none, it
   // waits in the list like any other undated task.
   const projectNames = new Map(
-    (projects || []).map((project) => [project.id, (project.name || "").trim()])
+    (projects || []).map((project) => [project.id, (project.project_name || "").trim()])
   );
 
   (checklistItems || []).forEach((item) => {

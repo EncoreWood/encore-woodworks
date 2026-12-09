@@ -144,6 +144,7 @@ export default function ManagerTaskSidebar({
           <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
             {row.date ? dayLabel(row.date) : <span className="italic">No date yet</span>}
             {showOwner && <span className="font-semibold text-slate-600">· {row.owner_name}</span>}
+            {row.detail && <span className="truncate">· {row.detail}</span>}
           </p>
           {row.notes && (
             <p className="mt-0.5 truncate text-[10px] italic text-slate-500" title={row.notes}>

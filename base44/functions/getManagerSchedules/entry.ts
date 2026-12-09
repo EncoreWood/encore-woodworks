@@ -34,22 +34,29 @@ export default async function (req) {
     }
 
     // Bounded reads with the caller's token — same visibility the Calendar page has.
-    const [taskPage, meetingTaskPage, checklistPage, projectPage] = await Promise.all([
+    const [taskPage, meetingTaskPage, checklistPage] = await Promise.all([
       base44.entities.Task.filter({}, { sort: '-created_date', limit: 500 }),
       base44.entities.MeetingTask.filter({}, { sort: '-date', limit: 500 }),
       base44.entities.ProjectChecklistItem.filter({}, { sort: '-created_date', limit: 1000 }),
-      base44.entities.Project.filter({}, { sort: '-created_date', limit: 500 }),
     ]);
+
+    // Only rows someone is assigned to can reach a manager's schedule.
+    const checklistItems = (checklistPage?.items || []).filter(
+      (item) => item?.assigned_to || item?.assigned_to_email
+    );
+
+    // Just the projects those rows belong to, for the name under each task.
+    const projectIds = [...new Set(checklistItems.map((item) => item.project_id).filter(Boolean))];
+    const projectPage = projectIds.length
+      ? await base44.entities.Project.filter({ id: { $in: projectIds } }, { limit: 500 })
+      : null;
 
     const today = shopDay();
     const rows = buildManagerSchedule({
       managers,
       tasks: taskPage?.items || [],
       meetingTasks: meetingTaskPage?.items || [],
-      // Only rows someone is assigned to can reach a manager's schedule.
-      checklistItems: (checklistPage?.items || []).filter(
-        (item) => item?.assigned_to || item?.assigned_to_email
-      ),
+      checklistItems,
       projects: projectPage?.items || [],
       today,
     });
