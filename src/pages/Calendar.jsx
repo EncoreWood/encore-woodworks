@@ -187,11 +187,15 @@ export default function CalendarPage() {
   });
   const { data: presenters = [] } = useQuery({ queryKey: ["presenters"], queryFn: () => base44.entities.MeetingPresenter.list() });
   const { data: designMeetings = [] } = useQuery({ queryKey: ["designMeetings"], queryFn: () => base44.entities.DesignMeeting.list() });
+  const [currentUser, setCurrentUser] = useState(null);
+  useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
+
   // Personal tasks/events are filtered out for everyone but their owner and admins.
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks", currentUser?.id],
     queryFn: async () => (await base44.entities.MeetingTask.list()).filter((t) => visibleToUser(t, currentUser)),
   });
+
   const { data: employees = [] } = useQuery({ queryKey: ["employees"], queryFn: () => base44.entities.Employee.list() });
   const archivedNames = new Set(employees.filter(e => e.archived).map(e => e.full_name));
   const { data: contacts = [] } = useQuery({ queryKey: ["contacts"], queryFn: () => base44.entities.Contact.list() });
@@ -213,9 +217,6 @@ export default function CalendarPage() {
   });
   const { data: companyHolidays = [] } = useQuery({ queryKey: ["companyHolidays"], queryFn: () => base44.entities.CompanyHoliday.list("date", 500) });
   const { data: timelineEvents = [] } = useQuery({ queryKey: ["timelineEvents"], queryFn: () => base44.entities.TimelineEvent.list("sort_order", 500) });
-
-  const [currentUser, setCurrentUser] = useState(null);
-  useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
 
   // The signed-in identity from the app's auth context, used only to decide
   // whether a Google control is drawn. The server re-checks its own allowlist.
