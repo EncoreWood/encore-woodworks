@@ -36,9 +36,9 @@ import AgendaList from "@/components/calendar/AgendaList";
 import DayEventsList from "@/components/calendar/DayEventsList";
 import CalendarLegend from "@/components/calendar/CalendarLegend";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
-import AppointmentTab from "../components/calendar/AppointmentTab";
-import InstallsTab from "../components/calendar/InstallsTab";
-import DesignMeetingTab from "../components/calendar/DesignMeetingTab";
+import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
+import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
+import { canViewManagerSchedules } from "@/lib/managerRoster";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
@@ -131,6 +131,10 @@ export default function CalendarPage() {
 
   const [currentUser, setCurrentUser] = useState(null);
   useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
+
+  // The aggregate tab is offered to managers and admins; the backend function
+  // re-checks the same rule before it returns any rows.
+  const canSeeManagerSchedules = canViewManagerSchedules(currentUser, employees);
 
   const [showCleaningManager, setShowCleaningManager] = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false);
@@ -302,17 +306,28 @@ export default function CalendarPage() {
       try { await base44.functions.invoke('syncToGoogleCalendar', { type: 'task', data }); } catch(e) {}
       return r;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["tasks"] }); setNewTask(""); }
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      // A manager's new calendar entry belongs on Manager Schedules right away.
+      queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
+      setNewTask("");
+    }
   });
 
   const updateTaskMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.MeetingTask.update(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
+    }
   });
 
   const deleteTaskMutation = useMutation({
     mutationFn: (id) => base44.entities.MeetingTask.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
+    }
   });
 
   const createInstallMutation = useMutation({
@@ -795,9 +810,10 @@ export default function CalendarPage() {
     toggleMeetingTask: (task) => updateTaskMutation.mutate({ id: task.id, data: { completed: !task.completed } }),
     toggleAssignedTask: (task) => {
       const next = task.status === "completed" ? "todo" : "completed";
-      base44.entities.Task.update(task.id, { status: next }).then(() =>
-        queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] })
-      );
+      base44.entities.Task.update(task.id, { status: next }).then(() => {
+        queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
+        queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
+      });
     },
     toggleCleaning: (cs, slot, completed) =>
       updateCleaningScheduleMutation.mutate({
@@ -847,6 +863,7 @@ export default function CalendarPage() {
           <CalendarHeader
             section={section}
             onSection={setSection}
+            canSeeManagers={canSeeManagerSchedules}
             heading={heading}
             view={view}
             onView={changeView}
@@ -922,22 +939,10 @@ export default function CalendarPage() {
                 </aside>
               )}
             </div>
+          ) : section === "managers" ? (
+            <ManagerSchedulesTab />
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white/60 px-3 py-1.5">
-                <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={() => setSection("calendar")}>
-                  <ChevronLeft className="h-3.5 w-3.5" /> Calendar
-                </Button>
-                <span className="text-xs font-semibold text-slate-600">
-                  {section === "design" ? "Design Meetings" : section === "install" ? "Installs" : "Deliveries"}
-                </span>
-              </div>
-              <div className="min-h-0 flex-1 overflow-hidden">
-                {section === "design" && <DesignMeetingTab />}
-                {section === "install" && <InstallsTab />}
-                {section === "delivery" && <AppointmentTab type="delivery" />}
-              </div>
-            </div>
+            <RelatedScheduleSection section={section} onBack={() => setSection("calendar")} />
           )}
       {/* Add Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
