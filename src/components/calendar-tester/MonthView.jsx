@@ -15,7 +15,11 @@ import { itemLabel, jobLabel } from "@/lib/testerJobLabel";
 function MonthPill({ item, onOpen }) {
   const calendar = eventTone(item);
   const job = jobLabel(item);
-  const label = item.allDay ? item.title : `${displayTime(item)} ${item.title}`;
+  // `displayTitle` is set only by the ordinary Calendar's grid adapter
+  // (Bathroom Cleaning rows). The tooltip and accessible name below still use
+  // the full `item.title`.
+  const title = item.displayTitle || item.title;
+  const label = item.allDay ? title : `${displayTime(item)} ${title}`;
   return (
     <button
       type="button"

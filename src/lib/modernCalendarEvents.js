@@ -1,5 +1,6 @@
 import { toTesterEvent, federalHolidayEntries } from "@/lib/encoreCalendarRead";
 import { matchesFilters } from "@/components/calendar/calendarFilters";
+import { cleaningGridLabel } from "@/components/calendar/cleaningLabel";
 
 // Adapter between the ordinary Calendar's own day events (src/pages/Calendar.jsx
 // buildDayEvents: projects, installs, meetings, tasks, cleaning, time off,
@@ -15,16 +16,21 @@ const GOOGLE_TONE = { accent: "#0284c7", tint: "#f0f9ff" };
 
 export function toModernEvent(event, dateKey) {
   const shaped = toTesterEvent(event, dateKey);
+  // Grid-only shortening for Bathroom Cleaning rows ("Cleaning · CH, JS").
+  // `title` keeps the full names for the agenda, details, tooltips and the
+  // accessible names; the grids fall back to it for every other kind.
+  const displayTitle = cleaningGridLabel(event);
+  const base = displayTitle ? { ...shaped, displayTitle } : shaped;
   if (event.kind === "google") {
     return {
-      ...shaped,
+      ...base,
       accent: GOOGLE_TONE.accent,
       tint: GOOGLE_TONE.tint,
       calendarLabel: "Google",
       source: event,
     };
   }
-  return { ...shaped, source: event };
+  return { ...base, source: event };
 }
 
 // The U.S. federal holiday layer: its own category, all day, and separate from

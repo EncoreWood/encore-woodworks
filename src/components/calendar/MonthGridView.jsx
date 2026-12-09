@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { format, addDays, startOfWeek, startOfMonth, endOfMonth, endOfWeek } from "date-fns";
 import { EVENT_LABEL, toneFor } from "./calendarTones";
+import { cleaningGridLabel } from "./cleaningLabel";
 
 const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -111,7 +112,7 @@ function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTit
                   }`}
                   title={ev.job ? `${ev.title} · ${ev.job}` : ev.title}
                 >
-                  {ev.title}
+                  {cleaningGridLabel(ev) || ev.title}
                   {ev.job && <span className="text-slate-400"> · {ev.job}</span>}
                 </span>
               </div>

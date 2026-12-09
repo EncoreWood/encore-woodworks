@@ -34,7 +34,7 @@ function AllDayChip({ item, onOpen }) {
       style={{ backgroundColor: calendar.tint, borderLeft: `2px solid ${calendar.accent}` }}
     >
       <span className="truncate">
-        {item.title}
+        {item.displayTitle || item.title}
         {job && <span className="font-normal text-slate-600"> · {job}</span>}
       </span>
     </button>
@@ -349,7 +349,7 @@ export default function WeekTimeGrid({
                             : ""}
                         </span>
                         <span className="truncate text-[11px] font-semibold leading-tight text-slate-800">
-                          {item.title}
+                          {item.displayTitle || item.title}
                           {job && (
                             <span className="font-normal text-slate-500"> · {job}</span>
                           )}
