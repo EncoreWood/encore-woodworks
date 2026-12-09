@@ -124,6 +124,11 @@ export default function CalendarPage() {
   const { data: contacts = [] } = useQuery({ queryKey: ["contacts"], queryFn: () => base44.entities.Contact.list() });
   const { data: bathroomCleanings = [] } = useQuery({ queryKey: ["bathroomCleanings"], queryFn: () => base44.entities.BathroomCleaning.list() });
   const { data: vacations = [] } = useQuery({ queryKey: ["vacations"], queryFn: () => base44.entities.Vacation.list() });
+  // Days off logged straight in the time sheet (no Vacation request behind them)
+  const { data: timeOffEntries = [] } = useQuery({
+    queryKey: ["timeOffEntries"],
+    queryFn: () => base44.entities.TimeEntry.filter({ entry_type: { $in: ["vacation", "sick", "pto"] } })
+  });
   const { data: cleaningSchedules = [] } = useQuery({ queryKey: ["cleaningSchedules"], queryFn: () => base44.entities.CleaningSchedule.list() });
   const { data: installAppointments = [] } = useQuery({ queryKey: ["InstallAppointment"], queryFn: () => base44.entities.InstallAppointment.list("date", 500) });
   const { data: deliveryAppointments = [] } = useQuery({ queryKey: ["DeliveryAppointment"], queryFn: () => base44.entities.DeliveryAppointment.list("date", 500) });
@@ -441,6 +446,18 @@ export default function CalendarPage() {
   };
   const getBathroomCleaningsForDate = (date) => bathroomCleanings.filter(c => c.date === format(date, "yyyy-MM-dd"));
   const getVacationsForDate = (date) => vacations.filter(v => isWithinInterval(date, { start: parseDate(v.start_date), end: parseDate(v.end_date) }));
+
+  // A day off is shown as "Vacation" or "Sick day". Entries that are plain PTO
+  // (no vacation or sick day behind them) never reach the calendar.
+  const timeOffLabel = (entry) => {
+    if (entry.entry_type === "sick") return "Sick day";
+    if (entry.entry_type === "vacation") return "Vacation";
+    const notes = entry.notes || "";
+    if (/sick/i.test(notes)) return "Sick day";
+    if (/vacation|day off/i.test(notes)) return "Vacation";
+    return null;
+  };
+  const vacationLabel = (v) => (v.request_type === "sick" ? "Sick day" : "Vacation");
   const getHolidaysForDate = (date) => companyHolidays.filter(h => h.date === format(date, "yyyy-MM-dd"));
 
   // Projects hidden from the calendar via the timeline "On Calendar" toggle
@@ -759,17 +776,36 @@ export default function CalendarPage() {
       });
     });
 
-    getVacationsForDate(date).forEach((v) =>
+    const vacationsToday = getVacationsForDate(date);
+    vacationsToday.forEach((v) =>
       out.push({
         key: `vacation-${v.id}`,
         kind: "vacation",
         filterKeys: ["vacations"],
-        category: "Time off",
+        category: vacationLabel(v),
         title: v.employee_name || "Time off",
         details: [v.notes || null],
         raw: v,
       })
     );
+
+    // Days off logged in the time sheet that have no vacation request behind them
+    const coveredNames = new Set(vacationsToday.map((v) => v.employee_name));
+    const dateStr = format(date, "yyyy-MM-dd");
+    timeOffEntries.forEach((e) => {
+      if (e.date !== dateStr || coveredNames.has(e.employee_name)) return;
+      const label = timeOffLabel(e);
+      if (!label) return;
+      out.push({
+        key: `timeoff-${e.id}`,
+        kind: "vacation",
+        filterKeys: ["vacations"],
+        category: label,
+        title: e.employee_name || label,
+        details: [e.hours_worked ? `${e.hours_worked} hrs` : null],
+        raw: e,
+      });
+    });
 
     getHolidaysForDate(date).forEach((h) =>
       out.push({
