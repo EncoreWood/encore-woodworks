@@ -76,6 +76,8 @@ export default function CalendarHeader({
   filters,
   onToggleFilter,
   onResetFilters,
+  googleConnected = false,
+  onOpenGoogle,
 }) {
   const viewLabel = VIEWS.find((v) => v.id === view)?.label || "Month";
   const onCalendar = section === "calendar";
@@ -138,6 +140,18 @@ export default function CalendarHeader({
                 <Sparkles className="mr-2 h-3.5 w-3.5 text-teal-600" />
                 Cleaning Schedule
               </DropdownMenuItem>
+              {onCalendar && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
+                    My calendar
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem onClick={onOpenGoogle} className="text-xs">
+                    <CalendarIcon className="mr-2 h-3.5 w-3.5 text-sky-600" />
+                    {googleConnected ? "Manage Google Calendar" : "Connect Google Calendar"}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 

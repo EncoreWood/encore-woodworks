@@ -19,6 +19,8 @@ export const EVENT_TONE = {
   presenter: { dot: "bg-blue-600" },
   // Manager Schedules roll-up: a manager's own dated task (both record types are tasks).
   managerTask: { dot: "bg-indigo-500" },
+  // Read-only personal Google overlay — its own colour so it never reads as Encore data.
+  google: { dot: "bg-sky-500" },
 };
 
 export const toneFor = (ev) => EVENT_TONE[ev.overdue ? "overdue" : ev.kind] || EVENT_TONE.project;
@@ -42,6 +44,7 @@ export const EVENT_LABEL = {
   holiday: "holiday",
   presenter: "presenter",
   managerTask: "manager task",
+  google: "Google event",
 };
 
 export const EVENT_LEGEND = [
@@ -57,4 +60,5 @@ export const EVENT_LEGEND = [
   { label: "Birthday", dot: EVENT_TONE.birthday.dot },
   { label: "Holiday", dot: EVENT_TONE.holiday.dot },
   { label: "Presenter", dot: EVENT_TONE.presenter.dot },
+  { label: "Google Calendar", dot: EVENT_TONE.google.dot, overlay: true },
 ];
