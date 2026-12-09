@@ -34,9 +34,11 @@ export default async function (req) {
     }
 
     // Bounded reads with the caller's token — same visibility the Calendar page has.
-    const [taskPage, meetingTaskPage] = await Promise.all([
+    const [taskPage, meetingTaskPage, checklistPage, projectPage] = await Promise.all([
       base44.entities.Task.filter({}, { sort: '-created_date', limit: 500 }),
       base44.entities.MeetingTask.filter({}, { sort: '-date', limit: 500 }),
+      base44.entities.ProjectChecklistItem.filter({}, { sort: '-created_date', limit: 1000 }),
+      base44.entities.Project.filter({}, { sort: '-created_date', limit: 500 }),
     ]);
 
     const today = shopDay();
@@ -44,6 +46,11 @@ export default async function (req) {
       managers,
       tasks: taskPage?.items || [],
       meetingTasks: meetingTaskPage?.items || [],
+      // Only rows someone is assigned to can reach a manager's schedule.
+      checklistItems: (checklistPage?.items || []).filter(
+        (item) => item?.assigned_to || item?.assigned_to_email
+      ),
+      projects: projectPage?.items || [],
       today,
     });
 

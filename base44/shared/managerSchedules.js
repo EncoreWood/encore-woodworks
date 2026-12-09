@@ -2,9 +2,11 @@
 // in-app record becomes a dated row. Pure functions with no SDK access so the
 // backend function and its fixture tests share exactly one implementation.
 //
-// Both sources are task records the app already writes:
-//   Task        <- Task.due_date     (assigned task with a due date; owner = assigned_to_email / assigned_to)
-//   MeetingTask <- MeetingTask.date  (the Calendar's dated task entry; owner = assignee)
+// Every source is a task record the app already writes:
+//   Task                <- Task.due_date                 (assigned task; owner = assigned_to_email / assigned_to)
+//   MeetingTask         <- MeetingTask.date              (the Calendar's dated task entry; owner = assignee)
+//   ProjectChecklistItem<- ProjectChecklistItem.due_date (a task on a project card's checklist;
+//                                                         owner = assigned_to_email / assigned_to)
 // Encore has no owner-scoped event record: GeneralMeeting, DesignMeeting, InstallAppointment
 // and DeliveryAppointment carry no owner field, so they never reach a manager's own schedule.
 // Nothing is copied: every row points at the record it came from.
@@ -70,7 +72,14 @@ const isIsoDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value);
  * never from created_by, so a manager creating work for someone else does not
  * pull that person's item in.
  */
-export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks = [], today = "" }) {
+export function buildManagerSchedule({
+  managers = [],
+  tasks = [],
+  meetingTasks = [],
+  checklistItems = [],
+  projects = [],
+  today = "",
+}) {
   const byEmail = new Map();
   const byName = new Map();
   (managers || []).forEach((manager) => {
@@ -137,6 +146,35 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
       notes: "",
       detail: entry.source === "meeting" ? "Morning meeting" : "",
       overdue: !!today && date < today,
+    });
+  });
+
+  // A project card's checklist task, owned by whoever it is assigned to on that
+  // project. Its date is the task's own due date on that project; with none, it
+  // waits in the list like any other undated task.
+  const projectNames = new Map(
+    (projects || []).map((project) => [project.id, (project.name || "").trim()])
+  );
+
+  (checklistItems || []).forEach((item) => {
+    const owner =
+      byEmail.get(norm(item.assigned_to_email)) || byName.get(norm(item.assigned_to)) || null;
+    if (!owner) return;
+    if (item.done) return; // checked off on the project, nothing left to schedule
+    const date = isoDay(item.due_date);
+    const undated = !isIsoDay(date);
+    add({
+      key: `checklist-${item.id}`,
+      kind: "checklist",
+      id: item.id,
+      date: undated ? "" : date,
+      undated,
+      owner_name: owner.name,
+      owner_email: owner.email,
+      title: (item.text || "Checklist task").trim(),
+      notes: (item.notes || "").trim(),
+      detail: projectNames.get(item.project_id) || "",
+      overdue: !undated && !!today && date < today,
     });
   });
 

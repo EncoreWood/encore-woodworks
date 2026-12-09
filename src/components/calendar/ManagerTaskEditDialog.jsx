@@ -44,6 +44,14 @@ export default function ManagerTaskEditDialog({ open, onOpenChange, row }) {
           ...(date ? { date } : {}),
         });
       }
+      // A project checklist row writes back to its own project card.
+      if (row.kind === "checklist") {
+        return base44.entities.ProjectChecklistItem.update(row.id, {
+          text: cleanTitle,
+          notes: notes.trim(),
+          due_date: date || "",
+        });
+      }
       return base44.entities.Task.update(row.id, {
         title: cleanTitle,
         description: notes.trim(),
@@ -55,6 +63,7 @@ export default function ManagerTaskEditDialog({ open, onOpenChange, row }) {
       queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
       queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["checklistItems"] });
       onOpenChange(false);
     },
   });

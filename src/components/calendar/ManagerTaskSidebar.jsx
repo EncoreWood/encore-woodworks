@@ -65,18 +65,30 @@ export default function ManagerTaskSidebar({
     queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
     queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
     queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    queryClient.invalidateQueries({ queryKey: ["checklistItems"] });
   };
 
   // A completed task leaves the list: the aggregate only carries open work.
   const completeTask = useMutation({
-    mutationFn: (row) =>
-      row.kind === "meeting_task"
-        ? base44.entities.MeetingTask.update(row.id, { completed: true })
-        : base44.entities.Task.update(row.id, {
-            status: "completed",
-            completed_at: new Date().toISOString(),
-            completed_by: currentUser?.full_name || currentUser?.email || "",
-          }),
+    mutationFn: (row) => {
+      const by = currentUser?.full_name || currentUser?.email || "";
+      if (row.kind === "meeting_task") {
+        return base44.entities.MeetingTask.update(row.id, { completed: true });
+      }
+      // Checking it off here checks it off on the project card too.
+      if (row.kind === "checklist") {
+        return base44.entities.ProjectChecklistItem.update(row.id, {
+          done: true,
+          done_at: new Date().toISOString(),
+          done_by: by,
+        });
+      }
+      return base44.entities.Task.update(row.id, {
+        status: "completed",
+        completed_at: new Date().toISOString(),
+        completed_by: by,
+      });
+    },
     onSuccess: refresh,
     onError: (err) => setActionError(err?.message || "That task could not be completed."),
   });
@@ -190,14 +202,20 @@ export default function ManagerTaskSidebar({
                   <Pencil className="mr-2 h-3.5 w-3.5 text-slate-500" />
                   Edit or add notes
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setDeleteRow(row)}
-                  className="text-xs text-red-600 focus:text-red-700"
-                >
-                  <Trash2 className="mr-2 h-3.5 w-3.5" />
-                  Delete
-                </DropdownMenuItem>
+                {/* A project checklist row belongs to its project card, so it is
+                    never deleted from here — only checked off or rescheduled. */}
+                {row.kind !== "checklist" && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => setDeleteRow(row)}
+                      className="text-xs text-red-600 focus:text-red-700"
+                    >
+                      <Trash2 className="mr-2 h-3.5 w-3.5" />
+                      Delete
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

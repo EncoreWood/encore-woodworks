@@ -60,12 +60,15 @@ export default function ManagerSchedulesTab({
     mutationFn: ({ row, date }) =>
       row.kind === "meeting_task"
         ? base44.entities.MeetingTask.update(row.id, { date })
-        : base44.entities.Task.update(row.id, { due_date: date }),
+        : row.kind === "checklist"
+          ? base44.entities.ProjectChecklistItem.update(row.id, { due_date: date })
+          : base44.entities.Task.update(row.id, { due_date: date }),
     onSuccess: (_result, { date }) => {
       setMoveError("");
       queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
       queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["checklistItems"] });
       setSelectedDate(parseDate(date));
     },
     onError: (err) => {
