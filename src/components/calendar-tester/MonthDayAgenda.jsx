@@ -1,4 +1,5 @@
 import { format, isToday } from "date-fns";
+import { Plus } from "lucide-react";
 import { displayTime, eventTone } from "./testerData";
 
 // The selected day's agenda, sitting under the month grid in the same scroll.
@@ -11,6 +12,7 @@ export default function MonthDayAgenda({
   emptyHint,
   readOnly = true,
   onOpenEvent,
+  onAddForDay,
 }) {
   const count = events.length;
 
@@ -28,9 +30,20 @@ export default function MonthDayAgenda({
             Today
           </span>
         )}
-        <span className="ml-auto text-[11px] text-slate-500">
+        <span className="text-[11px] text-slate-500">
           {count === 0 ? "Nothing scheduled" : `${count} ${itemNoun}${count === 1 ? "" : "s"}`}
         </span>
+        {onAddForDay && (
+          <button
+            type="button"
+            onClick={onAddForDay}
+            aria-label={`Add an item on ${format(date, "EEEE, MMMM d")}`}
+            className="ml-auto flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Plus className="h-3 w-3" aria-hidden="true" />
+            Add for this day
+          </button>
+        )}
       </div>
 
       {count === 0 ? (
@@ -75,7 +88,7 @@ export default function MonthDayAgenda({
                         className="rounded px-1.5 py-[1px] text-[9.5px] font-semibold uppercase tracking-wide"
                         style={{ backgroundColor: tone.tint, color: tone.accent }}
                       >
-                        {tone.label}
+                        {item.quickType || tone.label}
                       </span>
                       {item.owner && <span className="truncate">{item.owner}</span>}
                       {item.job && <span className="truncate">· {item.job}</span>}

@@ -1,7 +1,9 @@
-import { Check, Plus } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CALENDAR_FILTERS } from "@/components/calendar/calendarFilters";
 import { FEDERAL_HOLIDAY_TONE } from "@/lib/federalHolidays";
+import { eventTypeSummary } from "@/lib/testerSidebar";
 import MiniMonth from "./MiniMonth";
 import { TESTER_CALENDARS, toDateKey } from "./testerData";
 
@@ -50,6 +52,9 @@ export default function TesterSidebar({
   const isLive = mode === "live";
   const isManager = mode === "managers";
   const isSample = mode === "sample";
+  // The disclosure's own state only. The chosen filters live in the page, so
+  // collapsing the list never changes them.
+  const [typesOpen, setTypesOpen] = useState(false);
 
   const note = isLive
     ? "Read-only preview of your Encore calendar. Nothing here is saved or changed, and personal Google events are not shown."
@@ -142,28 +147,48 @@ export default function TesterSidebar({
 
       {isLive && (
         <div className="border-t border-slate-200 pt-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Event types
-          </p>
-          <div className="mt-1.5 space-y-0.5">
-            <ToggleRow
-              on={filters.size === 0}
-              accent="#475569"
-              label="All event types"
-              pressedLabel="Show all event types"
-              onClick={onClearFilters}
+          <button
+            type="button"
+            onClick={() => setTypesOpen((value) => !value)}
+            aria-expanded={typesOpen}
+            aria-controls="tester-event-types"
+            className="flex w-full touch-manipulation items-center gap-1.5 rounded-md px-1.5 py-2 text-left hover:bg-slate-50"
+          >
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform ${
+                typesOpen ? "rotate-180" : ""
+              }`}
             />
-            {CALENDAR_FILTERS.map((filter) => (
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Event types
+            </span>
+            <span className="ml-auto rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+              {eventTypeSummary(filters)}
+            </span>
+          </button>
+
+          {typesOpen && (
+            <div id="tester-event-types" className="mt-1 space-y-0.5">
               <ToggleRow
-                key={filter.id}
-                on={filters.has(filter.id)}
+                on={filters.size === 0}
                 accent="#475569"
-                label={filter.label}
-                pressedLabel={`${filters.has(filter.id) ? "Hide" : "Show"} ${filter.label}`}
-                onClick={() => onToggleFilter(filter.id)}
+                label="All event types"
+                pressedLabel="Show all event types"
+                onClick={onClearFilters}
               />
-            ))}
-          </div>
+              {CALENDAR_FILTERS.map((filter) => (
+                <ToggleRow
+                  key={filter.id}
+                  on={filters.has(filter.id)}
+                  accent="#475569"
+                  label={filter.label}
+                  pressedLabel={`${filters.has(filter.id) ? "Hide" : "Show"} ${filter.label}`}
+                  onClick={() => onToggleFilter(filter.id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

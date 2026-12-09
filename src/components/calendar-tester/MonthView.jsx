@@ -48,6 +48,7 @@ export default function MonthView({
   onOpenEvent,
   onShowDay,
   onKeyNavigate,
+  onQuickAdd,
   agenda,
 }) {
   const monthStart = startOfMonth(selectedDate);
@@ -114,7 +115,11 @@ export default function MonthView({
                 aria-label={`${format(day, "EEEE, MMMM d")}, ${list.length} ${dataLabel} ${
                   list.length === 1 ? itemNoun : `${itemNoun}s`
                 }`}
-                onClick={() => onSelectDate(day)}
+                onClick={() => {
+                  // Blank cell space selects the day and offers the quick add.
+                  onSelectDate(day);
+                  onQuickAdd?.(day);
+                }}
                 className={`min-h-[86px] min-w-0 cursor-pointer border-b border-r border-slate-200 p-1 ${
                   selected
                     ? "bg-blue-50/60 ring-1 ring-inset ring-blue-300"
@@ -126,10 +131,12 @@ export default function MonthView({
                 <button
                   type="button"
                   onClick={(event) => {
+                    // The date number only selects: it updates the agenda and
+                    // never opens the quick add or leaves the month.
                     event.stopPropagation();
-                    onOpenDay(day);
+                    onSelectDate(day);
                   }}
-                  aria-label={`Open ${format(day, "EEEE, MMMM d")} in day view`}
+                  aria-label={`Select ${format(day, "EEEE, MMMM d")}`}
                   className={`mb-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold hover:bg-blue-100 ${
                     today
                       ? "bg-blue-600 text-white"
