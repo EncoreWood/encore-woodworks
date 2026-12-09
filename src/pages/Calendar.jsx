@@ -83,6 +83,7 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showManagerTaskDialog, setShowManagerTaskDialog] = useState(false);
+  const [managerDay, setManagerDay] = useState(null);
   const [addType, setAddType] = useState(null);
   const [formData, setFormData] = useState({});
   const [showProjectForm, setShowProjectForm] = useState(false);
@@ -945,7 +946,7 @@ export default function CalendarPage() {
               )}
             </div>
           ) : section === "managers" ? (
-            <ManagerSchedulesTab />
+            <ManagerSchedulesTab onSelectDay={setManagerDay} />
           ) : (
             <RelatedScheduleSection section={section} onBack={() => setSection("calendar")} />
           )}
@@ -966,7 +967,7 @@ export default function CalendarPage() {
         open={showManagerTaskDialog}
         onOpenChange={setShowManagerTaskDialog}
         owner={managerSelf}
-        defaultDate={selectedDate}
+        defaultDate={managerDay || selectedDate}
       />
 
       <ProjectForm

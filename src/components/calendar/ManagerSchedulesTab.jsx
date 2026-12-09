@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
@@ -26,7 +26,7 @@ const firstName = (name) => (name || "").split(" ")[0];
  * Nothing here is copied or entered twice: rows point at the source records, and
  * the Calendar tab's existing + Add is how they get created.
  */
-export default function ManagerSchedulesTab() {
+export default function ManagerSchedulesTab({ onSelectDay }) {
   const tier = useViewportTier();
   const isPhone = tier === "narrow";
   const [view, setView] = useState(isPhone ? "agenda" : "month");
@@ -35,6 +35,11 @@ export default function ManagerSchedulesTab() {
   const [manager, setManager] = useState("all");
 
   const { data, isLoading, isFetching, isError, error, refetch } = useManagerSchedules();
+
+  // The day being looked at here is the day "Add Task to My Schedule" starts on.
+  useEffect(() => {
+    onSelectDay?.(selectedDate);
+  }, [selectedDate, onSelectDay]);
 
   const today = data?.today ? parseDate(data.today) : new Date();
   const allRows = data?.rows || [];
