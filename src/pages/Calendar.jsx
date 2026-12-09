@@ -55,6 +55,10 @@ import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEdito
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import ModernCalendarView from "@/components/calendar/modern/ModernCalendarView";
+import ModernEventDetailsDialog from "@/components/calendar/modern/ModernEventDetailsDialog";
+import { parseDateKey, rangeTitle } from "@/components/calendar-tester/testerData";
+import { jobNameForRecord } from "@/lib/calendarJobLink";
 
 const statusConfig = {
   inquiry:           { label: "Inquiry",        short: "INQ",  color: "bg-slate-700" },
@@ -88,6 +92,11 @@ const clockMinutes = (t) => {
 // for exactly the same visible range the Encore calendar is showing.
 const rangeFor = (viewName, month) => {
   switch (viewName) {
+    case "day": return { start: startOfDay(month), end: endOfDay(month) };
+    case "schedule": {
+      const start = startOfDay(startOfWeek(month, { weekStartsOn: 1 }));
+      return { start, end: endOfDay(addDays(start, 13)) };
+    }
     case "week": return { start: startOfWeek(month), end: endOfWeek(month) };
     case "3months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 2)) };
     case "6months": return { start: startOfMonth(month), end: endOfMonth(addMonths(month, 5)) };
@@ -101,6 +110,18 @@ const isProjectOverdue = (project) => {
   if (project.status === "completed") return false;
   return parseLocalDate(project.estimated_completion) < TODAY;
 };
+
+// The two presentations of the same Calendar page. "modern" is the approved
+// month-first layout; "classic" is the complete previous calendar, kept one
+// click away. Both read the same records and call the same handlers.
+const MODERN_VIEWS = ["month", "week", "day", "schedule"];
+const CLASSIC_VIEWS = ["agenda", "week", "month", "3months", "6months", "year"];
+const MODERN_VIEW_OPTIONS = [
+  { id: "month", label: "Month" },
+  { id: "week", label: "Week" },
+  { id: "day", label: "Day" },
+  { id: "schedule", label: "Schedule" },
+];
 
 export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -119,15 +140,22 @@ export default function CalendarPage() {
   // Multi-select event-type filters. An empty set shows everything, which is the
   // same default the old single "All Events" filter had.
   const [filters, setFilters] = useState(() => new Set());
-  // null = device default (Agenda on phones, Month on iPad/desktop). An explicit
-  // choice is kept for the rest of the session.
+  // null = the layout's own default. The approved layout opens on Month at every
+  // size; an explicit choice is kept for the rest of the session.
   const [viewChoice, setViewChoice] = useState(null);
+  // The modern layout replaces the old one by default; the classic calendar is
+  // still one click away and keeps the selected date.
+  const [layout, setLayout] = useState("modern");
+  const [federalHolidays, setFederalHolidays] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modernDetail, setModernDetail] = useState(null);
   const [section, setSection] = useState("calendar");
   // Agenda: earlier dates in the period stay one tap away instead of sitting above today.
   const [showEarlier, setShowEarlier] = useState(false);
   const tier = useViewportTier();
   const isPhone = tier === "narrow";
-  const view = viewChoice ?? (isPhone ? "agenda" : "month");
+  const view = viewChoice ?? (layout === "modern" ? "month" : isPhone ? "agenda" : "month");
   const queryClient = useQueryClient();
 
   const toggleFilter = (id) =>
@@ -466,12 +494,34 @@ export default function CalendarPage() {
     }
   });
 
-  const handleOpenAdd = (type) => {
-    const defaultDate = selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd");
+  // `preset` lets a clicked day or time slot prefill the existing Add flow with
+  // that date (and start time). Same dialog, same submit handler, same checks.
+  const handleOpenAdd = (type, preset) => {
+    const defaultDate =
+      preset?.date ||
+      (selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
     setAddType(type);
-    setFormData({ date: defaultDate });
+    setFormData({ date: defaultDate, ...(preset?.time ? { time: preset.time } : {}) });
     if (type === "project") { setEditingProject({ start_date: defaultDate }); setShowProjectForm(true); }
     else setShowAddDialog(true);
+  };
+
+  // A blank day or time slot in the approved layout: select it, then offer the
+  // existing Add dialog prefilled to that date. A month cell hands back the day
+  // itself, a week slot hands back { date, start }, so the clicked day is read
+  // directly — selectedDate in this render is still the previous selection,
+  // because choosing the day has only just been queued.
+  const openAddForDate = (payload) => {
+    const clicked =
+      payload instanceof Date || typeof payload === "string"
+        ? payload
+        : payload?.date ?? selectedDate;
+    const picked = typeof clicked === "string" ? parseDateKey(clicked) : clicked;
+    if (!(picked instanceof Date) || Number.isNaN(picked.getTime())) return;
+    // Local calendar day, never a UTC-shifted one.
+    const date = typeof clicked === "string" ? clicked : format(picked, "yyyy-MM-dd");
+    selectDay(picked);
+    handleOpenAdd("event", { date, time: payload?.start || undefined });
   };
 
   const handleSubmitAdd = () => {
@@ -619,6 +669,8 @@ export default function CalendarPage() {
   // events landed in exactly this range ("0 Google events for December 2026").
   const googleRangeLabel = (() => {
     switch (view) {
+      case "day": return format(selectedDate, "MMMM d, yyyy");
+      case "schedule": return rangeTitle("schedule", selectedDate);
       case "week":
         return `${format(startOfWeek(currentMonth), "MMM d")} – ${format(endOfWeek(currentMonth), "MMM d, yyyy")}`;
       case "3months":
@@ -636,10 +688,32 @@ export default function CalendarPage() {
   // Manager Schedules, shared views or the portal.
   // The window follows the visible grid (whole weeks) so leading and trailing
   // cells carry their Google dots too, and stays bounded for every view.
+  // Exactly the days on screen, so one bounded request per visible range. The
+  // approved layout draws Monday-first weeks, so its padding starts on Monday;
+  // the classic calendar keeps its own window unchanged.
+  const googleWindow = (() => {
+    if (view === "day") return { start: startOfDay(selectedDate), end: endOfDay(selectedDate) };
+    if (view === "schedule") {
+      const start = startOfDay(startOfWeek(selectedDate, { weekStartsOn: 1 }));
+      return { start, end: endOfDay(addDays(start, 13)) };
+    }
+    if (layout === "modern" && view === "week") {
+      const start = startOfDay(startOfWeek(selectedDate, { weekStartsOn: 1 }));
+      return { start, end: endOfDay(addDays(start, 6)) };
+    }
+    if (layout === "modern" && view === "month") {
+      return {
+        start: startOfDay(startOfWeek(monthStart, { weekStartsOn: 1 })),
+        end: endOfDay(endOfWeek(monthEnd, { weekStartsOn: 1 })),
+      };
+    }
+    return { start: startOfDay(startOfWeek(monthStart)), end: endOfDay(endOfWeek(monthEnd)) };
+  })();
+
   const google = useGoogleCalendarOverlay({
     user: authUser,
-    startIso: startOfDay(startOfWeek(monthStart)).toISOString(),
-    endIso: endOfDay(endOfWeek(monthEnd)).toISOString(),
+    startIso: googleWindow.start.toISOString(),
+    endIso: googleWindow.end.toISOString(),
   });
 
   // Where focus lands when the visible period moves: the same day of the month
@@ -647,6 +721,8 @@ export default function CalendarPage() {
   // always describes a day that is actually on screen.
   const focusForRange = (viewName, month, from) => {
     const base = startOfDay(from || TODAY);
+    // Day and Schedule follow the chosen day itself; only the range moves.
+    if (viewName === "day" || viewName === "schedule") return base;
     if (viewName === "week") {
       const offset = Math.min(Math.max(differenceInCalendarDays(base, startOfWeek(currentMonth)), 0), 6);
       return addDays(startOfWeek(month), offset);
@@ -657,6 +733,14 @@ export default function CalendarPage() {
 
   // Previous/next moves the range and the focus together.
   const moveRange = (delta) => {
+    // A day steps one day; the 14-day schedule steps two weeks.
+    if (view === "day" || view === "schedule") {
+      const next = addDays(selectedDate, view === "day" ? delta : 7 * delta);
+      setCurrentMonth(next);
+      setSelectedDate(next);
+      setShowEarlier(false);
+      return;
+    }
     const next = view === "week" ? addDays(currentMonth, 7 * delta) : addMonths(currentMonth, delta);
     setCurrentMonth(next);
     setSelectedDate(focusForRange(view, next, selectedDate));
@@ -764,6 +848,7 @@ export default function CalendarPage() {
         filterKeys: isInstallPhase ? ["projects", "installs"] : ["projects"],
         category: "Timeline phase",
         title: ev.event_name || "Timeline phase",
+        job: jobNameForRecord(ev, projects),
         subtitle: project?.project_name || null,
         time: ev.start_time ? clockLabel(ev.start_time) : null,
         timeMinutes: ev.start_time ? clockMinutes(ev.start_time) : null,
@@ -780,6 +865,7 @@ export default function CalendarPage() {
         filterKeys: ["meetings"],
         category: "Design meeting",
         title: m.client_name || "Design meeting",
+        job: jobNameForRecord(m, projects),
         subtitle: m.project_name || null,
         time: m.time ? clockLabel(m.time) : null,
         timeMinutes: m.time ? clockMinutes(m.time) : null,
@@ -808,6 +894,7 @@ export default function CalendarPage() {
         filterKeys: ["projects", "installs"],
         category: "Install appointment",
         title: a.project_name || "Install",
+        job: jobNameForRecord(a, projects),
         subtitle: a.client_name || null,
         details: [a.crew?.length ? `Crew: ${a.crew.join(", ")}` : null],
         time: a.time ? clockLabel(a.time) : null,
@@ -823,6 +910,7 @@ export default function CalendarPage() {
         filterKeys: ["projects", "deliveries"],
         category: "Delivery",
         title: a.project_name || "Delivery",
+        job: jobNameForRecord(a, projects),
         subtitle: a.client_name || null,
         details: [a.driver ? `Driver: ${a.driver}` : null],
         time: a.time ? clockLabel(a.time) : null,
@@ -850,6 +938,7 @@ export default function CalendarPage() {
         filterKeys: ["tasks"],
         category: "My task",
         title: t.title || "Task",
+        job: jobNameForRecord(t, projects),
         subtitle: currentUser?.role === "admin" ? t.assigned_to || null : null,
         completed: t.status === "completed",
         raw: t,
@@ -1000,6 +1089,8 @@ export default function CalendarPage() {
   const overdueCount = overdueProjects.length;
 
   const heading = (() => {
+    // The approved layout names the range the same way its toolbar does.
+    if (layout === "modern") return rangeTitle(view, selectedDate);
     switch (view) {
       case "week":
         return `${format(startOfWeek(currentMonth), "MMM d")} – ${format(endOfWeek(currentMonth), "MMM d, yyyy")}`;
@@ -1071,6 +1162,56 @@ export default function CalendarPage() {
     openGoogleEvent: (ev) => setGoogleDetail(ev),
   };
 
+  // The approved layout shows one clicked event in the existing day-list row.
+  // Each action is the same handler as before; the card closes first so the
+  // dialog it opens (or the record it changes) is never left behind it.
+  const modernActions = {
+    ...dayActions,
+    editItem: (ev) => { setModernDetail(null); dayActions.editItem(ev); },
+    deleteItem: (ev) => { setModernDetail(null); dayActions.deleteItem(ev); },
+    openGoogleEvent: (ev) => { setModernDetail(null); dayActions.openGoogleEvent(ev); },
+    toggleMeetingTask: (task) => { setModernDetail(null); dayActions.toggleMeetingTask(task); },
+    toggleAssignedTask: (task) => { setModernDetail(null); dayActions.toggleAssignedTask(task); },
+    toggleCleaning: (cs, slot, completed) => {
+      setModernDetail(null);
+      dayActions.toggleCleaning(cs, slot, completed);
+    },
+    subCleaning: (cs, slot) => { setModernDetail(null); dayActions.subCleaning(cs, slot); },
+  };
+
+  const toggleModernSidebar = () => {
+    if (isPhone) setDrawerOpen(true);
+    else setSidebarOpen((open) => !open);
+  };
+
+  // The sidebar's mini month and jump-to-date hand back a Date or a "yyyy-MM-dd".
+  const selectModernDay = (value) => {
+    const next = typeof value === "string" ? parseDateKey(value) : value;
+    if (next && !Number.isNaN(next.getTime())) selectDay(next);
+  };
+
+  const shiftModernMonth = (direction) => {
+    const next = addMonths(selectedDate, direction);
+    setSelectedDate(next);
+    setCurrentMonth(next);
+  };
+
+  const openModernDay = (day) => {
+    setSelectedDate(day);
+    setCurrentMonth(day);
+    setViewChoice("day");
+  };
+
+  // Classic <-> new keeps the selected day and only maps the view to one the
+  // chosen layout offers.
+  const switchLayout = () => {
+    const next = layout === "modern" ? "classic" : "modern";
+    setLayout(next);
+    const allowed = next === "modern" ? MODERN_VIEWS : CLASSIC_VIEWS;
+    setViewChoice(allowed.includes(view) ? view : "month");
+    setShowEarlier(false);
+  };
+
   const renderSelectedDay = () => {
     const date = selectedDate || TODAY;
     const isToday = isSameDay(date, TODAY);
@@ -1113,6 +1254,11 @@ export default function CalendarPage() {
             onAddManagerTask={() => setShowManagerTaskDialog(true)}
             heading={heading}
             view={view}
+            views={layout === "modern" ? MODERN_VIEW_OPTIONS : undefined}
+            layout={layout}
+            onToggleLayout={switchLayout}
+            onToggleSidebar={toggleModernSidebar}
+            hideFilters={layout === "modern"}
             onView={changeView}
             onPrev={() => moveRange(-1)}
             onNext={() => moveRange(1)}
@@ -1131,7 +1277,28 @@ export default function CalendarPage() {
             onOpenGoogle={() => setShowGoogleDialog(true)}
           />
 
-          {section === "calendar" ? (
+          {section === "calendar" && layout === "modern" ? (
+            <ModernCalendarView
+              view={view}
+              selectedDate={selectedDate}
+              eventsForDay={eventsForDay}
+              filters={filters}
+              federalHolidays={federalHolidays}
+              sidebarOpen={sidebarOpen}
+              drawerOpen={drawerOpen}
+              isNarrow={isPhone}
+              managerTasks={canSeeManagerSchedules}
+              onSelectDate={selectModernDay}
+              onShiftMonth={shiftModernMonth}
+              onToggleFilter={toggleFilter}
+              onClearFilters={resetFilters}
+              onToggleFederalHolidays={() => setFederalHolidays((value) => !value)}
+              onOpenEvent={setModernDetail}
+              onAddForDate={openAddForDate}
+              onOpenDay={openModernDay}
+              onCloseDrawer={() => setDrawerOpen(false)}
+            />
+          ) : section === "calendar" ? (
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {/* One scroll region: the grid and the selected-day list share it on phone/tablet */}
               <div className="min-w-0 flex-1 overflow-y-auto">
@@ -1205,6 +1372,7 @@ export default function CalendarPage() {
         open={showAddDialog}
         onOpenChange={setShowAddDialog}
         addType={addType}
+        onTypeChange={setAddType}
         formData={formData}
         setFormData={setFormData}
         onSubmit={handleSubmitAdd}
@@ -1219,6 +1387,12 @@ export default function CalendarPage() {
         onOpenChange={(open) => { if (!open) setEditingItem(null); }}
         onSave={handleSaveCalendarItem}
         onDelete={handleDeleteCalendarItem}
+      />
+
+      <ModernEventDetailsDialog
+        detail={modernDetail}
+        actions={modernActions}
+        onClose={() => setModernDetail(null)}
       />
 
       <ManagerTaskDialog

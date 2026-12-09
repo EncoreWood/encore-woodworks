@@ -8,24 +8,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Briefcase,
   Calendar as CalendarIcon,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Hammer,
   LayoutList,
+  PanelLeft,
   Plus,
   Sparkles,
-  Star,
-  User,
-  Users,
   X,
 } from "lucide-react";
 import CalendarFiltersMenu from "./CalendarFiltersMenu";
 import { filterLabel } from "./calendarFilters";
+import { ADD_ITEMS } from "./calendarAddTypes";
 
 const VIEWS = [
   { id: "agenda", label: "Agenda" },
@@ -43,20 +39,6 @@ const SECTIONS = [
   { id: "delivery", label: "Deliveries" },
 ];
 
-// The existing Add menu, in its existing order.
-const ADD_ITEMS = [
-  { type: "event", label: "Event", Icon: CalendarIcon },
-  { type: "presenter", label: "Meeting Presenter", Icon: User },
-  { type: "task", label: "Task", Icon: CheckCircle2 },
-  { type: "project", label: "New Project", Icon: Briefcase },
-  { type: "install", label: "Install", Icon: Hammer },
-  { type: "designMeeting", label: "Design Meeting", Icon: Users },
-  { type: "bathroomCleaning", label: "Bathroom Cleaning", Icon: Sparkles },
-  { type: "vacation", label: "Vacation", Icon: CalendarIcon },
-  { type: "holiday", label: "Holiday", Icon: Star },
-  { type: "generalMeeting", label: "General Meeting", Icon: CalendarIcon },
-];
-
 export default function CalendarHeader({
   section,
   onSection,
@@ -67,6 +49,11 @@ export default function CalendarHeader({
   heading,
   view,
   onView,
+  views = VIEWS,
+  layout = "classic",
+  onToggleLayout,
+  onToggleSidebar,
+  hideFilters = false,
   onPrev,
   onNext,
   onToday,
@@ -80,7 +67,7 @@ export default function CalendarHeader({
   googleStatus = "unknown",
   onOpenGoogle,
 }) {
-  const viewLabel = VIEWS.find((v) => v.id === view)?.label || "Month";
+  const viewLabel = views.find((v) => v.id === view)?.label || "Month";
   const onCalendar = section === "calendar";
   // The Add menu writes the same records from either tab, so it stays reachable
   // on Manager Schedules instead of sending people back to Calendar first.
@@ -206,6 +193,17 @@ export default function CalendarHeader({
         <>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 pb-2 sm:px-4">
             <div className="flex items-center gap-1">
+              {onToggleSidebar && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 text-slate-600 sm:h-9 sm:w-9"
+                  onClick={onToggleSidebar}
+                  aria-label="Toggle calendar sidebar"
+                >
+                  <PanelLeft className="h-4 w-4" />
+                </Button>
+              )}
               <Button variant="outline" size="icon" className="h-10 w-10 sm:h-9 sm:w-9" onClick={onPrev} aria-label="Previous month">
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -235,7 +233,7 @@ export default function CalendarHeader({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
                   <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">View</DropdownMenuLabel>
-                  {VIEWS.map((v) => (
+                  {views.map((v) => (
                     <DropdownMenuItem key={v.id} onClick={() => onView(v.id)} className="text-xs">
                       <span className="flex-1">{v.label}</span>
                       {view === v.id && <Check className="h-3.5 w-3.5 text-amber-600" />}
@@ -244,7 +242,20 @@ export default function CalendarHeader({
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <CalendarFiltersMenu active={filters} onToggle={onToggleFilter} onReset={onResetFilters} />
+              {!hideFilters && (
+                <CalendarFiltersMenu active={filters} onToggle={onToggleFilter} onReset={onResetFilters} />
+              )}
+
+              {/* Unobtrusive fallback to the complete classic calendar. */}
+              {onToggleLayout && (
+                <button
+                  type="button"
+                  onClick={onToggleLayout}
+                  className="rounded px-1.5 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:underline"
+                >
+                  {layout === "modern" ? "Classic view" : "New view"}
+                </button>
+              )}
             </div>
           </div>
 
