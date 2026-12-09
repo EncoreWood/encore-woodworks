@@ -507,13 +507,20 @@ export default function CalendarPage() {
   };
 
   // A blank day or time slot in the approved layout: select it, then offer the
-  // existing Add dialog prefilled to that date.
+  // existing Add dialog prefilled to that date. A month cell hands back the day
+  // itself, a week slot hands back { date, start }, so the clicked day is read
+  // directly — selectedDate in this render is still the previous selection,
+  // because choosing the day has only just been queued.
   const openAddForDate = (payload) => {
-    const raw = payload?.date ?? selectedDate;
-    const date = typeof raw === "string" ? raw : format(raw, "yyyy-MM-dd");
-    if (!date) return;
-    const picked = typeof raw === "string" ? parseDateKey(raw) : raw;
-    if (picked && !Number.isNaN(picked.getTime())) selectDay(picked);
+    const clicked =
+      payload instanceof Date || typeof payload === "string"
+        ? payload
+        : payload?.date ?? selectedDate;
+    const picked = typeof clicked === "string" ? parseDateKey(clicked) : clicked;
+    if (!(picked instanceof Date) || Number.isNaN(picked.getTime())) return;
+    // Local calendar day, never a UTC-shifted one.
+    const date = typeof clicked === "string" ? clicked : format(picked, "yyyy-MM-dd");
+    selectDay(picked);
     handleOpenAdd("event", { date, time: payload?.start || undefined });
   };
 
