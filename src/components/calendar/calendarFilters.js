@@ -19,3 +19,9 @@ export const filterLabel = (id) => CALENDAR_FILTERS.find((f) => f.id === id)?.la
 // "All Events" filter had.
 export const matchesFilters = (ev, active) =>
   !active || active.size === 0 || (ev.filterKeys || []).some((k) => active.has(k));
+
+// The read-only Google overlay has its own on/off switch, and no entry in this
+// list, so an Encore type filter must never hide it (and it never leaks into
+// the Encore types).
+export const matchesDayFilters = (ev, active) =>
+  ev?.kind === "google" ? true : matchesFilters(ev, active);
