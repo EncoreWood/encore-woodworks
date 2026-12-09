@@ -24,6 +24,7 @@ export default function AddCalendarItemDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
+            {addType === "event" && "Add Event"}
             {addType === "presenter" && "Add Meeting Presenter"}
             {addType === "designMeeting" && "Add Design Meeting"}
             {addType === "task" && "Add Task"}
@@ -38,6 +39,14 @@ export default function AddCalendarItemDialog({
             <Label htmlFor="date">Date</Label>
             <Input id="date" type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
           </div>
+
+          {addType === "event" && (
+            <>
+              <div><Label>Title *</Label><Input value={formData.title || ""} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Event title" /></div>
+              <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
+              <div><Label>Notes</Label><Textarea value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Details..." /></div>
+            </>
+          )}
 
           {addType === "presenter" && (
             <>
@@ -175,6 +184,7 @@ export default function AddCalendarItemDialog({
           <div className="flex gap-2 justify-end">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button onClick={onSubmit} disabled={
+              (addType === "event" && !formData.title) ||
               (addType === "presenter" && !formData.presenter_name) ||
               (addType === "designMeeting" && !formData.client_name) ||
               (addType === "task" && !formData.task) ||

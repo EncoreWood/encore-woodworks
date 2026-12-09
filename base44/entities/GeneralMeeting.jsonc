@@ -29,6 +29,19 @@
     "location": {
       "type": "string",
       "description": "Meeting location"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "meeting",
+        "event"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "meeting",
+      "description": "Whether this calendar entry is a general meeting or a plain event added from the calendar"
     }
   },
   "required": [

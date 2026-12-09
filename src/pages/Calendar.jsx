@@ -362,6 +362,8 @@ export default function CalendarPage() {
     else if (addType === "vacation" && formData.employee_id && formData.start_date && formData.end_date) {
       const employee = employees.find(e => e.id === formData.employee_id);
       createVacationMutation.mutate({ employee_id: formData.employee_id, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
+    } else if (addType === "event" && formData.title && formData.date) {
+      createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, kind: "event" });
     } else if (addType === "generalMeeting" && formData.title && formData.date) {
       createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, location: formData.location || undefined, attendees: formData.attendees || [] });
     } else if (addType === "task" && formData.task) {
@@ -627,8 +629,8 @@ export default function CalendarPage() {
         key: `general-${m.id}`,
         kind: "generalMeeting",
         filterKeys: ["meetings"],
-        category: "General meeting",
-        title: m.title || "General meeting",
+        category: m.kind === "event" ? "Event" : "General meeting",
+        title: m.title || (m.kind === "event" ? "Event" : "General meeting"),
         details: [m.location, m.description, m.attendees?.length ? `Attendees: ${m.attendees.join(", ")}` : null],
         time: m.time ? clockLabel(m.time) : null,
         timeMinutes: m.time ? clockMinutes(m.time) : null,

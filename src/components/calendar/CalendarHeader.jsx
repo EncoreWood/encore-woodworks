@@ -44,6 +44,7 @@ const SECTIONS = [
 
 // The existing Add menu, in its existing order.
 const ADD_ITEMS = [
+  { type: "event", label: "Event", Icon: CalendarIcon },
   { type: "presenter", label: "Meeting Presenter", Icon: User },
   { type: "task", label: "Task", Icon: CheckCircle2 },
   { type: "project", label: "New Project", Icon: Briefcase },
