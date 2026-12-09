@@ -13,17 +13,19 @@ import {
   timeFromMinutes,
   toDateKey,
 } from "./testerData";
+import { itemLabel, jobLabel } from "@/lib/testerJobLabel";
 
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
 const LAST_START = 23 * 60;
 
 function AllDayChip({ item, onOpen }) {
   const calendar = eventTone(item);
+  const job = jobLabel(item);
   return (
     <button
       type="button"
-      title={item.title}
-      aria-label={`${item.title}, ${calendar.label}, all day`}
+      title={itemLabel(item)}
+      aria-label={`${itemLabel(item)}, ${calendar.label}, all day`}
       onClick={(event) => {
         event.stopPropagation();
         onOpen(item);
@@ -31,7 +33,10 @@ function AllDayChip({ item, onOpen }) {
       className="mb-0.5 flex w-full items-center truncate rounded px-1 py-0.5 text-left text-[10px] font-medium leading-tight text-slate-800"
       style={{ backgroundColor: calendar.tint, borderLeft: `2px solid ${calendar.accent}` }}
     >
-      <span className="truncate">{item.title}</span>
+      <span className="truncate">
+        {item.title}
+        {job && <span className="font-normal text-slate-600"> · {job}</span>}
+      </span>
     </button>
   );
 }
@@ -296,6 +301,7 @@ export default function WeekTimeGrid({
 
                 {timed.map((item) => {
                   const calendar = eventTone(item);
+                  const job = jobLabel(item);
                   const start = minutesFromTime(item.start);
                   const end = minutesFromTime(item.end);
                   if (start == null || end == null || end <= start) return null;
@@ -323,7 +329,8 @@ export default function WeekTimeGrid({
                           if (suppressClickRef.current) return;
                           onOpenEvent(item);
                         }}
-                        aria-label={`${item.title}, ${calendar.label}, ${format(day, "EEEE")} ${displayTimeRange(item)}`}
+                        title={itemLabel(item)}
+                        aria-label={`${itemLabel(item)}, ${calendar.label}, ${format(day, "EEEE")} ${displayTimeRange(item)}`}
                         className={`group relative flex h-full w-full flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left shadow-sm transition-shadow hover:shadow ${
                           isDragged ? "opacity-90 ring-2 ring-blue-400" : ""
                         }`}
@@ -343,6 +350,9 @@ export default function WeekTimeGrid({
                         </span>
                         <span className="truncate text-[11px] font-semibold leading-tight text-slate-800">
                           {item.title}
+                          {job && (
+                            <span className="font-normal text-slate-500"> · {job}</span>
+                          )}
                         </span>
                         {!readOnly && (
                           <span

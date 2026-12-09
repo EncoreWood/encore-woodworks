@@ -1,6 +1,7 @@
 import { format, isToday } from "date-fns";
 import { Plus } from "lucide-react";
 import { displayTime, eventTone } from "./testerData";
+import { itemLabel, jobLabel } from "@/lib/testerJobLabel";
 
 // The selected day's agenda, sitting under the month grid in the same scroll.
 // It lists every event type for that day, whatever the grid is filtering to,
@@ -52,11 +53,14 @@ export default function MonthDayAgenda({
         <ul className="border-t border-slate-100">
           {events.map((item) => {
             const tone = eventTone(item);
+            const job = jobLabel(item);
             return (
               <li key={item.id} className="border-b border-slate-100 last:border-b-0">
                 <button
                   type="button"
                   onClick={() => onOpenEvent?.(item)}
+                  title={itemLabel(item)}
+                  aria-label={`${itemLabel(item)}, ${tone.label}`}
                   className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50"
                 >
                   <span className="w-11 shrink-0 pt-[3px] text-[10px] font-medium tabular-nums text-slate-500">
@@ -69,8 +73,9 @@ export default function MonthDayAgenda({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                      <span className="truncate text-[12.5px] font-medium text-slate-800">
+                      <span className="min-w-0 max-w-full truncate text-[12.5px] font-medium text-slate-800">
                         {item.title}
+                        {job && <span className="font-normal text-slate-500"> · {job}</span>}
                       </span>
                       {item.overdue && (
                         <span className="rounded bg-red-50 px-1 py-[1px] text-[9px] font-semibold uppercase tracking-wide text-red-600">
@@ -91,7 +96,6 @@ export default function MonthDayAgenda({
                         {item.quickType || tone.label}
                       </span>
                       {item.owner && <span className="truncate">{item.owner}</span>}
-                      {item.job && <span className="truncate">· {item.job}</span>}
                       {item.subtitle && <span className="truncate">· {item.subtitle}</span>}
                     </span>
                   </span>

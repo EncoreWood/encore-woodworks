@@ -92,6 +92,12 @@ export function buildManagerSchedule({
   const rows = [];
   const seen = new Set();
 
+  // The project a row points at, by exact id, from the projects this caller
+  // already reads. A record with no id keeps its own stored project name.
+  const projectNames = new Map(
+    (projects || []).map((project) => [project.id, (project.project_name || "").trim()])
+  );
+
   const add = (row) => {
     // The same piece of work can exist as a Task and as a calendar entry.
     if (row.date) {
@@ -121,7 +127,7 @@ export function buildManagerSchedule({
       owner_email: owner.email,
       title: (task.title || "Task").trim(),
       notes: (task.description || task.notes || "").trim(),
-      job: (task.project_name || "").trim(),
+      job: projectNames.get(task.project_id) || (task.project_name || "").trim(),
       detail: [task.project_name, task.priority ? `${task.priority} priority` : null]
         .filter(Boolean)
         .join(" · "),
@@ -153,10 +159,6 @@ export function buildManagerSchedule({
   // A project card's checklist task, owned by whoever it is assigned to on that
   // project. Its date is the task's own due date on that project; with none, it
   // waits in the list like any other undated task.
-  const projectNames = new Map(
-    (projects || []).map((project) => [project.id, (project.project_name || "").trim()])
-  );
-
   (checklistItems || []).forEach((item) => {
     const owner =
       byEmail.get(norm(item.assigned_to_email)) || byName.get(norm(item.assigned_to)) || null;

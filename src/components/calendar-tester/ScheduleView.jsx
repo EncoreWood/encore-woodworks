@@ -1,6 +1,7 @@
 import { addDays, format, isToday } from "date-fns";
 import { CalendarDays, Plus } from "lucide-react";
 import { displayTime, displayTimeRange, eventTone, sortDayEvents, toDateKey } from "./testerData";
+import { itemLabel, jobLabel } from "@/lib/testerJobLabel";
 
 export default function ScheduleView({
   startDate,
@@ -92,12 +93,14 @@ export default function ScheduleView({
               <div className="space-y-1">
                 {items.map((item) => {
                   const calendar = eventTone(item);
+                  const job = jobLabel(item);
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => onOpenEvent(item)}
-                      aria-label={`${item.title}, ${calendar.label}, ${
+                      title={itemLabel(item)}
+                      aria-label={`${itemLabel(item)}, ${calendar.label}, ${
                         item.allDay ? "all day" : displayTimeRange(item)
                       }`}
                       className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-50"
@@ -111,10 +114,10 @@ export default function ScheduleView({
                       />
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">
                         {item.title}
+                        {job && <span className="font-normal text-slate-500"> · {job}</span>}
                       </span>
                       <span className="hidden shrink-0 text-[11px] text-slate-400 sm:inline">
-                        {/* A manager task names the project it belongs to here. */}
-                        {item.job || calendar.label}
+                        {calendar.label}
                       </span>
                     </button>
                   );

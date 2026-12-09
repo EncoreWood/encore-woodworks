@@ -52,6 +52,7 @@ import ManagerNoDateStrip from "@/components/calendar-tester/ManagerNoDateStrip"
 import MonthDayAgenda from "@/components/calendar-tester/MonthDayAgenda";
 import QuickAddDialog from "@/components/calendar-tester/QuickAddDialog";
 import {
+  DEFAULT_TESTER_VIEW,
   buildSampleEvents,
   clearStoredEvents,
   loadStoredEvents,
@@ -82,7 +83,9 @@ export default function CalendarTester() {
   // "managers" = the Calendar's Manager Schedules roll-up, read-only.
   // "sample" = the existing editable sandbox.
   const [mode, setMode] = useState("live");
-  const [view, setView] = useState(() => (isNarrow ? "schedule" : "week"));
+  // Month on every viewport; a mode switch never resets it (handleModeChange
+  // only closes dialogs), so the view and the selected day carry over.
+  const [view, setView] = useState(DEFAULT_TESTER_VIEW);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [events, setEvents] = useState(() => loadStoredEvents() || buildSampleEvents());
   const [visible, setVisible] = useState(SAMPLE_CALENDARS_ON);

@@ -10,15 +10,17 @@ import {
   startOfWeek,
 } from "date-fns";
 import { displayTime, displayTimeRange, eventTone, sortDayEvents, toDateKey } from "./testerData";
+import { itemLabel, jobLabel } from "@/lib/testerJobLabel";
 
 function MonthPill({ item, onOpen }) {
   const calendar = eventTone(item);
+  const job = jobLabel(item);
   const label = item.allDay ? item.title : `${displayTime(item)} ${item.title}`;
   return (
     <button
       type="button"
-      title={item.title}
-      aria-label={`${item.title}, ${calendar.label}, ${
+      title={itemLabel(item)}
+      aria-label={`${itemLabel(item)}, ${calendar.label}, ${
         item.allDay ? "all day" : displayTimeRange(item)
       }`}
       onClick={(event) => {
@@ -32,7 +34,10 @@ function MonthPill({ item, onOpen }) {
         className="h-1.5 w-1.5 shrink-0 rounded-full"
         style={{ backgroundColor: calendar.accent }}
       />
-      <span className="truncate text-slate-700">{label}</span>
+      <span className="truncate text-slate-700">
+        {label}
+        {job && <span className="text-slate-500"> · {job}</span>}
+      </span>
     </button>
   );
 }

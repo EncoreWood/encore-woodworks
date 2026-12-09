@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { displayTime, parseDateKey } from "./testerData";
+import { itemLabel } from "@/lib/testerJobLabel";
 
 // Current Encore and Manager Schedules details: concise and read-only. No edit,
 // delete or move controls, and no notes, attendees or contact details.
@@ -20,9 +21,9 @@ export default function LiveEventDetailsDialog({
   if (!event) return null;
   const date = parseDateKey(event.date);
 
+  // The job rides in the title (title · job) so it is never printed twice.
   const facts = [
     event.owner ? { label: "Manager", value: event.owner } : null,
-    event.job ? { label: "Project", value: event.job } : null,
     event.subtitle ? { label: "For", value: event.subtitle } : null,
     event.multiDay ? { label: "Spans", value: "Multiple days" } : null,
     event.completed ? { label: "Status", value: "Marked complete" } : null,
@@ -43,7 +44,7 @@ export default function LiveEventDetailsDialog({
             </span>
           </div>
           <DialogTitle className="text-base leading-snug text-slate-900">
-            {event.title}
+            {itemLabel(event)}
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-500">
             {date ? format(date, "EEEE, MMMM d, yyyy") : event.date}

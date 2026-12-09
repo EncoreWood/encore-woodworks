@@ -148,6 +148,10 @@ export function layoutTimedEvents(events) {
 
 /* ------------------------------- view helpers ------------------------------ */
 
+// Every viewport opens on Month. Day, Week and Schedule stay one tap away in the
+// toolbar, and switching data source keeps whichever view and day are showing.
+export const DEFAULT_TESTER_VIEW = "month";
+
 export const shiftDate = (view, date, direction) => {
   if (view === "day") return addDays(date, direction);
   if (view === "month") return addMonths(date, direction);

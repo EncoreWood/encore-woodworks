@@ -19,6 +19,7 @@ import {
   federalHolidayLabel,
   federalHolidaysOn,
 } from "@/lib/federalHolidays";
+import { jobNameForRecord } from "@/lib/calendarJobLink";
 
 /* ---------------------------------------------------------------------------
  * Read-only view model for the Calendar Tester's "Current Encore" mode.
@@ -437,6 +438,7 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
         filterKeys: isInstallPhase ? ["projects", "installs"] : ["projects"],
         category: "Timeline phase",
         title: event.event_name || "Timeline phase",
+        job: jobNameForRecord(event, projects),
         subtitle: project?.project_name || null,
         time: event.start_time ? clockLabel(event.start_time) : null,
         timeMinutes: event.start_time ? clockMinutes(event.start_time) : null,
@@ -454,6 +456,7 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
         filterKeys: ["meetings"],
         category: "Design meeting",
         title: meeting.client_name || "Design meeting",
+        job: jobNameForRecord(meeting, projects),
         subtitle: meeting.project_name || null,
         time: meeting.time ? clockLabel(meeting.time) : null,
         timeMinutes: meeting.time ? clockMinutes(meeting.time) : null,
@@ -488,6 +491,7 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
         filterKeys: ["projects", "installs"],
         category: "Install appointment",
         title: appointment.project_name || "Install",
+        job: jobNameForRecord(appointment, projects),
         subtitle: appointment.client_name || null,
         time: appointment.time ? clockLabel(appointment.time) : null,
         timeMinutes: appointment.time ? clockMinutes(appointment.time) : null,
@@ -508,6 +512,7 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
         filterKeys: ["projects", "deliveries"],
         category: "Delivery",
         title: appointment.project_name || "Delivery",
+        job: jobNameForRecord(appointment, projects),
         subtitle: appointment.client_name || null,
         time: appointment.time ? clockLabel(appointment.time) : null,
         timeMinutes: appointment.time ? clockMinutes(appointment.time) : null,
@@ -540,6 +545,7 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
         filterKeys: ["tasks"],
         category: "My task",
         title: task.title || "Task",
+        job: jobNameForRecord(task, projects),
         subtitle: isAdmin ? task.assigned_to || null : null,
         completed: task.status === "completed",
       });
