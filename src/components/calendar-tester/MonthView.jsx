@@ -48,6 +48,7 @@ export default function MonthView({
   onOpenEvent,
   onShowDay,
   onKeyNavigate,
+  agenda,
 }) {
   const monthStart = startOfMonth(selectedDate);
   const days = eachDayOfInterval({
@@ -163,6 +164,9 @@ export default function MonthView({
             );
           })}
         </div>
+
+        {/* The selected day's agenda rides in the same scroll, right under the grid. */}
+        {agenda}
       </div>
     </div>
   );

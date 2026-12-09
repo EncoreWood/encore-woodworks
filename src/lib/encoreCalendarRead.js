@@ -757,6 +757,9 @@ export function toTesterEvent(event, dateKey) {
     id: `${dateKey}-${event.key}`,
     sourceKey: event.key,
     kind: event.kind,
+    // Kept so a built event can still be filtered later, e.g. the month agenda
+    // reads the unfiltered list while the grid applies the type filters.
+    filterKeys: event.filterKeys || null,
     category: event.category,
     title: event.title,
     subtitle: event.subtitle || null,
@@ -776,6 +779,12 @@ export function toTesterEvent(event, dateKey) {
     calendarLabel: event.category || "Encore",
     readOnly: true,
   };
+}
+
+// The Calendar's own filter rules, applied to already-built tester events.
+export function filterTesterEvents(events = [], filters) {
+  if (!filters || filters.size === 0) return events;
+  return events.filter((event) => matchesFilters(event, filters));
 }
 
 // Every event for the given days, filtered with the Calendar's own filter rules

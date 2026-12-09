@@ -17,6 +17,7 @@ import { canViewManagerSchedules } from "@/lib/managerRoster";
 import {
   buildEncoreTesterEvents,
   buildFederalHolidayTesterEvents,
+  filterTesterEvents,
   useEncoreCalendarSources,
 } from "@/lib/encoreCalendarRead";
 import {
@@ -24,6 +25,11 @@ import {
   managerRowsFor,
   undatedManagerRows,
 } from "@/lib/managerSchedulePreview";
+import {
+  canOverlayManagerTasks,
+  eventsOnDay,
+  overlayManagerEvents,
+} from "@/lib/testerMonthAgenda";
 import { useManagerSchedules } from "@/components/calendar/useManagerSchedules";
 import TesterToolbar from "@/components/calendar-tester/TesterToolbar";
 import TesterSidebar from "@/components/calendar-tester/TesterSidebar";
@@ -37,6 +43,7 @@ import LiveCalendarState from "@/components/calendar-tester/LiveCalendarState";
 import LivePartialNotice from "@/components/calendar-tester/LivePartialNotice";
 import ManagerCalendarState from "@/components/calendar-tester/ManagerCalendarState";
 import ManagerNoDateStrip from "@/components/calendar-tester/ManagerNoDateStrip";
+import MonthDayAgenda from "@/components/calendar-tester/MonthDayAgenda";
 import {
   buildSampleEvents,
   clearStoredEvents,
@@ -55,6 +62,10 @@ import {
 
 const SAMPLE_CALENDARS_ON = { shop: true, installs: true, design: true, tasks: true };
 
+// The Encore build runs once per range without the type filters, so the month
+// agenda can list every type while the grid keeps its own filter.
+const NO_FILTERS = new Set();
+
 export default function CalendarTester() {
   const tier = useViewportTier();
   const isNarrow = tier === "narrow";
@@ -71,6 +82,8 @@ export default function CalendarTester() {
   const [liveFilters, setLiveFilters] = useState(() => new Set());
   const [managerFilter, setManagerFilter] = useState("all");
   const [federalHolidays, setFederalHolidays] = useState(true);
+  // Off by default: Current Encore draws its own events only until this is on.
+  const [showManagerTasks, setShowManagerTasks] = useState(false);
   const [liveDetail, setLiveDetail] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -111,11 +124,15 @@ export default function CalendarTester() {
   const canSeeManagers = Boolean(user) && canViewManagerSchedules(user, employees);
   const inManagerMode = mode === "managers";
   const isManager = inManagerMode && canSeeManagers;
+  // Current Encore draws the same roll-up beside its own events, but only while
+  // the viewer is allowed it and has switched it on.
+  const overlaysManagers = canOverlayManagerTasks({ isLive, canSeeManagers, showManagerTasks });
 
   // The Calendar's own manager roll-up, read through the same hook and endpoint
   // it uses. Nothing is read until the access check passes, and it never polls.
+  // Both modes share one query key, so switching between them reuses the cache.
   const managerQuery = useManagerSchedules({
-    enabled: isManager,
+    enabled: isManager || overlaysManagers,
     staleTime: 5 * 60 * 1000,
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -136,12 +153,12 @@ export default function CalendarTester() {
     return Array.from({ length: 14 }, (_, index) => addDays(startOfWeekMonday(selectedDate), index));
   }, [view, selectedDate]);
 
-  const liveEvents = useMemo(
+  const liveAllEvents = useMemo(
     () =>
       isLive
-        ? buildEncoreTesterEvents(liveDays, sources, user, liveFilters, { federalHolidays })
+        ? buildEncoreTesterEvents(liveDays, sources, user, NO_FILTERS, { federalHolidays })
         : [],
-    [isLive, liveDays, sources, user, liveFilters, federalHolidays]
+    [isLive, liveDays, sources, user, federalHolidays]
   );
 
   const managerDayKeys = useMemo(() => liveDays.map(toDateKey), [liveDays]);
@@ -166,8 +183,39 @@ export default function CalendarTester() {
 
   const undatedManager = useMemo(() => undatedManagerRows(managerRows), [managerRows]);
 
+  // Dated manager rows no Encore event already covers, matched on the source
+  // record key the backend assigns rather than on a matching title or date.
+  const overlayEvents = useMemo(() => {
+    if (!overlaysManagers) return [];
+    return overlayManagerEvents({
+      rows: managerQuery.data?.rows || [],
+      dayKeys: managerDayKeys,
+      encoreEvents: liveAllEvents,
+    });
+  }, [overlaysManagers, managerQuery.data, managerDayKeys, liveAllEvents]);
+
+  const encoreEvents = useMemo(
+    () => (isLive ? filterTesterEvents(liveAllEvents, liveFilters) : []),
+    [isLive, liveAllEvents, liveFilters]
+  );
+
   const sampleEvents = events.filter((event) => visible[event.calendar]);
-  const activeEvents = isLive ? liveEvents : isManager ? managerEvents : sampleEvents;
+
+  // The grid keeps the overlay beside the filtered Encore events; the month
+  // agenda reads the same day without the type filters.
+  const activeEvents = isLive
+    ? [...encoreEvents, ...overlayEvents]
+    : isManager
+      ? managerEvents
+      : sampleEvents;
+
+  const modeEvents = isLive
+    ? [...liveAllEvents, ...overlayEvents]
+    : isManager
+      ? managerEvents
+      : sampleEvents;
+
+  const agendaEvents = eventsOnDay(modeEvents, toDateKey(selectedDate));
 
   const liveStatus = !isLive
     ? "ready"
@@ -179,7 +227,7 @@ export default function CalendarTester() {
           ? "loading"
           : liveLoad === "partial"
             ? "partial"
-            : liveEvents.length === 0
+            : encoreEvents.length === 0
               ? "empty"
               : "ready";
 
@@ -355,6 +403,12 @@ export default function CalendarTester() {
   const itemNoun = isManager ? "task" : "event";
   const readOnlyGrid = mode !== "sample";
 
+  const agendaEmptyHint = isManager
+    ? "Nothing on the selected managers' schedules for this day."
+    : isLive
+      ? "No Encore events on this day."
+      : "No sample events on this day.";
+
   const sidebar = (
     <TesterSidebar
       mode={mode}
@@ -375,6 +429,9 @@ export default function CalendarTester() {
       onManagerChange={setManagerFilter}
       federalHolidays={federalHolidays}
       onToggleFederalHolidays={() => setFederalHolidays((value) => !value)}
+      canOverlayManagerTasks={canSeeManagers}
+      showManagerTasks={showManagerTasks}
+      onToggleManagerTasks={() => setShowManagerTasks((value) => !value)}
     />
   );
 
@@ -442,6 +499,21 @@ export default function CalendarTester() {
                 </p>
               )}
 
+              {overlaysManagers && managerQuery.isError && (
+                <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+                  Manager tasks could not be loaded right now. Your Encore calendar is
+                  unaffected.
+                </p>
+              )}
+
+              {overlaysManagers &&
+                managerQuery.isSuccess &&
+                (managerQuery.data?.rows || []).length === 0 && (
+                  <p className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+                    No manager tasks to show right now.
+                  </p>
+                )}
+
               {isManager && undatedManager.length > 0 && (
                 <ManagerNoDateStrip rows={undatedManager} showOwner={managerFilter === "all"} />
               )}
@@ -466,6 +538,16 @@ export default function CalendarTester() {
                   onOpenEvent={openEvent}
                   onShowDay={(day) => setDayDialog(day)}
                   onKeyNavigate={(delta) => setSelectedDate((prev) => addDays(prev, delta))}
+                  agenda={
+                    <MonthDayAgenda
+                      date={selectedDate}
+                      events={agendaEvents}
+                      itemNoun={itemNoun}
+                      emptyHint={agendaEmptyHint}
+                      readOnly={readOnlyGrid}
+                      onOpenEvent={openEvent}
+                    />
+                  }
                 />
               ) : view === "schedule" ? (
                 <ScheduleView

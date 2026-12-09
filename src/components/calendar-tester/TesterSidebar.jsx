@@ -43,6 +43,9 @@ export default function TesterSidebar({
   onManagerChange,
   federalHolidays = true,
   onToggleFederalHolidays,
+  canOverlayManagerTasks = false,
+  showManagerTasks = false,
+  onToggleManagerTasks,
 }) {
   const isLive = mode === "live";
   const isManager = mode === "managers";
@@ -161,6 +164,27 @@ export default function TesterSidebar({
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {isLive && canOverlayManagerTasks && (
+        <div className="border-t border-slate-200 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Manager tasks
+          </p>
+          <div className="mt-1.5 space-y-0.5">
+            <ToggleRow
+              on={Boolean(showManagerTasks)}
+              accent="#334155"
+              label="Show manager tasks"
+              pressedLabel={`${showManagerTasks ? "Hide" : "Show"} manager tasks`}
+              onClick={onToggleManagerTasks}
+            />
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+            Dated tasks from the manager schedules, all day. Undated ones stay in Manager
+            Schedules.
+          </p>
         </div>
       )}
 
