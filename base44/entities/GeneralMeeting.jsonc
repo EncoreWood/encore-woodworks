@@ -49,6 +49,60 @@
       ],
       "default": "meeting",
       "description": "Whether this calendar entry is a general meeting or a plain event added from the calendar"
+    },
+    "recurrence": {
+      "type": "object",
+      "description": "Optional repeat rule for this calendar entry. Empty means it happens once on its own date. The Calendar expands the rule only while a window is on screen; no copies of the entry are stored and no notice is sent for a repeated date.",
+      "properties": {
+        "freq": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekdays",
+            "weekly",
+            "monthly",
+            "yearly"
+          ],
+          "description": "How often the entry repeats"
+        },
+        "interval": {
+          "type": "number",
+          "description": "Repeat every N periods (1 = every day/week/month/year)"
+        },
+        "weekday": {
+          "type": "number",
+          "description": "Weekday a weekly repeat lands on (0 = Sunday, 6 = Saturday). Defaults to the entry's own weekday."
+        },
+        "month_day": {
+          "type": "number",
+          "description": "Day of the month a monthly repeat lands on (1-31). Months without that day are skipped."
+        },
+        "ends": {
+          "type": "string",
+          "enum": [
+            "never",
+            "on",
+            "after"
+          ],
+          "description": "How the repeat stops: never, on a date, or after a number of occurrences"
+        },
+        "until": {
+          "type": "string",
+          "format": "date",
+          "description": "Last date the repeat may land on (ends = on)"
+        },
+        "count": {
+          "type": "number",
+          "description": "Number of occurrences (ends = after)"
+        }
+      }
+    },
+    "repeat_exceptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Dates (YYYY-MM-DD) skipped from this entry's repeat series. The entry's own date is never removed."
     }
   },
   "required": [

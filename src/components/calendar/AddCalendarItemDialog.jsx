@@ -7,7 +7,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useRef } from "react";
 import { holidaySummary } from "@/lib/holidayRange";
-import { DIALOG_ADD_TYPES } from "./calendarAddTypes";
+import { validateRepeat } from "@/lib/calendarRepeats";
+import { DIALOG_ADD_TYPES, REPEAT_UNAVAILABLE } from "./calendarAddTypes";
+import RepeatField from "./RepeatField";
 
 // Radix selects cannot carry an empty-string item, so "Unassigned" is a sentinel
 // that maps back to the empty MeetingTask.assignee the schema already allows.
@@ -51,9 +53,16 @@ export default function AddCalendarItemDialog({
     onTypeChange?.(next);
   };
 
+  // Only the types whose repeat can be honoured safely offer it, and an
+  // impossible rule blocks Add instead of saving a silent one-off.
+  const repeatError =
+    addType === "event" || addType === "task" || addType === "generalMeeting"
+      ? validateRepeat(formData.recurrence, formData.date).error
+      : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {addType === "event" && "Add Event"}
@@ -138,6 +147,15 @@ export default function AddCalendarItemDialog({
                 </div>
               </div>
               <div><Label>Notes</Label><Textarea value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Details..." /></div>
+              {formData.date && (
+                <RepeatField
+                  idPrefix="add-event-repeat"
+                  anchorDate={formData.date}
+                  value={formData.recurrence || null}
+                  onChange={(next) => setFormData({ ...formData, recurrence: next })}
+                  className="rounded-lg border border-slate-200 p-3"
+                />
+              )}
             </>
           )}
 
@@ -193,6 +211,15 @@ export default function AddCalendarItemDialog({
                 </Select>
                 <p className="mt-1 text-xs text-slate-500">Unassigned tasks still show on the calendar.</p>
               </div>
+              {formData.date && (
+                <RepeatField
+                  idPrefix="add-task-repeat"
+                  anchorDate={formData.date}
+                  value={formData.recurrence || null}
+                  onChange={(next) => setFormData({ ...formData, recurrence: next })}
+                  className="rounded-lg border border-slate-200 p-3"
+                />
+              )}
             </>
           )}
 
@@ -219,6 +246,15 @@ export default function AddCalendarItemDialog({
                 </div>
               </div>
               <div><Label>Notes / Agenda</Label><Textarea value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Agenda or meeting notes..." /></div>
+              {formData.date && (
+                <RepeatField
+                  idPrefix="add-meeting-repeat"
+                  anchorDate={formData.date}
+                  value={formData.recurrence || null}
+                  onChange={(next) => setFormData({ ...formData, recurrence: next })}
+                  className="rounded-lg border border-slate-200 p-3"
+                />
+              )}
             </>
           )}
 
@@ -315,6 +351,13 @@ export default function AddCalendarItemDialog({
             </>
           )}
 
+          {REPEAT_UNAVAILABLE[addType] && (
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-snug text-slate-500">
+              <span className="font-semibold text-slate-600">No repeat for this type.</span>{" "}
+              {REPEAT_UNAVAILABLE[addType]}
+            </p>
+          )}
+
           <div className="flex gap-2 justify-end">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button onClick={onSubmit} disabled={
@@ -326,7 +369,8 @@ export default function AddCalendarItemDialog({
               (addType === "vacation" && (!formData.employee_id || !formData.start_date || !formData.end_date)) ||
               (addType === "holiday" && !formData.name) ||
               (addType === "generalMeeting" && !formData.title) ||
-              (addType === "install" && !formData.project_id)
+              (addType === "install" && !formData.project_id) ||
+              !!repeatError
               }>Add</Button>
           </div>
         </div>
