@@ -37,6 +37,7 @@ import { matchesFilters } from "@/components/calendar/calendarFilters";
 import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
+import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
 import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
 import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
@@ -82,6 +83,7 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
   const [showManagerTaskDialog, setShowManagerTaskDialog] = useState(false);
   const [managerDay, setManagerDay] = useState(null);
   const [addType, setAddType] = useState(null);
@@ -221,6 +223,42 @@ export default function CalendarPage() {
     mutationFn: (id) => base44.entities.GeneralMeeting.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["generalMeetings"] })
   });
+
+  // Events, meetings and holidays are edited in place from the day list.
+  const handleSaveCalendarItem = async (item, form) => {
+    if (item.kind === "holiday") {
+      const isPaid = form.is_paid !== false;
+      await base44.entities.CompanyHoliday.update(item.raw.id, {
+        name: form.name.trim(),
+        date: form.date,
+        is_paid: isPaid,
+        paid_hours: isPaid ? parseFloat(form.paid_hours) || 0 : 0,
+        notes: form.notes || "",
+      });
+      queryClient.invalidateQueries({ queryKey: ["companyHolidays"] });
+    } else {
+      await base44.entities.GeneralMeeting.update(item.raw.id, {
+        title: form.title.trim(),
+        date: form.date,
+        time: form.time || "",
+        description: form.description || "",
+        ...(item.raw.kind === "event" ? {} : { location: form.location || "" }),
+      });
+      queryClient.invalidateQueries({ queryKey: ["generalMeetings"] });
+    }
+    setEditingItem(null);
+  };
+
+  const handleDeleteCalendarItem = (item) => {
+    if (item.kind === "holiday") {
+      base44.entities.CompanyHoliday.delete(item.raw.id).then(() =>
+        queryClient.invalidateQueries({ queryKey: ["companyHolidays"] })
+      );
+    } else {
+      deleteGeneralMeetingMutation.mutate(item.raw.id);
+    }
+    setEditingItem(null);
+  };
 
   const createCleaningScheduleMutation = useMutation({
     mutationFn: (data) => base44.entities.CleaningSchedule.create(data),
@@ -913,7 +951,8 @@ export default function CalendarPage() {
       setEditingSchedule({ ...cs, _subSlot: slot });
       setShowCleaningManager(true);
     },
-    deleteMeeting: (id) => deleteGeneralMeetingMutation.mutate(id),
+    editItem: (ev) => setEditingItem(ev),
+    deleteItem: handleDeleteCalendarItem,
   };
 
   const renderSelectedDay = () => {
@@ -1053,6 +1092,13 @@ export default function CalendarPage() {
         employees={employees}
         projects={projects}
         contacts={contacts}
+      />
+
+      <EditCalendarItemDialog
+        item={editingItem}
+        onOpenChange={(open) => { if (!open) setEditingItem(null); }}
+        onSave={handleSaveCalendarItem}
+        onDelete={handleDeleteCalendarItem}
       />
 
       <ManagerTaskDialog

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, Pencil, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toneFor } from "./calendarTones";
 
@@ -86,16 +86,28 @@ function RowActions({ ev, actions }) {
       </div>
     );
   }
-  if (ev.kind === "generalMeeting") {
+  if (ev.kind === "generalMeeting" || ev.kind === "holiday") {
     return (
-      <button
-        type="button"
-        onClick={() => actions.deleteMeeting(ev.raw.id)}
-        aria-label={`Delete ${ev.title}`}
-        className="mt-0.5 flex-shrink-0 rounded p-1 text-rose-300 hover:text-red-500"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
+      <div className="flex flex-shrink-0 items-center">
+        <button
+          type="button"
+          onClick={() => actions.editItem(ev)}
+          aria-label={`Edit ${ev.title}`}
+          title="Edit"
+          className="mt-0.5 rounded p-1 text-slate-300 hover:text-slate-700"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => actions.deleteItem(ev)}
+          aria-label={`Delete ${ev.title}`}
+          title="Delete"
+          className="mt-0.5 rounded p-1 text-rose-300 hover:text-red-500"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
     );
   }
   return null;

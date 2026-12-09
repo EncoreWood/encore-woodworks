@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+// Edit an event / general meeting / holiday straight from the calendar day list.
+// Same fields the Add dialog writes; the record type never changes.
+export default function EditCalendarItemDialog({ item, onOpenChange, onSave, onDelete }) {
+  const [form, setForm] = useState({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!item) return;
+    const r = item.record || {};
+    setConfirmDelete(false);
+    setForm(
+      item.kind === "holiday"
+        ? {
+            name: r.name || "",
+            date: r.date || "",
+            is_paid: r.is_paid !== false,
+            paid_hours: r.paid_hours ?? 10,
+            notes: r.notes || "",
+          }
+        : {
+            title: r.title || "",
+            date: r.date || "",
+            time: r.time || "",
+            location: r.location || "",
+            description: r.description || "",
+          }
+    );
+  }, [item]);
+
+  if (!item) return null;
+
+  const record = item.record || {};
+  const isHoliday = item.kind === "holiday";
+  const isEvent = record.kind === "event";
+  const valid = isHoliday ? !!form.name?.trim() && !!form.date : !!form.title?.trim() && !!form.date;
+
+  return (
+    <Dialog open={!!item} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{isHoliday ? "Edit Holiday" : isEvent ? "Edit Event" : "Edit Meeting"}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          {isHoliday ? (
+            <>
+              <div>
+                <Label>Holiday Name *</Label>
+                <Input value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Date *</Label>
+                <Input type="date" value={form.date || ""} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="holiday-paid"
+                  checked={form.is_paid !== false}
+                  onCheckedChange={(v) => setForm({ ...form, is_paid: !!v })}
+                />
+                <Label htmlFor="holiday-paid" className="cursor-pointer font-normal">Paid holiday (shop closed)</Label>
+              </div>
+              {form.is_paid !== false && (
+                <div>
+                  <Label>Paid hours</Label>
+                  <Input
+                    type="number"
+                    step="0.5"
+                    value={form.paid_hours ?? 10}
+                    onChange={(e) => setForm({ ...form, paid_hours: e.target.value })}
+                  />
+                </div>
+              )}
+              <div>
+                <Label>Notes</Label>
+                <Textarea value={form.notes || ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <Label>Title *</Label>
+                <Input value={form.title || ""} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </div>
+              <div>
+                <Label>Date *</Label>
+                <Input type="date" value={form.date || ""} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              </div>
+              <div>
+                <Label>Time</Label>
+                <Input type="time" value={form.time || ""} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+              </div>
+              {!isEvent && (
+                <div>
+                  <Label>Location</Label>
+                  <Input value={form.location || ""} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+                </div>
+              )}
+              <div>
+                <Label>{isEvent ? "Notes" : "Notes / Agenda"}</Label>
+                <Textarea value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </div>
+            </>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <Button
+              variant="outline"
+              className="text-red-600 hover:text-red-700"
+              onClick={() => (confirmDelete ? onDelete(item) : setConfirmDelete(true))}
+            >
+              {confirmDelete ? "Confirm delete" : "Delete"}
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button disabled={!valid} onClick={() => onSave(item, form)}>Save</Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
