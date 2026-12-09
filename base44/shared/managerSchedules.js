@@ -56,9 +56,11 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
 
   const add = (row) => {
     // The same piece of work can exist as a Task and as a calendar entry.
-    const fingerprint = `${norm(row.owner_name)}|${row.date}|${norm(row.title)}`;
-    if (seen.has(fingerprint)) return;
-    seen.add(fingerprint);
+    if (row.date) {
+      const fingerprint = `${norm(row.owner_name)}|${row.date}|${norm(row.title)}`;
+      if (seen.has(fingerprint)) return;
+      seen.add(fingerprint);
+    }
     rows.push(row);
   };
 
@@ -67,20 +69,23 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
       byEmail.get(norm(task.assigned_to_email)) || byName.get(norm(task.assigned_to)) || null;
     if (!owner) return; // not on a manager's own calendar
     if (task.status === "completed") return; // nothing left to schedule
+    // A task does not need a date: undated ones come through with an empty date
+    // so the task list can show them until someone drops them on a day.
     const date = isoDay(task.due_date);
-    if (!isIsoDay(date)) return; // undated tasks cannot sit on a day
+    const undated = !isIsoDay(date);
     add({
       key: `task-${task.id}`,
       kind: "task",
       id: task.id,
-      date,
+      date: undated ? "" : date,
+      undated,
       owner_name: owner.name,
       owner_email: owner.email,
       title: (task.title || "Task").trim(),
       detail: [task.project_name, task.priority ? `${task.priority} priority` : null]
         .filter(Boolean)
         .join(" · "),
-      overdue: !!today && date < today,
+      overdue: !undated && !!today && date < today,
     });
   });
 
@@ -95,6 +100,7 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
       kind: "meeting_task",
       id: entry.id,
       date,
+      undated: false,
       owner_name: owner.name,
       owner_email: owner.email,
       title: (entry.task || "Calendar entry").trim(),
@@ -103,10 +109,14 @@ export function buildManagerSchedule({ managers = [], tasks = [], meetingTasks =
     });
   });
 
-  return rows.sort(
-    (a, b) =>
+  // Dated rows first (oldest to newest), then the undated ones waiting for a day.
+  return rows.sort((a, b) => {
+    if (!a.date && b.date) return 1;
+    if (a.date && !b.date) return -1;
+    return (
       a.date.localeCompare(b.date) ||
       a.owner_name.localeCompare(b.owner_name) ||
       a.title.localeCompare(b.title)
-  );
+    );
+  });
 }

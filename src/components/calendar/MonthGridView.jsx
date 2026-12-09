@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { format, addDays, startOfWeek, startOfMonth, endOfMonth, endOfWeek } from "date-fns";
 import { EVENT_LABEL, toneFor } from "./calendarTones";
 
@@ -31,7 +32,8 @@ const summarize = (events) => {
     .join(", ");
 };
 
-function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTitles, cellClass, onSelect }) {
+function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTitles, cellClass, onSelect, onDrop }) {
+  const [dragOver, setDragOver] = useState(false);
   const shown = compact ? [] : events.slice(0, maxTitles);
   const hidden = events.length - shown.length;
   const summary = events.length ? summarize(events) : "no events";
@@ -48,7 +50,27 @@ function DayCell({ date, events, isOutside, isToday, isSelected, compact, maxTit
   return (
     <td
       onClick={() => onSelect(date)}
-      className={`cursor-pointer border border-slate-200 align-top p-0 ${bg} ${isOutside ? "opacity-50" : ""}`}
+      onDragOver={
+        onDrop
+          ? (e) => {
+              e.preventDefault();
+              if (!dragOver) setDragOver(true);
+            }
+          : undefined
+      }
+      onDragLeave={onDrop ? () => setDragOver(false) : undefined}
+      onDrop={
+        onDrop
+          ? (e) => {
+              e.preventDefault();
+              setDragOver(false);
+              onDrop(format(date, "yyyy-MM-dd"));
+            }
+          : undefined
+      }
+      className={`cursor-pointer border border-slate-200 align-top p-0 ${bg} ${isOutside ? "opacity-50" : ""} ${
+        dragOver ? "ring-2 ring-inset ring-amber-600" : ""
+      }`}
     >
       <div className={`flex flex-col ${cellClass}`}>
         <div className="flex items-center justify-between gap-1 px-1 pt-0.5">
@@ -130,6 +152,8 @@ function GridHead({ compact }) {
   );
 }
 
+// onDropOnDay is optional: only the Manager Schedules tab passes it, so a task
+// can be dragged onto a day there. The plain Calendar keeps its cells as they were.
 export default function MonthGridView({
   months,
   selectedDate,
@@ -139,6 +163,7 @@ export default function MonthGridView({
   compact = false,
   maxTitles = 3,
   cellClass = "h-[104px]",
+  onDropOnDay,
 }) {
   return (
     <div className="space-y-5">
@@ -164,6 +189,7 @@ export default function MonthGridView({
                       maxTitles={maxTitles}
                       cellClass={cellClass}
                       onSelect={onSelectDate}
+                      onDrop={onDropOnDay}
                     />
                   ))}
                 </tr>
@@ -186,6 +212,7 @@ export function WeekGridView({
   compact = false,
   maxTitles = 5,
   cellClass = "min-h-[150px]",
+  onDropOnDay,
 }) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   return (
@@ -205,6 +232,7 @@ export function WeekGridView({
               maxTitles={maxTitles}
               cellClass={cellClass}
               onSelect={onSelectDate}
+              onDrop={onDropOnDay}
             />
           ))}
         </tr>

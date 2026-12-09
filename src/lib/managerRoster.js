@@ -14,6 +14,25 @@ export function canViewManagerSchedules(user, employees = []) {
   return isManagerEmployee(findMyEmployee(employees, user.email));
 }
 
+// The current managers as { id, name, email }, for the owner picker an admin
+// uses when assigning a task to another manager. Mirrors managerRoster() in
+// base44/shared/managerSchedules.js, which builds the same list server-side.
+export function managerRoster(employees = []) {
+  return (employees || [])
+    .filter(isManagerEmployee)
+    .map((employee) => {
+      const emails = [employee.email, employee.user_email]
+        .filter(Boolean)
+        .map((email) => email.trim().toLowerCase());
+      return {
+        id: employee.id,
+        name: (employee.full_name || "").trim(),
+        email: emails[0] || "",
+      };
+    })
+    .filter((manager) => manager.name);
+}
+
 // The signed-in manager's own identity, resolved from their Employee card by
 // account email (never by job-title text). Null when the caller is not a
 // manager, so "add to my schedule" is only offered to a real owner.

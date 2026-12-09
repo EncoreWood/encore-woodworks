@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListChecks, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import useViewportTier from "@/hooks/useViewportTier";
+import { base44 } from "@/api/base44Client";
 import MonthGridView, { WeekGridView } from "./MonthGridView";
 import ManagerScheduleAgenda from "./ManagerScheduleAgenda";
 import ManagerScheduleDayList from "./ManagerScheduleDayList";
 import ManagerScheduleFilter from "./ManagerScheduleFilter";
+import ManagerTaskSidebar from "./ManagerTaskSidebar";
 import { useManagerSchedules } from "./useManagerSchedules";
 
 const VIEWS = [
@@ -21,18 +24,23 @@ const dayKey = (date) => format(date, "yyyy-MM-dd");
 const firstName = (name) => (name || "").split(" ")[0];
 
 /**
- * Manager Schedules — a read-only roll-up of what is already on each current
- * manager's own in-app calendar (dated calendar entries + tasks with a due date).
- * Nothing here is copied or entered twice: rows point at the source records, and
- * the Calendar tab's existing + Add is how they get created.
+ * Manager Schedules — the roll-up of what is on each current manager's own
+ * schedule, plus the task list behind it. Tasks do not need a date: they wait in
+ * the list until one is dropped onto a day (or typed in), and an admin can put a
+ * task on another manager's schedule. Nothing here is copied or entered twice:
+ * every row points at the real Task or calendar entry.
  */
-export default function ManagerSchedulesTab({ onSelectDay }) {
+export default function ManagerSchedulesTab({ onSelectDay, onAddTask, managerName, canManageAll = false }) {
   const tier = useViewportTier();
   const isPhone = tier === "narrow";
   const [view, setView] = useState(isPhone ? "agenda" : "month");
   const [anchor, setAnchor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [manager, setManager] = useState("all");
+  const [dragRow, setDragRow] = useState(null);
+  const [showTasksPanel, setShowTasksPanel] = useState(false);
+  const [moveError, setMoveError] = useState("");
+  const queryClient = useQueryClient();
 
   const { data, isLoading, isFetching, isError, error, refetch } = useManagerSchedules();
 
@@ -41,9 +49,46 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
     onSelectDay?.(selectedDate);
   }, [selectedDate, onSelectDay]);
 
+  // Giving a task a date, whether by dragging it onto a day or typing one in.
+  const moveTask = useMutation({
+    mutationFn: ({ row, date }) =>
+      row.kind === "meeting_task"
+        ? base44.entities.MeetingTask.update(row.id, { date })
+        : base44.entities.Task.update(row.id, { due_date: date }),
+    onSuccess: (_result, { date }) => {
+      setMoveError("");
+      queryClient.invalidateQueries({ queryKey: ["managerSchedules"] });
+      queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      setSelectedDate(parseDate(date));
+    },
+    onError: (err) => {
+      setMoveError(err?.message || "That task could not be moved. Try again.");
+    },
+  });
+
+  // A manager reschedules their own tasks; an admin can reschedule anyone's.
+  const canEditRow = (row) =>
+    canManageAll || !managerName || row.owner_name === managerName;
+
+  const moveToDay = (row, date) => {
+    if (!row || !date || !canEditRow(row)) return;
+    moveTask.mutate({ row, date });
+  };
+
   const today = data?.today ? parseDate(data.today) : new Date();
   const allRows = data?.rows || [];
   const rows = manager === "all" ? allRows : allRows.filter((row) => row.owner_name === manager);
+  // The list holds every open task for one owner: dated ones can be rescheduled,
+  // undated ones are waiting for their first date.
+  const sidebarRows =
+    manager !== "all"
+      ? rows
+      : managerName
+        ? allRows.filter((row) => row.owner_name === managerName)
+        : allRows;
+  const sidebarLabel = manager !== "all" ? manager : managerName || "All managers";
+  const showSidebarOwner = manager === "all" && !managerName;
 
   const rowsForDay = (date) => rows.filter((row) => row.date === dayKey(date));
 
@@ -63,7 +108,9 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
     .filter((day) => day.rows.length > 0);
   // Compare day keys, not Date objects: the anchor carries a time of day.
   const overdueRows =
-    dayKey(anchor) <= dayKey(today) ? rows.filter((row) => row.date < dayKey(today)) : [];
+    dayKey(anchor) <= dayKey(today)
+      ? rows.filter((row) => row.date && row.date < dayKey(today))
+      : [];
 
   const moveRange = (direction) => {
     const next =
@@ -90,6 +137,24 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
         : `${format(anchor, "MMM d")} – ${format(addDays(anchor, AGENDA_SPAN_DAYS - 1), "MMM d, yyyy")}`;
 
   const status = error?.response?.status;
+
+  const handleDropOnDay = (date) => {
+    moveToDay(dragRow, date);
+    setDragRow(null);
+  };
+
+  const taskSidebar = (
+    <ManagerTaskSidebar
+      rows={sidebarRows}
+      ownerLabel={sidebarLabel}
+      showOwner={showSidebarOwner}
+      onMove={moveToDay}
+      onDragStartRow={setDragRow}
+      onDragEndRow={() => setDragRow(null)}
+      onAddTask={onAddTask}
+      canEditRow={canEditRow}
+    />
+  );
 
   const renderBody = () => {
     if (isLoading) {
@@ -127,14 +192,7 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
     if (allRows.length === 0) {
       return (
         <p className="px-4 py-16 text-center text-sm italic text-slate-400">
-          Nothing dated on the managers' calendars right now.
-        </p>
-      );
-    }
-    if (rows.length === 0) {
-      return (
-        <p className="px-4 py-16 text-center text-sm italic text-slate-400">
-          {manager === "all" ? "No manager items in this view." : `${manager} has nothing scheduled in this view.`}
+          Nothing on the managers' schedules right now.
         </p>
       );
     }
@@ -155,6 +213,7 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
             compact={isPhone}
             maxTitles={isPhone ? 1 : 5}
             cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
+            onDropOnDay={handleDropOnDay}
           />
         ) : (
           <MonthGridView
@@ -166,6 +225,7 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
             compact={isPhone}
             maxTitles={isPhone ? 1 : 4}
             cellClass={isPhone ? "min-h-[110px]" : "min-h-[150px]"}
+            onDropOnDay={handleDropOnDay}
           />
         )}
         <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white">
@@ -211,6 +271,19 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
           <h2 className="min-w-0 text-sm font-semibold text-slate-900 sm:text-base">{heading}</h2>
 
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {tier !== "desktop" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 text-xs sm:h-9"
+                aria-pressed={showTasksPanel}
+                onClick={() => setShowTasksPanel((open) => !open)}
+              >
+                <ListChecks className="mr-1 h-3.5 w-3.5" />
+                Tasks ({sidebarRows.length})
+              </Button>
+            )}
+
             <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
               {VIEWS.map((option) => (
                 <button
@@ -248,11 +321,28 @@ export default function ManagerSchedulesTab({ onSelectDay }) {
         </div>
 
         <p className="mt-1.5 text-[11px] text-slate-500">
-          Each manager's own dated tasks. Add one to your own schedule with Add → Add Task to My Schedule.
+          Each manager's own tasks, dated or not. Drag a task onto a day to schedule it, or add one
+          from the Add menu.
         </p>
+        {moveError && <p className="mt-1 text-[11px] font-semibold text-red-600">{moveError}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">{renderBody()}</div>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {tier === "desktop" && (
+          <aside className="flex w-72 flex-shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
+            {taskSidebar}
+          </aside>
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {tier !== "desktop" && showTasksPanel && (
+            <div className="max-h-64 flex-shrink-0 overflow-hidden border-b border-slate-200 bg-white">
+              {taskSidebar}
+            </div>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto">{renderBody()}</div>
+        </div>
+      </div>
     </div>
   );
 }

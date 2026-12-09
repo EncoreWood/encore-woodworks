@@ -38,7 +38,7 @@ import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
 import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
-import { canViewManagerSchedules, myManagerIdentity } from "@/lib/managerRoster";
+import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
 import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
@@ -139,6 +139,10 @@ export default function CalendarPage() {
   const canSeeManagerSchedules = canViewManagerSchedules(currentUser, employees);
   // The signed-in manager's own card, so "Add Task to My Schedule" always has a real owner.
   const managerSelf = myManagerIdentity(currentUser, employees);
+  // Admins can put a task on another manager's schedule, so the roster decides
+  // both the owner picker and whether the add action is offered at all.
+  const managerList = managerRoster(employees);
+  const canAddManagerTask = !!managerSelf || (currentUser?.role === "admin" && managerList.length > 0);
 
   const [showCleaningManager, setShowCleaningManager] = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false);
@@ -868,7 +872,8 @@ export default function CalendarPage() {
             section={section}
             onSection={setSection}
             canSeeManagers={canSeeManagerSchedules}
-            canAddManagerTask={!!managerSelf}
+            canAddManagerTask={canAddManagerTask}
+            canAssignManagerTask={currentUser?.role === "admin" && managerList.length > 0}
             onAddManagerTask={() => setShowManagerTaskDialog(true)}
             heading={heading}
             view={view}
@@ -946,7 +951,12 @@ export default function CalendarPage() {
               )}
             </div>
           ) : section === "managers" ? (
-            <ManagerSchedulesTab onSelectDay={setManagerDay} />
+            <ManagerSchedulesTab
+              onSelectDay={setManagerDay}
+              onAddTask={canAddManagerTask ? () => setShowManagerTaskDialog(true) : undefined}
+              managerName={managerSelf?.name || null}
+              canManageAll={currentUser?.role === "admin"}
+            />
           ) : (
             <RelatedScheduleSection section={section} onBack={() => setSection("calendar")} />
           )}
@@ -968,6 +978,9 @@ export default function CalendarPage() {
         onOpenChange={setShowManagerTaskDialog}
         owner={managerSelf}
         defaultDate={managerDay || selectedDate}
+        managers={managerList}
+        canAssign={currentUser?.role === "admin"}
+        currentUser={currentUser}
       />
 
       <ProjectForm
