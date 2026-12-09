@@ -47,7 +47,27 @@ export default function AddCalendarItemDialog({
               <div><Label>Title *</Label><Input value={formData.title || ""} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Event title" /></div>
               <div><Label>Time</Label><Input type="time" value={formData.time || ""} onChange={(e) => setFormData({ ...formData, time: e.target.value })} /></div>
               <div>
-                <Label>Invite</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Invite</Label>
+                  {(() => {
+                    const list = employees.filter(emp => !emp.archived && (emp.user_email || emp.email));
+                    const allSelected = list.length > 0 && list.every(emp => (formData.invitees || []).some(i => i.email === (emp.user_email || emp.email)));
+                    return (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-violet-600 hover:text-violet-700"
+                        onClick={() => setFormData({
+                          ...formData,
+                          invitees: allSelected ? [] : list.map(emp => ({ name: emp.full_name, email: emp.user_email || emp.email })),
+                        })}
+                      >
+                        {allSelected ? "Clear all" : "Invite all"}
+                      </Button>
+                    );
+                  })()}
+                </div>
                 <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50 max-h-40 overflow-y-auto">
                   {employees.filter(emp => !emp.archived && (emp.user_email || emp.email)).map(emp => {
                     const email = emp.user_email || emp.email;
