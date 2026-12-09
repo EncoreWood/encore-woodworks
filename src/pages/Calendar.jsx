@@ -155,6 +155,7 @@ export default function CalendarPage() {
       );
       return page.items || [];
     },
+    staleTime: 60_000,
   });
 
   // One row per job, carrying the rooms that job has on the board so the entry
