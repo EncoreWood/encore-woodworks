@@ -484,14 +484,15 @@ export function buildEncoreDayEvents(date, sources, user) {
 
     const results = [];
     const weekStart = new Date(`${weekMonday}T00:00:00`);
+    const offsetFor = (dayName) => DAY_NAME_TO_OFFSET[dayName] || 0;
     if (virtual.day1_of_week) {
       const day1 = new Date(weekStart);
-      day1.setDate(weekStart.getDate() + (DAY_NAME_TO_OFFSET[virtual.day1_of_week] - 1));
+      day1.setDate(weekStart.getDate() + (offsetFor(virtual.day1_of_week) - 1));
       if (format(day1, "yyyy-MM-dd") === dateStr) results.push({ cs: virtual, slot: "day1" });
     }
     if (virtual.day2_of_week) {
       const day2 = new Date(weekStart);
-      day2.setDate(weekStart.getDate() + (DAY_NAME_TO_OFFSET[virtual.day2_of_week] - 1));
+      day2.setDate(weekStart.getDate() + (offsetFor(virtual.day2_of_week) - 1));
       if (format(day2, "yyyy-MM-dd") === dateStr) results.push({ cs: virtual, slot: "day2" });
     }
     return results;
