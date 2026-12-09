@@ -6,9 +6,10 @@ import { base44 } from "@/api/base44Client";
  * checked server-side. Invalidated whenever a task or calendar entry changes,
  * so a manager adding to their own calendar shows up here without a reload.
  */
-export function useManagerSchedules() {
+export function useManagerSchedules({ enabled = true } = {}) {
   return useQuery({
     queryKey: ["managerSchedules"],
+    enabled,
     queryFn: async () => {
       const response = await base44.functions.invoke("getManagerSchedules", {});
       return response.data;
