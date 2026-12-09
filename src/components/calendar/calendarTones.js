@@ -17,6 +17,8 @@ export const EVENT_TONE = {
   birthday: { dot: "bg-pink-400" },
   holiday: { dot: "bg-emerald-600" },
   presenter: { dot: "bg-blue-600" },
+  // A job with cards on the production board, shown on today's cell.
+  workingOn: { dot: "bg-amber-700" },
   // Manager Schedules roll-up: a manager's own dated task (both record types are tasks).
   managerTask: { dot: "bg-indigo-500" },
 };
@@ -42,11 +44,13 @@ export const EVENT_LABEL = {
   holiday: "holiday",
   presenter: "presenter",
   managerTask: "manager task",
+  workingOn: "job in production",
 };
 
 export const EVENT_LEGEND = [
   { label: "Overdue", dot: EVENT_TONE.overdue.dot },
   { label: "Project", dot: EVENT_TONE.project.dot },
+  { label: "Working on", dot: EVENT_TONE.workingOn.dot },
   { label: "Install", dot: EVENT_TONE.install.dot },
   { label: "Delivery", dot: EVENT_TONE.delivery.dot },
   { label: "Timeline phase", dot: EVENT_TONE.timeline.dot },

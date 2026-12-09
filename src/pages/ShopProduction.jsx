@@ -108,6 +108,9 @@ export default function ShopProduction() {
     return () => window.removeEventListener("encore:open-end-of-day", openReview);
   }, []);
   const [scrollToProjectId, setScrollToProjectId] = useState(null);
+  // Room info to open once projects load — set when the calendar's "Working on" job
+  // links here with ?project_id=…&room=…
+  const [pendingRoom, setPendingRoom] = useState(null);
   const [pickupFromHighlight, setPickupFromHighlight] = useState(null);
   const [focusStage, setFocusStage] = useState(null); // stage id when viewing a single stage
   const isMobile = useIsMobile();
@@ -146,6 +149,8 @@ export default function ShopProduction() {
     if (tab) setActiveTab(tab);
     const pid = params.get("project_id");
     if (pid) setScrollToProjectId(pid);
+    const room = params.get("room");
+    if (pid && room) setPendingRoom({ projectId: pid, roomName: room });
   }, []);
 
   // Pause background polling when any modal/form is open — prevents refresh interrupting edits
@@ -202,6 +207,14 @@ export default function ShopProduction() {
     staleTime: 30_000,
     refetchInterval: anyModalOpen ? false : 60_000,
   });
+
+  // Opened from the calendar: show that job's room info as soon as its project is known.
+  useEffect(() => {
+    if (!pendingRoom || projects.length === 0) return;
+    const proj = projects.find((p) => p.id === pendingRoom.projectId);
+    if (proj) setRoomWorkspace({ project: proj, roomName: pendingRoom.roomName });
+    setPendingRoom(null);
+  }, [pendingRoom, projects]);
 
   // A burst of card events must not fire a points recalculation each time: that alone
   // can exhaust the app's entity-read budget and stall the whole board.

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Pencil, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toneFor } from "./calendarTones";
+import WorkingOnRow from "./WorkingOnRow";
 
 function TimeLabel({ ev }) {
   return (
@@ -123,6 +124,18 @@ export default function DayEventsList({ events, actions }) {
   return (
     <ul className="divide-y divide-slate-100">
       {events.map((ev) => {
+        // A job in production: the name itself opens the board / room info menu.
+        if (ev.kind === "workingOn") {
+          return (
+            <li key={ev.key} className="flex gap-2 px-3 py-2.5">
+              <TimeLabel ev={ev} />
+              <div className="min-w-0 flex-1">
+                <WorkingOnRow ev={ev} />
+              </div>
+            </li>
+          );
+        }
+
         const inner = (
           <>
             <TimeLabel ev={ev} />

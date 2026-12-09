@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -139,6 +139,44 @@ export default function CalendarPage() {
   const { data: generalMeetings = [] } = useQuery({ queryKey: ["generalMeetings"], queryFn: () => base44.entities.GeneralMeeting.list("date", 500) });
   const { data: companyHolidays = [] } = useQuery({ queryKey: ["companyHolidays"], queryFn: () => base44.entities.CompanyHoliday.list("date", 500) });
   const { data: timelineEvents = [] } = useQuery({ queryKey: ["timelineEvents"], queryFn: () => base44.entities.TimelineEvent.list("sort_order", 500) });
+
+  // Cards sitting on the production board (not complete, not held, not merged and
+  // not Job Info cards) decide which jobs the shop is working on right now.
+  const { data: productionItems = [] } = useQuery({
+    queryKey: ["calendarProductionItems"],
+    queryFn: async () => {
+      const page = await base44.entities.ProductionItem.filter(
+        {
+          stage: { $in: ["cut", "face_frame", "spray", "build"] },
+          is_merged: { $ne: true },
+          is_job_info: { $ne: true },
+        },
+        { limit: 500 }
+      );
+      return page.items || [];
+    },
+  });
+
+  // One row per job, carrying the rooms that job has on the board so the entry
+  // can open that job's room info.
+  const productionJobs = useMemo(() => {
+    const byJob = new Map();
+    productionItems.forEach((item) => {
+      const id = item.project_id || item.project_name;
+      if (!id) return;
+      if (!byJob.has(id)) {
+        byJob.set(id, {
+          key: id,
+          project_id: item.project_id || null,
+          project_name: item.project_name || "Job",
+          rooms: [],
+        });
+      }
+      const job = byJob.get(id);
+      if (item.room_name && !job.rooms.includes(item.room_name)) job.rooms.push(item.room_name);
+    });
+    return [...byJob.values()].sort((a, b) => a.project_name.localeCompare(b.project_name));
+  }, [productionItems]);
 
   const [currentUser, setCurrentUser] = useState(null);
   useEffect(() => { base44.auth.me().then(setCurrentUser); }, []);
@@ -705,6 +743,22 @@ export default function CalendarPage() {
         raw: project,
       });
     });
+
+    // What the shop is working on: every job with cards on the production board,
+    // shown on today's cell. Clicking the job offers the board or its room info.
+    if (isSameDay(date, TODAY)) {
+      productionJobs.forEach((job) => {
+        out.push({
+          key: `working-${job.key}`,
+          kind: "workingOn",
+          filterKeys: ["projects"],
+          category: "Working on",
+          title: job.project_name,
+          details: [job.rooms.length ? `Room${job.rooms.length > 1 ? "s" : ""}: ${job.rooms.join(", ")}` : null],
+          workingOn: job,
+        });
+      });
+    }
 
     getTimelineEventsForDate(date).forEach((ev) => {
       const project = projects.find((p) => p.id === ev.project_id);
