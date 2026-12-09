@@ -47,6 +47,8 @@ import ManagerSchedulesTab from "../components/calendar/ManagerSchedulesTab";
 import { useManagerSchedules } from "../components/calendar/useManagerSchedules";
 import ManagerTaskDialog from "../components/calendar/ManagerTaskDialog";
 import AddCalendarItemDialog from "../components/calendar/AddCalendarItemDialog";
+import RequestTimeOffDialog from "../components/calendar/RequestTimeOffDialog";
+import { findMyEmployee } from "@/lib/findMyEmployee";
 import EditCalendarItemDialog from "../components/calendar/EditCalendarItemDialog";
 import RelatedScheduleSection from "../components/calendar/RelatedScheduleSection";
 import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
@@ -142,6 +144,7 @@ export default function CalendarPage() {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [newTask, setNewTask] = useState("");
+  const [showRequestTimeOff, setShowRequestTimeOff] = useState(false);
   const [showGoogleDialog, setShowGoogleDialog] = useState(false);
   const [googleDetail, setGoogleDetail] = useState(null);
   // Multi-select event-type filters. An empty set shows everything, which is the
@@ -211,6 +214,8 @@ export default function CalendarPage() {
   const canSeeManagerSchedules = canViewManagerSchedules(currentUser, employees);
   // The signed-in manager's own card, so "Add Task to My Schedule" always has a real owner.
   const managerSelf = myManagerIdentity(currentUser, employees);
+  // The signed-in person's own employee card, so a time-off request is always for themselves.
+  const myEmployee = findMyEmployee(employees, currentUser?.email);
   // Admins can put a task on another manager's schedule, so the roster decides
   // both the owner picker and whether the add action is offered at all.
   const managerList = managerRoster(employees);
@@ -1345,6 +1350,7 @@ export default function CalendarPage() {
             onNext={() => moveRange(1)}
             onToday={goToday}
             onAdd={handleOpenAdd}
+            onRequestTimeOff={myEmployee ? () => setShowRequestTimeOff(true) : undefined}
             onAddCleaningSchedule={() => {
               setShowGenerateDialog(true);
               setGenWeekStart(selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
@@ -1460,6 +1466,13 @@ export default function CalendarPage() {
         employees={employees}
         projects={projects}
         contacts={contacts}
+      />
+
+      <RequestTimeOffDialog
+        open={showRequestTimeOff}
+        onOpenChange={setShowRequestTimeOff}
+        employee={myEmployee}
+        defaultDate={selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd")}
       />
 
       <EditCalendarItemDialog

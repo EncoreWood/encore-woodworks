@@ -17,6 +17,7 @@ import {
   PanelLeft,
   Plus,
   Sparkles,
+  User,
   X,
 } from "lucide-react";
 import CalendarFiltersMenu from "./CalendarFiltersMenu";
@@ -58,6 +59,7 @@ export default function CalendarHeader({
   onNext,
   onToday,
   onAdd,
+  onRequestTimeOff,
   onAddCleaningSchedule,
   onCleaningSchedule,
   filters,
@@ -170,6 +172,15 @@ export default function CalendarHeader({
                     <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
                       Calendar items
                     </DropdownMenuLabel>
+                  </>
+                )}
+                {onRequestTimeOff && (
+                  <>
+                    <DropdownMenuItem onClick={onRequestTimeOff} className="text-xs">
+                      <User className="mr-2 h-4 w-4 text-amber-600" />
+                      Request Time Off
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                   </>
                 )}
                 {ADD_ITEMS.map(({ type, label, Icon }) => (
