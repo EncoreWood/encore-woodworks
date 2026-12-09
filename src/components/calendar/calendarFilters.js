@@ -10,6 +10,7 @@ export const CALENDAR_FILTERS = [
   { id: "cleaning", label: "Cleaning" },
   { id: "vacations", label: "Time off" },
   { id: "birthdays", label: "Birthdays" },
+  { id: "holidays", label: "Holidays" },
 ];
 
 export const filterLabel = (id) => CALENDAR_FILTERS.find((f) => f.id === id)?.label || id;

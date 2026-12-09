@@ -129,6 +129,7 @@ export default function CalendarPage() {
   const { data: deliveryAppointments = [] } = useQuery({ queryKey: ["DeliveryAppointment"], queryFn: () => base44.entities.DeliveryAppointment.list("date", 500) });
   const { data: assignedTasks = [] } = useQuery({ queryKey: ["assignmentTasks"], queryFn: () => base44.entities.Task.list("-created_date", 200) });
   const { data: generalMeetings = [] } = useQuery({ queryKey: ["generalMeetings"], queryFn: () => base44.entities.GeneralMeeting.list("date", 500) });
+  const { data: companyHolidays = [] } = useQuery({ queryKey: ["companyHolidays"], queryFn: () => base44.entities.CompanyHoliday.list("date", 500) });
   const { data: timelineEvents = [] } = useQuery({ queryKey: ["timelineEvents"], queryFn: () => base44.entities.TimelineEvent.list("sort_order", 500) });
 
   const [currentUser, setCurrentUser] = useState(null);
@@ -189,6 +190,11 @@ export default function CalendarPage() {
   const createGeneralMeetingMutation = useMutation({
     mutationFn: (data) => base44.entities.GeneralMeeting.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["generalMeetings"] }); setShowAddDialog(false); setFormData({}); }
+  });
+
+  const createHolidayMutation = useMutation({
+    mutationFn: (data) => base44.entities.CompanyHoliday.create(data),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["companyHolidays"] }); setShowAddDialog(false); setFormData({}); }
   });
 
   const deleteGeneralMeetingMutation = useMutation({
@@ -364,6 +370,15 @@ export default function CalendarPage() {
       createVacationMutation.mutate({ employee_id: formData.employee_id, employee_name: employee?.full_name || "", start_date: formData.start_date, end_date: formData.end_date, status: "approved", notes: formData.notes || undefined });
     } else if (addType === "event" && formData.title && formData.date) {
       createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, kind: "event" });
+    } else if (addType === "holiday" && formData.name && formData.date) {
+      const isPaid = formData.is_paid !== false;
+      createHolidayMutation.mutate({
+        name: formData.name.trim(),
+        date: formData.date,
+        is_paid: isPaid,
+        paid_hours: isPaid ? (parseFloat(formData.paid_hours) || 10) : 0,
+        notes: formData.notes || undefined,
+      });
     } else if (addType === "generalMeeting" && formData.title && formData.date) {
       createGeneralMeetingMutation.mutate({ title: formData.title, date: formData.date, time: formData.time || undefined, description: formData.description || undefined, location: formData.location || undefined, attendees: formData.attendees || [] });
     } else if (addType === "task" && formData.task) {
@@ -411,6 +426,7 @@ export default function CalendarPage() {
   };
   const getBathroomCleaningsForDate = (date) => bathroomCleanings.filter(c => c.date === format(date, "yyyy-MM-dd"));
   const getVacationsForDate = (date) => vacations.filter(v => isWithinInterval(date, { start: parseDate(v.start_date), end: parseDate(v.end_date) }));
+  const getHolidaysForDate = (date) => companyHolidays.filter(h => h.date === format(date, "yyyy-MM-dd"));
 
   // Projects hidden from the calendar via the timeline "On Calendar" toggle
   const calendarVisibleProjects = projects.filter(p => p.show_on_calendar !== false);
@@ -737,6 +753,18 @@ export default function CalendarPage() {
         title: v.employee_name || "Time off",
         details: [v.notes || null],
         raw: v,
+      })
+    );
+
+    getHolidaysForDate(date).forEach((h) =>
+      out.push({
+        key: `holiday-${h.id}`,
+        kind: "holiday",
+        filterKeys: ["holidays"],
+        category: h.is_paid === false ? "Holiday (unpaid)" : "Paid holiday",
+        title: h.name || "Holiday",
+        details: [h.is_paid === false ? null : `${h.paid_hours ?? 10} paid hrs`, h.notes || null],
+        raw: h,
       })
     );
 

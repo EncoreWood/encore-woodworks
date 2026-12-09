@@ -9,12 +9,17 @@
     "date": {
       "type": "string",
       "format": "date",
-      "description": "Date of the paid holiday"
+      "description": "Date of the holiday"
+    },
+    "is_paid": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the shop is closed and paid for this holiday. Unpaid holidays are shown on the calendar but give no paid hours."
     },
     "paid_hours": {
       "type": "number",
       "default": 10,
-      "description": "Paid hours given for the holiday (hourly employees) \u2014 the shop runs 10-hour days"
+      "description": "Paid hours given for the holiday (hourly employees) \u2014 the shop runs 10-hour days. Zero for unpaid holidays."
     },
     "notes": {
       "type": "string",

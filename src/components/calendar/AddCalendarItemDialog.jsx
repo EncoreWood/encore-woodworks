@@ -30,6 +30,7 @@ export default function AddCalendarItemDialog({
             {addType === "task" && "Add Task"}
             {addType === "bathroomCleaning" && "Add Bathroom Cleaning"}
             {addType === "vacation" && "Add Vacation"}
+            {addType === "holiday" && "Add Holiday"}
             {addType === "generalMeeting" && "Add General Meeting"}
             {addType === "install" && "Schedule Install"}
           </DialogTitle>
@@ -150,6 +151,25 @@ export default function AddCalendarItemDialog({
             </>
           )}
 
+          {addType === "holiday" && (
+            <>
+              <div><Label>Holiday Name *</Label><Input value={formData.name || ""} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Thanksgiving" /></div>
+              <div className="flex items-center gap-2">
+                <Checkbox id="holiday-paid" checked={formData.is_paid !== false}
+                  onCheckedChange={(checked) => setFormData({ ...formData, is_paid: !!checked })} />
+                <Label htmlFor="holiday-paid" className="cursor-pointer font-normal">Paid holiday</Label>
+              </div>
+              {formData.is_paid !== false && (
+                <div>
+                  <Label>Paid Hours</Label>
+                  <Input type="number" min="0" max="24" step="0.5" value={formData.paid_hours ?? "10"}
+                    onChange={(e) => setFormData({ ...formData, paid_hours: e.target.value })} />
+                </div>
+              )}
+              <div><Label>Notes</Label><Textarea value={formData.notes || ""} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Optional" /></div>
+            </>
+          )}
+
           {addType === "install" && (
             <>
               <div>
@@ -190,6 +210,7 @@ export default function AddCalendarItemDialog({
               (addType === "task" && !formData.task) ||
               (addType === "bathroomCleaning" && (!formData.assigned_to || formData.assigned_to.length === 0)) ||
               (addType === "vacation" && (!formData.employee_id || !formData.start_date || !formData.end_date)) ||
+              (addType === "holiday" && !formData.name) ||
               (addType === "generalMeeting" && !formData.title) ||
               (addType === "install" && !formData.project_id)
               }>Add</Button>

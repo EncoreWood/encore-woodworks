@@ -19,6 +19,7 @@ import {
   LayoutList,
   Plus,
   Sparkles,
+  Star,
   User,
   Users,
   X,
@@ -52,6 +53,7 @@ const ADD_ITEMS = [
   { type: "designMeeting", label: "Design Meeting", Icon: Users },
   { type: "bathroomCleaning", label: "Bathroom Cleaning", Icon: Sparkles },
   { type: "vacation", label: "Vacation", Icon: CalendarIcon },
+  { type: "holiday", label: "Holiday", Icon: Star },
   { type: "generalMeeting", label: "General Meeting", Icon: CalendarIcon },
 ];
 

@@ -15,6 +15,7 @@ export const EVENT_TONE = {
   cleaningWeek: { dot: "bg-teal-500" },
   vacation: { dot: "bg-pink-500" },
   birthday: { dot: "bg-pink-400" },
+  holiday: { dot: "bg-emerald-600" },
   presenter: { dot: "bg-blue-600" },
   // Manager Schedules roll-up: a manager's own dated task (both record types are tasks).
   managerTask: { dot: "bg-indigo-500" },
@@ -38,6 +39,7 @@ export const EVENT_LABEL = {
   cleaningWeek: "cleaning",
   vacation: "time off",
   birthday: "birthday",
+  holiday: "holiday",
   presenter: "presenter",
   managerTask: "manager task",
 };
@@ -53,5 +55,6 @@ export const EVENT_LEGEND = [
   { label: "Cleaning", dot: EVENT_TONE.cleaningWeek.dot },
   { label: "Time off", dot: EVENT_TONE.vacation.dot },
   { label: "Birthday", dot: EVENT_TONE.birthday.dot },
+  { label: "Holiday", dot: EVENT_TONE.holiday.dot },
   { label: "Presenter", dot: EVENT_TONE.presenter.dot },
 ];
