@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -273,10 +273,23 @@ export default function MorningMeeting() {
     return motivationalQuotes[dayOfYear % motivationalQuotes.length];
   };
 
-  // Auto-rotation: Mon(1)–Thu(4), cycle through hardcoded list
-  const ROTATION_MEMBERS = ["Christian", "Sean", "Dan", "Ben Hunt", "Trason", "Paul"];
+  // Auto-rotation: Mon(1)–Thu(4), cycling only through people still employed with us.
+  // The original rotation order is kept for continuity; anyone hired since follows alphabetically.
+  const ROTATION_ORDER = ["Christian", "Sean", "Dan", "Ben Hunt", "Trason", "Paul"];
+  const rotationMembers = useMemo(() => {
+    const rank = (name) => {
+      const i = ROTATION_ORDER.indexOf(name);
+      return i === -1 ? ROTATION_ORDER.length : i;
+    };
+    return teamMembers
+      .filter((m) => !m.archived && m.full_name)
+      .sort((a, b) => rank(a.full_name) - rank(b.full_name) || a.full_name.localeCompare(b.full_name))
+      .map((m) => m.full_name);
+  }, [teamMembers]);
+
   const getAutoPresenter = () => {
-    const sorted = ROTATION_MEMBERS;
+    const sorted = rotationMembers;
+    if (!sorted.length) return null;
     // Count Mon–Thu days since a fixed epoch (2024-01-01 was a Monday)
     const epoch = new Date("2024-01-01T00:00:00");
     const dayOfWeek = selectedDate.getDay(); // 0=Sun,1=Mon,...,6=Sat
