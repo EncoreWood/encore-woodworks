@@ -56,7 +56,7 @@ import RelatedScheduleSection from "../components/calendar/RelatedScheduleSectio
 import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
 import { holidayDates, holidayDailyHours, holidayTotalPaidHours } from "@/lib/holidayRange";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
-import { getWeekMonday, getRotationPool, computeRotatingPair } from "@/components/dashboard/cleaningRotation";
+import { getWeekMonday, getRotationPool, computeRotatingPair, poolPair } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import ModernCalendarView from "@/components/calendar/modern/ModernCalendarView";
@@ -252,8 +252,7 @@ export default function CalendarPage() {
   // Generate dialog state
   const [genWeekStart, setGenWeekStart] = useState("");
   const [genWeekCount, setGenWeekCount] = useState(4);
-  const [genPair, setGenPair] = useState([]);           // permanent pair (2 people)
-  const [genRotators, setGenRotators] = useState([]);   // rotation pool for day 2
+  const [genRotators, setGenRotators] = useState([]);   // rotation pool — both days rotate through it
   const [genDay1, setGenDay1] = useState("Monday");
   const [genDay2, setGenDay2] = useState("Friday");
   const [genNotes, setGenNotes] = useState("");
@@ -425,22 +424,21 @@ export default function CalendarPage() {
   });
 
   const handleGenerateSchedule = () => {
-    if (!genWeekStart || genPair.length < 2 || genRotators.length < 2) return;
+    if (!genWeekStart || genRotators.length < 2) return;
     const startDate = new Date(genWeekStart + "T00:00:00");
     const promises = [];
     for (let i = 0; i < genWeekCount; i++) {
       const weekDate = new Date(startDate);
       weekDate.setDate(startDate.getDate() + i * 7);
       const weekStr = format(weekDate, "yyyy-MM-dd");
-      // Pick a rotating pair from the pool (2 people per week, cycling)
-      const pairStart = (i * 2) % genRotators.length;
-      const p1 = genRotators[pairStart % genRotators.length];
-      const p2 = genRotators[(pairStart + 1) % genRotators.length];
-      const rotatingPair = p1 === p2 ? [p1] : [p1, p2];
+      // Both days rotate: the week takes the next two people for Day 1, and the
+      // pair two places further along the pool for Day 2.
+      const day1Pair = poolPair(genRotators, i * 2);
+      const day2Pair = poolPair(genRotators, i * 2 + 2);
       promises.push(createCleaningScheduleMutation.mutateAsync({
         week_start: weekStr,
-        permanent_pair: genPair,
-        rotating_person: rotatingPair.join(", "),
+        permanent_pair: day1Pair,
+        rotating_person: day2Pair.join(", "),
         rotation_pool: genRotators,
         day1_of_week: genDay1,
         day2_of_week: genDay2,
@@ -449,7 +447,7 @@ export default function CalendarPage() {
     }
     Promise.all(promises).then(() => {
       setShowGenerateDialog(false);
-      setGenWeekStart(""); setGenPair([]); setGenRotators([]); setGenNotes("");
+      setGenWeekStart(""); setGenRotators([]); setGenNotes("");
     });
   };
 
@@ -1678,7 +1676,7 @@ export default function CalendarPage() {
                 </Select>
               </div>
               <div>
-                <Label>Day 1 (permanent pair)</Label>
+                <Label>Day 1 (rotating)</Label>
                 <Select value={genDay1} onValueChange={setGenDay1}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{["Monday","Tuesday","Wednesday","Thursday","Friday"].map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
@@ -1694,26 +1692,9 @@ export default function CalendarPage() {
             </div>
 
             <div>
-              <Label>Permanent Pair <span className="text-slate-400 font-normal">(always clean together on Day 1 only)</span></Label>
+              <Label>Rotation Pool <span className="text-slate-400 font-normal">(pairs rotate on both days, two people per week)</span></Label>
               <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50">
                 {employees.map(emp => {
-                  const sel = genPair.includes(emp.full_name);
-                  return (
-                    <button key={emp.id}
-                      onClick={() => setGenPair(prev => sel ? prev.filter(n => n !== emp.full_name) : prev.length < 2 ? [...prev, emp.full_name] : prev)}
-                      className={`px-2.5 py-1 rounded-full text-xs border transition-all ${sel ? "bg-teal-600 text-white border-teal-600" : "bg-white text-slate-600 border-slate-300 hover:border-teal-400"}`}
-                    >{emp.full_name}</button>
-                  );
-                })}
-              </div>
-              {genPair.length > 0 && <p className="text-xs text-teal-700 mt-1">Pair: {genPair.join(" + ")}</p>}
-              {genPair.length === 2 && <p className="text-[11px] text-slate-400">Max 2 selected</p>}
-            </div>
-
-            <div>
-              <Label>Rotation Pool <span className="text-slate-400 font-normal">(pairs rotate on Day 2, two per week)</span></Label>
-              <div className="flex flex-wrap gap-1.5 mt-2 border rounded-lg p-2 bg-slate-50">
-                {employees.filter(e => !genPair.includes(e.full_name)).map(emp => {
                   const sel = genRotators.includes(emp.full_name);
                   return (
                     <button key={emp.id}
@@ -1731,18 +1712,14 @@ export default function CalendarPage() {
               <Input value={genNotes} onChange={e => setGenNotes(e.target.value)} placeholder="e.g. Shop floor + bathroom" />
             </div>
 
-            {genPair.length === 2 && genRotators.length >= 2 && genWeekStart && (
+            {genRotators.length >= 2 && genWeekStart && (
               <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 text-xs text-teal-800 space-y-1">
                 <p className="font-semibold">Preview:</p>
                 {Array.from({ length: Math.min(genWeekCount, 4) }, (_, i) => {
                   const d = new Date(genWeekStart + "T00:00:00");
                   d.setDate(d.getDate() + i * 7);
-                  const pairStart = (i * 2) % genRotators.length;
-                  const p1 = genRotators[pairStart % genRotators.length];
-                  const p2 = genRotators[(pairStart + 1) % genRotators.length];
-                  const rotPair = p1 === p2 ? p1 : `${p1} + ${p2}`;
                   return (
-                    <p key={i}>Week of {format(d, "MMM d")}: {genDay1} — <span className="text-teal-700">{genPair.join(" + ")}</span> · {genDay2} — <span className="text-purple-700">{rotPair}</span></p>
+                    <p key={i}>Week of {format(d, "MMM d")}: {genDay1} — <span className="text-teal-700">{poolPair(genRotators, i * 2).join(" + ")}</span> · {genDay2} — <span className="text-purple-700">{poolPair(genRotators, i * 2 + 2).join(" + ")}</span></p>
                   );
                 })}
                 {genWeekCount > 4 && <p className="text-slate-500">...and {genWeekCount - 4} more weeks</p>}
@@ -1753,7 +1730,7 @@ export default function CalendarPage() {
               <Button variant="outline" onClick={() => setShowGenerateDialog(false)}>Cancel</Button>
               <Button
                 onClick={handleGenerateSchedule}
-                disabled={!genWeekStart || genPair.length < 2 || genRotators.length < 2}
+                disabled={!genWeekStart || genRotators.length < 2}
                 className="bg-teal-600 hover:bg-teal-700"
               >
                 Generate {genWeekCount} Weeks

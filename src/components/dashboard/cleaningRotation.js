@@ -41,6 +41,20 @@ export function getRotationPool(schedules, archivedNames) {
 }
 
 /**
+ * Two people from the pool starting at an index, wrapping around it.
+ * Both cleaning days rotate now: a week takes the next two people, and the
+ * second day starts two places further along the pool so the two days of the
+ * same week are cleaned by different pairs whenever the pool allows it.
+ */
+export function poolPair(pool, start) {
+  const n = pool?.length || 0;
+  if (!n) return [];
+  const p1 = pool[((start % n) + n) % n];
+  const p2 = pool[(((start + 1) % n) + n) % n];
+  return p1 === p2 ? [p1] : [p1, p2];
+}
+
+/**
  * Compute the 2-person rotating pair for a given week.
  * - For exact-match weeks: uses the stored rotating_person (first 2 non-archived).
  * - For projected weeks: uses rotation index based on last stored reference + weeks ahead.
