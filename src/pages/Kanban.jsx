@@ -429,30 +429,33 @@ export default function Kanban() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-full w-full max-w-full overflow-x-hidden bg-slate-50">
       <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} />
-      <div className="px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Project Board</h1>
-            <p className="text-slate-500 mt-1">Drag projects to update their status</p>
+      <div className="w-full px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight sm:text-3xl">Project Board</h1>
+            <p className="text-slate-500 mt-1 text-sm sm:text-base">Drag projects to update their status</p>
           </div>
           {activeTab !== "archived" && (
-            <Button variant="outline" size="sm" onClick={() => { setEditingTab({ tabKey: activeTab, columns: JSON.parse(JSON.stringify(customColumnsByTab[activeTab] || [])) }); setShowTabEditor(true); }}>
+            <Button variant="outline" size="sm" className="self-start sm:self-auto" onClick={() => { setEditingTab({ tabKey: activeTab, columns: JSON.parse(JSON.stringify(customColumnsByTab[activeTab] || [])) }); setShowTabEditor(true); }}>
               <Settings className="w-4 h-4 mr-2" />
               Edit Stages
             </Button>
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); localStorage.setItem("kanban_active_tab", tab); }} className="w-full">
-          <TabsList className="mb-6">
-            <TabsTrigger value="pre-production">Pre Production</TabsTrigger>
-            <TabsTrigger value="production">Production</TabsTrigger>
-            <TabsTrigger value="completed">Completed</TabsTrigger>
-            <TabsTrigger value="side-projects">Side Projects</TabsTrigger>
-            <TabsTrigger value="archived">Archived</TabsTrigger>
-          </TabsList>
+        <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); localStorage.setItem("kanban_active_tab", tab); }} className="w-full max-w-full">
+          {/* Tabs scroll inside their own strip so five stages never widen the page */}
+          <div className="-mx-3 mb-4 overflow-x-auto no-scrollbar px-3 sm:mx-0 sm:mb-6 sm:px-0">
+            <TabsList className="w-max">
+              <TabsTrigger value="pre-production">Pre Production</TabsTrigger>
+              <TabsTrigger value="production">Production</TabsTrigger>
+              <TabsTrigger value="completed">Completed</TabsTrigger>
+              <TabsTrigger value="side-projects">Side Projects</TabsTrigger>
+              <TabsTrigger value="archived">Archived</TabsTrigger>
+            </TabsList>
+          </div>
 
           {Object.keys(customColumnsByTab).map((tabKey) => (
             <TabsContent key={tabKey} value={tabKey} className="mt-0">
