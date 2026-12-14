@@ -78,6 +78,9 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   // Keep the open photo in step with the refreshed list, so its note/task count
   // stays right while the panel is open.
   const viewerImage = viewer ? images.find((img) => img.id === viewer.id) || viewer : null;
+  // Position of the open photo in this room's list, so the viewer can step to the
+  // one before and after it.
+  const viewerIndex = viewerImage ? images.findIndex((img) => img.id === viewerImage.id) : -1;
 
   const remove = async (image) => {
     if (!window.confirm("Delete this onsite photo?")) return;
@@ -229,6 +232,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           onLink={(img) => { closeViewer(); setLinkTarget(img); }}
           showNotes
           focusNotes={viewerNotesFocus}
+          onPrev={viewerIndex > 0 ? () => setViewer(images[viewerIndex - 1]) : null}
+          onNext={viewerIndex >= 0 && viewerIndex < images.length - 1 ? () => setViewer(images[viewerIndex + 1]) : null}
           currentUser={currentUser}
           onChanged={refresh}
         />

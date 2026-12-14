@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Layers, Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
 import { photoErrorMessage } from "@/lib/onsiteImage";
@@ -45,6 +45,9 @@ export default function OnsiteImageViewer({
   onLink,
   showNotes = false,
   focusNotes = false,
+  // Stepping through the room's other photos. Null means there is none that way.
+  onPrev = null,
+  onNext = null,
   currentUser,
   onChanged,
 }) {
@@ -124,6 +127,16 @@ export default function OnsiteImageViewer({
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      // Arrow keys step through the room's photos, unless a panel or a drawing
+      // session on top of the photo is using the keyboard.
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (annotating || spotView || openLink || showCards || openCardId) return;
+        const step = event.key === "ArrowLeft" ? onPrev : onNext;
+        if (!step) return;
+        event.preventDefault();
+        step();
+        return;
+      }
       if (event.key !== "Escape") return;
       // Escape closes the top interaction only: an open marked spot, link, card
       // list or record viewer handles its own Escape and the photo stays open.
@@ -139,7 +152,7 @@ export default function OnsiteImageViewer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, annotating, spotView, openLink, showCards, openCardId]);
+  }, [onClose, annotating, spotView, openLink, showCards, openCardId, onPrev, onNext]);
 
   if (!image) return null;
 
@@ -235,6 +248,30 @@ export default function OnsiteImageViewer({
             />
           ) : (
           <div className={`${PHOTO_STAGE} relative`} ref={stageRef}>
+            {!spotView && (onPrev || onNext) && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onPrev?.(); }}
+                  disabled={!onPrev}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-11 h-11 rounded-full bg-black/40 hover:bg-black/60 text-white disabled:opacity-25 disabled:cursor-default"
+                  title="Previous photo"
+                  aria-label="Previous photo"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onNext?.(); }}
+                  disabled={!onNext}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-11 h-11 rounded-full bg-black/40 hover:bg-black/60 text-white disabled:opacity-25 disabled:cursor-default"
+                  title="Next photo"
+                  aria-label="Next photo"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              </>
+            )}
             {isLoading ? (
               <Loader2 className="w-6 h-6 animate-spin text-white/70" />
             ) : isError || !url ? (

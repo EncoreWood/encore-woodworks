@@ -41,6 +41,9 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
   // The standalone room dialog keeps its Photos & Notes tab.
   const activeTab = showPhotosTab ? tab : "items";
   const [viewer, setViewer] = useState(null);
+  // Position of the open photo in this room's list, so the viewer can step to the
+  // one before and after it.
+  const viewerIndex = viewer ? onsiteImages.findIndex((img) => img.id === viewer.id) : -1;
   const [viewCardId, setViewCardId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -231,6 +234,8 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
           project={project}
           roomName={roomName}
           onClose={() => setViewer(null)}
+          onPrev={viewerIndex > 0 ? () => setViewer(onsiteImages[viewerIndex - 1]) : null}
+          onNext={viewerIndex >= 0 && viewerIndex < onsiteImages.length - 1 ? () => setViewer(onsiteImages[viewerIndex + 1]) : null}
         />
       )}
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
