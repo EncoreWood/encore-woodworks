@@ -25,6 +25,9 @@ import {
   pickupStatusOf,
   statusWriteFor,
 } from "../src/lib/pickupMissingModel.js";
+// The server rules the write is applied with, so the round trips below read back
+// exactly what the function would store.
+import { missingStatusPatch, pickupStatusPatch } from "../base44/shared/itemEditAccess.js";
 
 const PROJECT = { id: "proj1", project_name: "Eves Kitchen Job" };
 
@@ -155,29 +158,33 @@ test("a missing status change goes through the existing status function", () => 
   const item = adaptMissingItem(missingRecord({ status: "Ordered" }));
   const write = statusWriteFor(item, "Received");
 
-  assert.equal(write.source, "missing");
-  assert.equal(write.id, "m1");
-  assert.equal(write.viaFunction, true);
-  assert.deepEqual(write.patch, { status: "Received" });
+  // The write is a request to the one server capability, which applies the
+  // missing flow's own vocabulary and stamps.
+  assert.deepEqual(write, { source: "missing", id: "m1", status: "Received" });
 });
 
 test("reopening a missing item only moves its own status back", () => {
   const item = adaptMissingItem(missingRecord({ status: "Completed" }));
   const write = statusWriteFor(item, "Open");
 
-  assert.equal(write.viaFunction, false);
-  assert.deepEqual(write.patch, { status: "Open", resolved_date: "" });
-  assert.equal("production_stage" in write.patch, false);
+  assert.deepEqual(write, { source: "missing", id: "m1", status: "Open" });
+  // Only the item's own status moves; the linked card's stage is never written.
+  assert.deepEqual(missingStatusPatch(write.status, "Sean", "2026-12-14"), {
+    status: "Open",
+    resolved_date: "",
+  });
 });
 
 test("a pickup status change writes that record's own stage and status", () => {
   const item = adaptPickupItem(pickupRecord());
   const write = statusWriteFor(item, "ready_at_shop");
 
-  assert.equal(write.source, "pickup");
-  assert.equal(write.id, "k1");
-  assert.equal(write.viaFunction, false);
-  assert.deepEqual(write.patch, { stage: "ready_at_shop", status: "in_progress" });
+  assert.deepEqual(write, { source: "pickup", id: "k1", status: "ready_at_shop" });
+  // The server writes the stage + status pair the app already used.
+  assert.deepEqual(pickupStatusPatch(write.status), {
+    stage: "ready_at_shop",
+    status: "in_progress",
+  });
 });
 
 test("nothing is written for the status it already has", () => {
@@ -191,7 +198,11 @@ test("an unmapped legacy record is only written when a status is chosen", () => 
   assert.equal(unmapped.statusMapped, false);
 
   const write = statusWriteFor(unmapped, "in_progress");
-  assert.deepEqual(write.patch, { stage: "in_progress", status: "in_progress" });
+  assert.deepEqual(write, { source: "pickup", id: "k1", status: "in_progress" });
+  assert.deepEqual(pickupStatusPatch(write.status), {
+    stage: "in_progress",
+    status: "in_progress",
+  });
 });
 
 // ---- Round trip: write then read back through the model ------------------
@@ -201,12 +212,12 @@ test("a pickup write reads back in both views and moves it to the resolved group
   const before = adaptPickupItem(record);
   assert.equal(partitionUnified([before]).open.length, 1);
 
-  Object.assign(record, statusWriteFor(before, "ready_at_shop").patch);
+  Object.assign(record, pickupStatusPatch(statusWriteFor(before, "ready_at_shop").status));
   const inShop = adaptPickupItem(record);
   assert.equal(inShop.statusLabel, "In Shop");
   assert.equal(inShop.resolved, false);
 
-  Object.assign(record, statusWriteFor(inShop, "resolved").patch);
+  Object.assign(record, pickupStatusPatch(statusWriteFor(inShop, "resolved").status));
   const done = adaptPickupItem(record);
   assert.equal(done.resolved, true);
   assert.equal(partitionUnified([done]).open.length, 0);
@@ -217,10 +228,13 @@ test("a missing write reads back in both views", () => {
   const record = missingRecord({ status: "Open", resolved_date: "" });
   const before = adaptMissingItem(record);
 
-  Object.assign(record, statusWriteFor(before, "Ordered").patch);
+  Object.assign(record, missingStatusPatch(statusWriteFor(before, "Ordered").status, "Sean", "2026-12-14"));
   assert.equal(adaptMissingItem(record).statusLabel, "Ordered");
 
-  Object.assign(record, statusWriteFor(adaptMissingItem(record), "Completed").patch);
+  Object.assign(
+    record,
+    missingStatusPatch(statusWriteFor(adaptMissingItem(record), "Completed").status, "Sean", "2026-12-14")
+  );
   const done = adaptMissingItem(record);
   assert.equal(done.statusLabel, "Completed");
   assert.equal(partitionUnified([done]).resolved.length, 1);

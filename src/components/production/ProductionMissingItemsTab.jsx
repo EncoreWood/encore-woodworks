@@ -9,6 +9,8 @@ import MissingItemsGroupedList from "./MissingItemsGroupedList";
 import MissingItemStatusLegend from "./MissingItemStatusLegend";
 import MissingItemCardViewerDialog from "./MissingItemCardViewerDialog";
 import MissingItemEditDialog from "./MissingItemEditDialog";
+import PickupItemEditDialog from "@/components/pickup/PickupItemEditDialog";
+import useItemEditCapability from "@/hooks/useItemEditCapability";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER } from "@/components/pickup/pickupStages";
@@ -118,35 +120,46 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     staleTime: 60_000,
   });
 
-  const isAdmin = currentUser?.role === "admin";
+  // Who may edit: answered by the server capability (active staff roster or admin),
+  // never by a client-side role. Admins keep every power they had; other staff get
+  // details and status only, so the card-moving actions below stay admin-only.
+  const { canEdit, isAdmin } = useItemEditCapability();
   // The one shared status write path — the room's Pickup / Missing list uses it too,
   // so a status chosen in either place lands on the same record.
   const { updateStatus } = usePickupMissingStatus();
 
   // Edit saves only the edited record's own fields (name, quantity/sizes, material,
-  // finish, notes). Card links, identifiers, attachments, audit metadata and status
-  // are never part of the payload, and no card stage is touched.
-  const saveEdit = async (item, payload) => {
+  // finish, notes for a missing item; title, notes, priority for a pickup item).
+  // Card links, identifiers, attachments, audit metadata and status are never part
+  // of the payload, and no card stage is touched.
+  const saveEdit = async (source, record, payload) => {
     setSavingEdit(true);
     try {
-      await base44.entities.MissingItem.update(item.id, payload);
-      toast.success("Missing item updated ✓");
+      const { data } = await base44.functions.invoke("editPickupMissingItem", {
+        action: "save_details",
+        source,
+        item_id: record.id,
+        patch: payload,
+      });
+      if (data?.result !== "updated") throw new Error(data?.error || "Save failed");
+      toast.success(source === "missing" ? "Missing item updated ✓" : "Pickup item updated ✓");
       setEditingItem(null);
       queryClient.invalidateQueries({ queryKey: ["missingItems"] });
+      queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
     } catch (err) {
-      console.error("Failed to update missing item:", err);
-      toast.error("Save failed — nothing was changed. Try again.");
+      console.error("Failed to update item:", err);
+      toast.error(err?.response?.data?.error || "Save failed — nothing was changed. Try again.");
     } finally {
       setSavingEdit(false);
     }
   };
 
   // Status select handler. A missing item sent back to "Open" also pulls its card
-  // out of production (On Hold), exactly as before; every other change — and every
-  // pickup item — goes through the shared write path.
+  // out of production (On Hold), exactly as before — that card move stays an admin
+  // action, so for other staff reopening only changes the item's own status.
   const handleStatus = (item, status) => {
     if (!item) return;
-    if (item._source === "missing" && status === "Open") {
+    if (item._source === "missing" && status === "Open" && isAdmin) {
       sendBackToOpen(item.source_record);
       return;
     }
@@ -423,6 +436,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         <ActionQueueList
           items={filtered}
           cardById={cardById}
+          canEdit={canEdit}
           isAdmin={isAdmin}
           updating={updating}
           onStatus={handleStatus}
@@ -450,6 +464,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
             items={filtered}
             cardById={cardById}
             projects={projects}
+            canEdit={canEdit}
             isAdmin={isAdmin}
             updating={updating}
             onStatus={handleStatus}
@@ -469,10 +484,17 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       )}
 
       <MissingItemEditDialog
-        item={editingItem}
-        open={!!editingItem}
+        item={editingItem?._source === "missing" ? editingItem.source_record : null}
+        open={editingItem?._source === "missing"}
         onClose={() => setEditingItem(null)}
-        onSave={saveEdit}
+        onSave={(record, payload) => saveEdit("missing", record, payload)}
+        saving={savingEdit}
+      />
+      <PickupItemEditDialog
+        item={editingItem?._source === "pickup" ? editingItem.source_record : null}
+        open={editingItem?._source === "pickup"}
+        onClose={() => setEditingItem(null)}
+        onSave={(record, payload) => saveEdit("pickup", record, payload)}
         saving={savingEdit}
       />
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />

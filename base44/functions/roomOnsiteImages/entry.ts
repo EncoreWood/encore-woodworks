@@ -15,10 +15,15 @@ import {
   MAX_ANNOTATIONS_PER_PHOTO,
   annotationBelongsToPhoto,
   annotationTextProblem,
+  assignableStaff,
   countAnnotations,
   mayRemoveAnnotation,
+  normalizeOverlay,
+  overlayProblem,
   publicAnnotation,
   sortAnnotations,
+  staffDirectory,
+  taskNotesProblem,
 } from "../../shared/roomPhotoNotes.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
@@ -34,9 +39,12 @@ const ACTIONS = [
   "link",
   "delete",
   "photo_notes",
+  "photo_overlay",
+  "save_photo_overlay",
   "add_photo_note",
   "add_photo_task",
   "toggle_photo_task",
+  "update_photo_task",
   "delete_photo_annotation",
 ];
 const SIGNED_URL_TTL = 900;
@@ -313,6 +321,57 @@ export default async function (req) {
         allowed: true,
         photo_id: found.photo.id,
         annotations: sortAnnotations(rows?.items || []).map(publicAnnotation),
+        // The active staff a task may be assigned to: id and display name only.
+        staff: staffDirectory(employees),
+      });
+    }
+
+    // ---- Saved markup on one photo ----------------------------------------
+    // Staff markup is stored on the photo record itself, in image-relative
+    // coordinates. The original file is never touched, and the saved revision is
+    // returned so a second editor can never silently overwrite newer marks.
+
+    if (action === "photo_overlay") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      return Response.json({
+        allowed: true,
+        photo_id: found.photo.id,
+        overlay: Array.isArray(found.photo.overlay) ? found.photo.overlay : [],
+        rev: Number(found.photo.overlay_rev) || 0,
+      });
+    }
+
+    if (action === "save_photo_overlay") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const problem = overlayProblem(body.overlay);
+      if (problem) return Response.json({ error: problem }, { status: 400 });
+
+      // Optimistic concurrency: the editor sends the revision it loaded, so a
+      // stale save is refused instead of erasing someone else's markup.
+      const current = Number(found.photo.overlay_rev) || 0;
+      const claimed = Number(body.rev);
+      if (!Number.isInteger(claimed) || claimed !== current) {
+        return Response.json(
+          { error: "Someone else saved markup on this photo. Reopen it to see the latest.", rev: current },
+          { status: 409 }
+        );
+      }
+
+      const overlay = normalizeOverlay(body.overlay);
+      // Only the markup fields are written: the private file reference, the links
+      // and every other field on the photo stay exactly as they were.
+      const updated = await entities.RoomOnsiteImage.update(found.photo.id, {
+        overlay,
+        overlay_rev: current + 1,
+      });
+      return Response.json({
+        allowed: true,
+        overlay: Array.isArray(updated?.overlay) ? updated.overlay : overlay,
+        rev: current + 1,
       });
     }
 
@@ -332,6 +391,23 @@ export default async function (req) {
         );
       }
 
+      // A task's optional notes and assignee are validated before anything is
+      // written; the assignee must be on the active staff roster, and their name
+      // is copied from that record rather than taken from the browser.
+      let taskNotes = "";
+      let assignee = null;
+      if (kind === "task") {
+        const notesProblem = taskNotesProblem(body.notes);
+        if (notesProblem) return Response.json({ error: notesProblem }, { status: 400 });
+        taskNotes = typeof body.notes === "string" ? body.notes.trim() : "";
+        if (body.assignee_id) {
+          assignee = assignableStaff(employees, body.assignee_id);
+          if (!assignee) {
+            return Response.json({ error: "That person is not on the active staff list." }, { status: 400 });
+          }
+        }
+      }
+
       // Project and room come from the photo record, never from the caller.
       const created = await entities.RoomPhotoNoteTask.create({
         photo_id: found.photo.id,
@@ -343,6 +419,9 @@ export default async function (req) {
         done: false,
         author_name: text(user.full_name, 120) || normalizeEmail(user.email),
         author_email: normalizeEmail(user.email),
+        notes: taskNotes,
+        assignee_id: assignee?.id || "",
+        assignee_name: assignee?.name || "",
       });
       return Response.json({ allowed: true, annotation: publicAnnotation(created) });
     }
@@ -362,6 +441,46 @@ export default async function (req) {
         completed_at: done ? new Date().toISOString() : null,
         completed_by_name: done ? text(user.full_name, 120) || normalizeEmail(user.email) : "",
       });
+      return Response.json({ allowed: true, annotation: publicAnnotation(updated) });
+    }
+
+    // A task's own notes and assignee: edit, reassign or clear. The task's title,
+    // its author and its checkbox are untouched by this, and only an active staff
+    // member can ever be assigned.
+    if (action === "update_photo_task") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const row = await annotationById(body.annotation_id);
+      if (!row || row.kind !== "task" || !annotationBelongsToPhoto(row, found.photo.id)) {
+        return Response.json({ error: "Task not found" }, { status: 404 });
+      }
+
+      const patch = {};
+      if ("notes" in body) {
+        const notesProblem = taskNotesProblem(body.notes);
+        if (notesProblem) return Response.json({ error: notesProblem }, { status: 400 });
+        patch.notes = typeof body.notes === "string" ? body.notes.trim() : "";
+      }
+      if ("assignee_id" in body) {
+        const requested = typeof body.assignee_id === "string" ? body.assignee_id.trim() : "";
+        if (!requested) {
+          patch.assignee_id = "";
+          patch.assignee_name = "";
+        } else {
+          const person = assignableStaff(employees, requested);
+          if (!person) {
+            return Response.json({ error: "That person is not on the active staff list." }, { status: 400 });
+          }
+          patch.assignee_id = person.id;
+          patch.assignee_name = person.name;
+        }
+      }
+      if (Object.keys(patch).length === 0) {
+        return Response.json({ error: "Nothing to save." }, { status: 400 });
+      }
+
+      const updated = await entities.RoomPhotoNoteTask.update(row.id, patch);
       return Response.json({ allowed: true, annotation: publicAnnotation(updated) });
     }
 

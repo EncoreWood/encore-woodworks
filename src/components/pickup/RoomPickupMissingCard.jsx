@@ -19,13 +19,14 @@ const ICON_BUTTON = "h-11 w-11";
  * reads identically in both places; only the room's own extras (its onsite
  * photos, sending a pickup item to production, deleting) are added here.
  *
- * Which controls appear comes from cardActions() — role-based, never by device.
+ * Which controls appear comes from cardActions(), fed by the server's edit
+ * capability — never by device.
  */
 export default function RoomPickupMissingCard({
   item,
   linkedCard,
   photos = [],
-  role,
+  canEdit,
   busy,
   onStatus,
   onSendToProduction,
@@ -38,7 +39,7 @@ export default function RoomPickupMissingCard({
     source: item._source,
     resolved: item.resolved,
     linkedCardId: item.linked_card_id,
-    role,
+    canEdit,
   });
 
   const photoStrip = photos.length > 0 ? (
@@ -95,8 +96,8 @@ export default function RoomPickupMissingCard({
             <Button
               variant="outline"
               className={cn(ACTION_BUTTON, "text-slate-700")}
-              onClick={() => onEdit?.(item.source_record)}
-              title="Edit what is missing — quantity, sizes, material, finish, notes"
+              onClick={() => onEdit?.(item)}
+              title="Edit this item's own details — never its card or status"
             >
               <Pencil className="w-3.5 h-3.5" /> Edit
             </Button>

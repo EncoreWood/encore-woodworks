@@ -1,0 +1,26 @@
+import { useQuery } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+
+/**
+ * The saved markup for one onsite photo, read through the roomOnsiteImages
+ * function. The function re-checks that the caller is shop staff and that the
+ * photo still belongs to a real project room, and returns only the marks and the
+ * revision they were saved at — never the private file reference.
+ */
+export default function useOnsitePhotoOverlay(photoId) {
+  return useQuery({
+    queryKey: ["roomOnsitePhotoOverlay", photoId],
+    queryFn: async () => {
+      const { data } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "photo_overlay",
+        photo_id: photoId,
+      });
+      return {
+        overlay: Array.isArray(data?.overlay) ? data.overlay : [],
+        rev: Number(data?.rev) || 0,
+      };
+    },
+    enabled: !!photoId,
+    staleTime: 30 * 1000,
+  });
+}

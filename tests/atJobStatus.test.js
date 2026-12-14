@@ -22,6 +22,7 @@ import {
   partitionUnified,
   statusWriteFor,
 } from "../src/lib/pickupMissingModel.js";
+import { missingStatusPatch, pickupStatusPatch } from "../base44/shared/itemEditAccess.js";
 
 const missingRecord = (over = {}) => ({
   id: "m1",
@@ -156,16 +157,16 @@ test("choosing At job writes only the status, and it reads back as At job", () =
   });
   const write = statusWriteFor(adaptMissingItem(before), "At Job");
 
-  assert.deepEqual(write, {
-    source: "missing",
-    id: before.id,
-    patch: { status: "At Job" },
-    viaFunction: true,
-  });
-  assert.deepEqual(Object.keys(write.patch), ["status"]);
+  assert.deepEqual(write, { source: "missing", id: before.id, status: "At Job" });
+
+  // The server writes this record's own vocabulary: At Job adds no stamp and
+  // touches nothing on the linked card.
+  const patch = missingStatusPatch(write.status, "Sean", "2026-12-14");
+  assert.deepEqual(patch, { status: "At Job" });
+  assert.deepEqual(Object.keys(patch), ["status"]);
 
   // mock write: apply the patch to the stored record, then read it back
-  const stored = { ...before, ...write.patch };
+  const stored = { ...before, ...patch };
   const after = adaptMissingItem(stored);
 
   assert.equal(after.statusLabel, "At job");
@@ -207,7 +208,9 @@ test("a PickupItem gains no new stage, and pickup writes stay inside its own val
   ]);
 
   const item = adaptPickupItem(pickupRecord({ stage: "installers" }));
-  assert.deepEqual(statusWriteFor(item, "resolved").patch, { stage: "resolved", status: "resolved" });
+  const write = statusWriteFor(item, "resolved");
+  assert.deepEqual(write, { source: "pickup", id: "k1", status: "resolved" });
+  assert.deepEqual(pickupStatusPatch(write.status), { stage: "resolved", status: "resolved" });
   // At Job is a Missing-flow value; a pickup record is never offered it
   assert.ok(!item.statusOptions.some((o) => o.value === "At Job"));
 });

@@ -39,7 +39,7 @@ const PRIMARY_ACTION = {
  * room's Pickup / Missing list, so both views show identical detail. Pickup-sourced
  * entries simply have no missing-item actions (send, edit, take out of production).
  */
-export default function MissingItemRow({ item, card, missingCard, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, showCabinet = true }) {
+export default function MissingItemRow({ item, card, missingCard, canEdit, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, showCabinet = true }) {
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
   const [takeOutOpen, setTakeOutOpen] = useState(false);
 
@@ -69,7 +69,11 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
     : null;
 
   const primary = isMissing && item.statusMapped ? PRIMARY_ACTION[item.statusKey] : null;
-  const canEditStatus = isAdmin;
+  // The server capability decides who may edit details and status. An admin who is
+  // about to send the card to production still gets the send button instead of the
+  // next-status shortcut, exactly as before.
+  const canEditStatus = canEdit;
+  const showPrimary = !!primary && !(isAdmin && showSend);
 
   return (
     <article className={`px-3 py-3 sm:px-4 ${isDone ? "opacity-60" : ""}`}>
@@ -84,80 +88,90 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
           onSelect={(value) => onStatus(item, value)}
         />
 
-        {isAdmin && (
+        {canEdit && !isDone && (
           <div className="flex flex-wrap items-center gap-1.5">
-            {isMissing && !isDone && (<>
-              {showSend ? (
-                <>
-                  <button
-                    disabled={sending === item.id}
-                    onClick={() => setStageDialogOpen(true)}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-                    title="Choose the production stage this card starts in"
-                  >
-                    <Factory className="h-3.5 w-3.5 flex-shrink-0" />
-                    Send to Production
-                  </button>
-                  <SendToProductionDialog
-                    open={stageDialogOpen}
-                    items={[item.source_record]}
-                    showPoints={held}
-                    onConfirm={(stage, points) => { setStageDialogOpen(false); onSendToProduction(item, stage, points); }}
-                    onClose={() => setStageDialogOpen(false)}
-                  />
-                </>
-              ) : primary ? (
-                <button
-                  disabled={updating === item.id}
-                  onClick={() => onStatus(item, primary.status)}
-                  className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${primary.cls}`}
-                >
-                  {primary.label}
-                </button>
-              ) : null}
-
+            {/* The next status step is a status change, so staff get it too. */}
+            {showPrimary && (
               <button
-                type="button"
-                disabled={!!busy}
-                onClick={() => onEdit?.(item.source_record)}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
-                title="Edit what is missing — quantity, sizes, material, finish, notes"
+                disabled={updating === item.id}
+                onClick={() => onStatus(item, primary.status)}
+                className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${primary.cls}`}
               >
-                <Pencil className="h-3.5 w-3.5 flex-shrink-0" />
-                Edit
+                {primary.label}
               </button>
+            )}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                    aria-label="More actions for this item"
-                  >
-                    <MoreVertical className="h-3.5 w-3.5" />
-                    More
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                    Production card
-                  </DropdownMenuLabel>
-                  {item.statusKey !== "Open" ? (
-                    <DropdownMenuItem onClick={() => setTakeOutOpen(true)} className="text-xs">
-                      Open — take card out of production…
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem disabled className="text-xs">
-                      Already Open
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => onEdit?.(item)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              title={
+                isMissing
+                  ? "Edit what is missing — quantity, sizes, material, finish, notes"
+                  : "Edit this pickup item — what it is, its notes and priority"
+              }
+            >
+              <Pencil className="h-3.5 w-3.5 flex-shrink-0" />
+              Edit
+            </button>
 
-              {sendBlocked && (
-                <p className="w-full text-[11px] font-medium leading-snug text-amber-700">{sendBlocked}</p>
-              )}
-            </>)}
+            {/* Card-moving powers stay with admins, exactly as before. */}
+            {isAdmin && isMissing && (
+              <>
+                {showSend && (
+                  <>
+                    <button
+                      disabled={sending === item.id}
+                      onClick={() => setStageDialogOpen(true)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                      title="Choose the production stage this card starts in"
+                    >
+                      <Factory className="h-3.5 w-3.5 flex-shrink-0" />
+                      Send to Production
+                    </button>
+                    <SendToProductionDialog
+                      open={stageDialogOpen}
+                      items={[item.source_record]}
+                      showPoints={held}
+                      onConfirm={(stage, points) => { setStageDialogOpen(false); onSendToProduction(item, stage, points); }}
+                      onClose={() => setStageDialogOpen(false)}
+                    />
+                  </>
+                )}
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                      aria-label="More actions for this item"
+                    >
+                      <MoreVertical className="h-3.5 w-3.5" />
+                      More
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      Production card
+                    </DropdownMenuLabel>
+                    {item.statusKey !== "Open" ? (
+                      <DropdownMenuItem onClick={() => setTakeOutOpen(true)} className="text-xs">
+                        Open — take card out of production…
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem disabled className="text-xs">
+                        Already Open
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {sendBlocked && (
+                  <p className="w-full text-[11px] font-medium leading-snug text-amber-700">{sendBlocked}</p>
+                )}
+              </>
+            )}
           </div>
         )}
       </div>

@@ -55,6 +55,18 @@
     "completed_by_name": {
       "type": "string",
       "description": "Name of the staff member who checked the task off"
+    },
+    "assignee_id": {
+      "type": "string",
+      "description": "Optional: Employee record id of the active staff member this task is assigned to. Empty when the task is unassigned. Only ever set to an id the server matched in the active staff roster."
+    },
+    "assignee_name": {
+      "type": "string",
+      "description": "Optional display name of the assignee, copied server-side from their staff record so the task still reads correctly if that record later changes. Never an email address."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional extra notes for this task, separate from its title. Empty for existing tasks."
     }
   },
   "required": [

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
+import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
 import { photoErrorMessage } from "@/lib/onsiteImage";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import OnsitePhotoAnnotator from "./OnsitePhotoAnnotator";
@@ -42,6 +43,11 @@ export default function OnsiteImageViewer({
     image?.id,
     image?.file_name
   );
+  // Saved markup for this photo, so the header can show that it has been marked up
+  // and a save can refresh the count. Never rendered here: the drawing tools live
+  // in markup mode, over the picture.
+  const { data: overlayData, refetch: refetchOverlay } = useOnsitePhotoOverlay(image?.id);
+  const markCount = overlayData?.overlay?.length || 0;
   // Bumped by the header button so the note field is focused again on demand.
   const [focusRequest, setFocusRequest] = useState(focusNotes ? 1 : 0);
   // Markup is drawn over the picture in place of the plain image; the notes pane
@@ -84,6 +90,7 @@ export default function OnsiteImageViewer({
           >
             <PenLine className="w-4 h-4" />
             <span className="hidden sm:inline">Annotate</span>
+            {markCount > 0 && <span className="text-[10px] font-bold">{markCount}</span>}
           </button>
         )}
         {showNotes && (
@@ -135,7 +142,13 @@ export default function OnsiteImageViewer({
             markup mode, where every touch is a stroke. */}
         <div className={PHOTO_PANE} onClick={annotating ? undefined : onClose}>
           {annotating && url && !isError ? (
-            <OnsitePhotoAnnotator url={url} label={label} onExit={() => setAnnotating(false)} />
+            <OnsitePhotoAnnotator
+              photoId={image.id}
+              url={url}
+              label={label}
+              onExit={() => setAnnotating(false)}
+              onSaved={() => refetchOverlay()}
+            />
           ) : (
           <div className={PHOTO_STAGE}>
             {isLoading ? (

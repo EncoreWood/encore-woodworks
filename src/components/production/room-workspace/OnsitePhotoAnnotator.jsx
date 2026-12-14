@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, PenLine, Square, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { base44 } from "@/api/base44Client";
+import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
 import { arrowHead, isMeaningfulMark, toNormalized, toPixels } from "@/lib/onsiteAnnotation";
 
 const TOOLS = [
@@ -66,18 +68,32 @@ function paintMark(ctx, mark, width, height) {
  * in image-relative coordinates, so it lines up on a phone, on an iPad and after
  * the viewer is reopened at another size.
  *
- * Saving needs a field on the photo record to keep the marks, and this app's
- * photo storage has none yet. The toolbar says so, and Save never reports a
- * success it did not get.
+ * The marks are saved on the photo record through the roomOnsiteImages function,
+ * which re-checks staff access and the photo's own project and room. The original
+ * file is never altered: only the overlay is stored, with the revision it was
+ * loaded at, so a stale save is refused instead of overwriting newer markup.
  */
-export default function OnsitePhotoAnnotator({ url, label = "Onsite photo", onExit }) {
+export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite photo", onExit, onSaved }) {
   const imgRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const [tool, setTool] = useState("pen");
   const [marks, setMarks] = useState([]);
+  const [rev, setRev] = useState(0);
   const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  // Saved markup is loaded once, so drawing in progress is never reset under the
+  // hand by a background refetch.
+  const loadedRef = useRef(false);
+  const { data: saved } = useOnsitePhotoOverlay(photoId);
+
+  useEffect(() => {
+    if (loadedRef.current || !saved) return;
+    loadedRef.current = true;
+    setMarks(Array.isArray(saved.overlay) ? saved.overlay : []);
+    setRev(saved.rev || 0);
+  }, [saved]);
   // The picture's own box inside the stage — the canvas sits exactly on it.
   const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const draftRef = useRef(null);
@@ -201,12 +217,31 @@ export default function OnsitePhotoAnnotator({ url, label = "Onsite photo", onEx
     setMarks((list) => list.slice(0, -1));
   };
 
-  // No field exists on the photo record for overlays, so Save says so plainly
-  // instead of closing as if the markup had been kept.
-  const save = () => {
-    setNotice(
-      "Not saved. Onsite photo records have no field for overlays yet, so these marks stay on screen only until you close this photo."
-    );
+  // Save the marks on this photo. The revision sent back is the one loaded, so a
+  // second editor's newer markup is never silently overwritten.
+  const save = async () => {
+    if (saving || !photoId) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const { data } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "save_photo_overlay",
+        photo_id: photoId,
+        overlay: marks,
+        rev,
+      });
+      if (data?.error) {
+        setNotice(data.error);
+        return;
+      }
+      setRev(Number(data?.rev) || rev + 1);
+      onSaved?.();
+      onExit?.();
+    } catch (err) {
+      setNotice(err?.response?.data?.error || "Could not save the markup. Try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const hasMarks = marks.length > 0;
@@ -253,17 +288,14 @@ export default function OnsitePhotoAnnotator({ url, label = "Onsite photo", onEx
         <button
           type="button"
           onClick={save}
-          className="flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs font-bold"
+          disabled={saving}
+          className="flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs font-bold disabled:opacity-50"
           title="Save the markup"
         >
-          <Check className="w-4 h-4" />
-          <span>Save</span>
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+          <span>{saving ? "Saving…" : "Save"}</span>
         </button>
       </div>
-
-      <p className="px-2 pt-1 text-[11px] text-amber-200 flex-shrink-0">
-        Preview only — this build has nowhere to store photo markup yet, so marks are not saved.
-      </p>
 
       <div ref={stageRef} className="relative flex-1 min-h-0 flex items-center justify-center p-2">
         <img
@@ -286,7 +318,7 @@ export default function OnsitePhotoAnnotator({ url, label = "Onsite photo", onEx
       </div>
 
       {notice && (
-        <p className="px-3 pb-2 text-[11px] text-amber-200 flex-shrink-0" role="status">
+        <p className="px-3 pb-2 text-[11px] font-semibold text-red-300 flex-shrink-0" role="status">
           {notice}
         </p>
       )}
