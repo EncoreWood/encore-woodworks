@@ -2,11 +2,12 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Camera, ImagePlus, Link2, Loader2, Lock, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Link2, Loader2, Lock, StickyNote, Trash2 } from "lucide-react";
 import useRoomOnsiteImages from "./useRoomOnsiteImages";
 import OnsitePhoto from "./OnsitePhoto";
 import OnsiteImageViewer from "./OnsiteImageViewer";
 import OnsiteLinkDialog from "./OnsiteLinkDialog";
+import OnsitePhotoNotesTasksDialog from "./OnsitePhotoNotesTasksDialog";
 import OnsiteUploadQueueDialog from "./OnsiteUploadQueueDialog";
 
 const sameEmail = (a, b) =>
@@ -31,6 +32,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const [error, setError] = useState("");
   const [viewer, setViewer] = useState(null);
   const [linkTarget, setLinkTarget] = useState(null);
+  const [notesTarget, setNotesTarget] = useState(null);
 
   const queueOpen = uploadFiles.length > 0;
 
@@ -136,6 +138,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
         <div className="grid grid-cols-2 gap-2">
           {images.map(img => {
             const linkCount = (img.linked_items || []).length;
+            const noteCount = (img.note_count || 0) + (img.task_count || 0);
             return (
               <div key={img.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
                 <button type="button" onClick={() => setViewer(img)} className="block w-full" title="Open full size">
@@ -176,6 +179,15 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
                       )}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotesTarget(img)}
+                    className="mt-1 w-full min-h-[30px] flex items-center justify-center gap-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                    title="Notes and tasks for this photo"
+                  >
+                    <StickyNote className="w-3 h-3" />
+                    Notes &amp; Tasks{noteCount > 0 ? ` (${noteCount})` : ""}
+                  </button>
                 </div>
               </div>
             );
@@ -199,6 +211,16 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           canDelete={canDelete(viewer)}
           onDelete={remove}
           onLink={(img) => { setViewer(null); setLinkTarget(img); }}
+          onNotes={(img) => { setViewer(null); setNotesTarget(img); }}
+        />
+      )}
+
+      {notesTarget && (
+        <OnsitePhotoNotesTasksDialog
+          image={notesTarget}
+          onClose={() => setNotesTarget(null)}
+          onChanged={refresh}
+          currentUser={currentUser}
         />
       )}
 

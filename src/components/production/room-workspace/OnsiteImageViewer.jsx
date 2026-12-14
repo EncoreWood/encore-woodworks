@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { Link2, Loader2, RotateCw, Trash2, X } from "lucide-react";
+import { Link2, Loader2, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
 import { photoErrorMessage } from "@/lib/onsiteImage";
 
@@ -9,12 +9,14 @@ import { photoErrorMessage } from "@/lib/onsiteImage";
  * photo id, so staff access is re-checked on every open. HEIC photos are
  * converted locally when the browser cannot show them directly.
  */
-export default function OnsiteImageViewer({ image, onClose, canDelete = false, onDelete, onLink }) {
+export default function OnsiteImageViewer({ image, onClose, canDelete = false, onDelete, onLink, onNotes }) {
   const { data: url, isLoading, isError, error, refetch, isFetching } = useOnsitePhotoBlob(
     image?.id,
     image?.file_name
   );
   if (!image) return null;
+
+  const noteTotal = (image.note_count || 0) + (image.task_count || 0);
 
   return createPortal(
     <div className="fixed inset-0 z-[120] bg-slate-950/90 flex flex-col" onClick={onClose}>
@@ -25,6 +27,18 @@ export default function OnsiteImageViewer({ image, onClose, canDelete = false, o
         <p className="text-sm font-semibold truncate flex-1 px-1">
           {image.caption || image.file_name || "Onsite photo"}
         </p>
+        {onNotes && (
+          <button
+            type="button"
+            onClick={() => onNotes(image)}
+            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            title="Notes and tasks for this photo"
+          >
+            <StickyNote className="w-4 h-4" />
+            <span className="hidden sm:inline">Notes &amp; Tasks</span>
+            {noteTotal > 0 && <span className="text-[10px] font-bold">{noteTotal}</span>}
+          </button>
+        )}
         {onLink && (
           <button
             type="button"

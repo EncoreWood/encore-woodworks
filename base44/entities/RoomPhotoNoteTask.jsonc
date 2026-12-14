@@ -1,0 +1,89 @@
+{
+  "name": "RoomPhotoNoteTask",
+  "type": "object",
+  "properties": {
+    "photo_id": {
+      "type": "string",
+      "description": "ID of the RoomOnsiteImage this note or task belongs to. The stable reference back to the photo."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the photo belongs to, copied from the photo record server-side"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name for reference"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room the photo belongs to, copied from the photo record server-side"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "note",
+        "task"
+      ],
+      "enumColors": [
+        "blue",
+        "amber"
+      ],
+      "default": "note",
+      "description": "Whether this entry is a note or a task"
+    },
+    "text": {
+      "type": "string",
+      "description": "Note body or task title"
+    },
+    "done": {
+      "type": "boolean",
+      "default": false,
+      "description": "Completion state for a task. Always false for a note."
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Name of the staff member who wrote it"
+    },
+    "author_email": {
+      "type": "string",
+      "description": "Email of the staff member who wrote it. Used by the roomOnsiteImages function to decide who may delete the entry."
+    },
+    "completed_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the task was last checked off"
+    },
+    "completed_by_name": {
+      "type": "string",
+      "description": "Name of the staff member who checked the task off"
+    }
+  },
+  "required": [
+    "photo_id",
+    "project_id",
+    "room_name",
+    "kind",
+    "text"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

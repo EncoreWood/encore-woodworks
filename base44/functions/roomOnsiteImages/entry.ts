@@ -11,6 +11,15 @@ import {
   roomBelongsToProject,
   staffDecision,
 } from "../../shared/roomOnsiteAccess.js";
+import {
+  MAX_ANNOTATIONS_PER_PHOTO,
+  annotationBelongsToPhoto,
+  annotationTextProblem,
+  countAnnotations,
+  mayRemoveAnnotation,
+  publicAnnotation,
+  sortAnnotations,
+} from "../../shared/roomPhotoNotes.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
 // this function: the caller is checked against the app's own staff roster and
@@ -18,12 +27,23 @@ import {
 // the private file reference never leaves the server. The entity itself is
 // admin-only, so no signed-in user can read photos or file uris directly.
 
-const ACTIONS = ["list", "create", "sign", "link", "delete"];
+const ACTIONS = [
+  "list",
+  "create",
+  "sign",
+  "link",
+  "delete",
+  "photo_notes",
+  "add_photo_note",
+  "add_photo_task",
+  "toggle_photo_task",
+  "delete_photo_annotation",
+];
 const SIGNED_URL_TTL = 900;
 
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-const publicPhoto = (photo) => ({
+const publicPhoto = (photo, counts) => ({
   id: photo.id,
   file_name: photo.file_name || "",
   caption: photo.caption || "",
@@ -31,6 +51,11 @@ const publicPhoto = (photo) => ({
   uploaded_by_email: photo.uploaded_by_email || "",
   created_date: photo.created_date || null,
   linked_items: Array.isArray(photo.linked_items) ? photo.linked_items : [],
+  // Per-photo notes and tasks, counted server-side so the card can show a total
+  // without reading any note text.
+  note_count: counts?.notes || 0,
+  task_count: counts?.tasks || 0,
+  open_task_count: counts?.openTasks || 0,
 });
 
 export default async function (req) {
@@ -76,6 +101,26 @@ export default async function (req) {
       (!!photo?.uploaded_by_email &&
         normalizeEmail(photo.uploaded_by_email) === normalizeEmail(user.email));
 
+    const annotationById = async (id) => {
+      const clean = text(id, 80);
+      if (!clean) return null;
+      return entities.RoomPhotoNoteTask.get(clean).catch((e) =>
+        e.status === 404 ? null : Promise.reject(e)
+      );
+    };
+
+    // Every note/task action resolves the photo first, so the project and room are
+    // the photo's own recorded ones and a caller can never attach an entry to a
+    // photo that is missing, deleted, or no longer in a real project room.
+    const annotationPhoto = async (body) => {
+      const photo = await photoById(body.photo_id);
+      if (!photo) return { error: "Photo not found", status: 404 };
+      const project = await projectById(photo.project_id);
+      const roomError = projectRoomProblem({ project, roomName: photo.room_name });
+      if (roomError) return { error: "Photo not found", status: 404 };
+      return { photo };
+    };
+
     if (action === "list") {
       const project = await projectById(body.project_id);
       const roomError = projectRoomProblem({ project, roomName: body.room_name });
@@ -87,7 +132,27 @@ export default async function (req) {
       );
       const room = normalizeRoom(body.room_name);
       const photos = (page?.items || []).filter((photo) => normalizeRoom(photo.room_name) === room);
-      return Response.json({ allowed: true, photos: photos.map(publicPhoto) });
+
+      // One bounded read for the counts shown on the cards. A failure here only
+      // hides the badges; the photos themselves are unaffected.
+      let counts = new Map();
+      const photoIds = photos.map((photo) => photo.id);
+      if (photoIds.length) {
+        try {
+          const rows = await entities.RoomPhotoNoteTask.filter(
+            { photo_id: { $in: photoIds } },
+            { limit: 500 }
+          );
+          counts = countAnnotations(rows?.items || []);
+        } catch (error) {
+          console.warn("Onsite photo note counts skipped:", error?.message);
+        }
+      }
+
+      return Response.json({
+        allowed: true,
+        photos: photos.map((photo) => publicPhoto(photo, counts.get(photo.id))),
+      });
     }
 
     if (action === "create") {
@@ -229,6 +294,94 @@ export default async function (req) {
 
       await entities.RoomOnsiteImage.update(photo.id, { linked_items: links });
       return Response.json({ allowed: true, photo: publicPhoto({ ...photo, linked_items: links }) });
+    }
+
+    // ---- Notes and tasks on one photo -------------------------------------
+    // Any staff member may read them and add their own; removing one is limited
+    // to its author or an admin. Every mutation is checked against the photo it
+    // claims to belong to, so a stale id can never edit another photo's entry.
+
+    if (action === "photo_notes") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const rows = await entities.RoomPhotoNoteTask.filter(
+        { photo_id: found.photo.id },
+        { sort: "created_date", limit: MAX_ANNOTATIONS_PER_PHOTO }
+      );
+      return Response.json({
+        allowed: true,
+        photo_id: found.photo.id,
+        annotations: sortAnnotations(rows?.items || []).map(publicAnnotation),
+      });
+    }
+
+    if (action === "add_photo_note" || action === "add_photo_task") {
+      const kind = action === "add_photo_note" ? "note" : "task";
+      const problem = annotationTextProblem(kind, body.text);
+      if (problem) return Response.json({ error: problem }, { status: 400 });
+
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const existing = await entities.RoomPhotoNoteTask.count({ photo_id: found.photo.id });
+      if ((existing || 0) >= MAX_ANNOTATIONS_PER_PHOTO) {
+        return Response.json(
+          { error: "This photo already has as many notes and tasks as it can hold." },
+          { status: 400 }
+        );
+      }
+
+      // Project and room come from the photo record, never from the caller.
+      const created = await entities.RoomPhotoNoteTask.create({
+        photo_id: found.photo.id,
+        project_id: found.photo.project_id,
+        project_name: found.photo.project_name || "",
+        room_name: found.photo.room_name || "",
+        kind,
+        text: body.text.trim(),
+        done: false,
+        author_name: text(user.full_name, 120) || normalizeEmail(user.email),
+        author_email: normalizeEmail(user.email),
+      });
+      return Response.json({ allowed: true, annotation: publicAnnotation(created) });
+    }
+
+    if (action === "toggle_photo_task") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const row = await annotationById(body.annotation_id);
+      if (!row || row.kind !== "task" || !annotationBelongsToPhoto(row, found.photo.id)) {
+        return Response.json({ error: "Task not found" }, { status: 404 });
+      }
+
+      const done = !!body.done;
+      const updated = await entities.RoomPhotoNoteTask.update(row.id, {
+        done,
+        completed_at: done ? new Date().toISOString() : null,
+        completed_by_name: done ? text(user.full_name, 120) || normalizeEmail(user.email) : "",
+      });
+      return Response.json({ allowed: true, annotation: publicAnnotation(updated) });
+    }
+
+    if (action === "delete_photo_annotation") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const row = await annotationById(body.annotation_id);
+      if (!row || !annotationBelongsToPhoto(row, found.photo.id)) {
+        return Response.json({ error: "Note or task not found" }, { status: 404 });
+      }
+      if (!mayRemoveAnnotation(row, { email: user.email, isAdmin: decision.isAdmin })) {
+        return Response.json(
+          { error: "Only the person who wrote this or an admin can remove it." },
+          { status: 403 }
+        );
+      }
+
+      await entities.RoomPhotoNoteTask.delete(row.id);
+      return Response.json({ allowed: true, deleted: true });
     }
 
     // action === "delete"
