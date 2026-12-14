@@ -1015,7 +1015,7 @@ export default function ShopProduction() {
                                           jobName={item.project_name}
                                           roomName={item.room_name}
                                           cardName={item.name}
-                                          isUrgent={item.is_urgent}
+                                          isUrgent={item.is_urgent && item.stage !== "complete"}
                                           isBeingWorked={item.is_being_worked}
                                           expanded={expandedCardId === item.id}
                                           onToggle={() => setExpandedCardId(expandedCardId === item.id ? null : item.id)}
@@ -1058,7 +1058,7 @@ export default function ShopProduction() {
                                              jobName={item.project_name}
                                              roomName={item.room_name}
                                              cardName={item.name}
-                                             isUrgent={item.is_urgent}
+                                             isUrgent={item.is_urgent && item.stage !== "complete"}
                                              isBeingWorked={item.is_being_worked}
                                              expanded={expandedCardId === item.id}
                                              onToggle={() => setExpandedCardId(expandedCardId === item.id ? null : item.id)}

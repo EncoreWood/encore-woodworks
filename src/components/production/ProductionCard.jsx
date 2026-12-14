@@ -460,8 +460,8 @@ export default function ProductionCard({
           </div>
         )}
 
-        {/* Urgent badge */}
-        {item.is_urgent && (
+        {/* Urgent badge — a completed card drops it */}
+        {item.is_urgent && item.stage !== "complete" && (
           <span className="inline-block mb-1 px-1.5 py-0 rounded-full bg-red-200 text-red-800 border border-red-400 text-[10px] font-semibold leading-tight">
             🔴 Urgent
           </span>

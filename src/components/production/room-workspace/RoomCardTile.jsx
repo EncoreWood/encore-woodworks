@@ -27,6 +27,8 @@ export default function RoomCardTile({ item, expanded, onToggleExpand, checked, 
   const { openFilePreview } = useFilePreview();
 
   const staged = !item.stage;
+  // A finished card no longer needs to shout that it was urgent.
+  const isComplete = item.stage === "complete";
   const pts = cardPts(item);
   const firstFile = (item.files || []).find(f => f.url);
   const isPdf = /\.pdf($|\?)/i.test(firstFile?.url || "");
@@ -101,7 +103,7 @@ export default function RoomCardTile({ item, expanded, onToggleExpand, checked, 
               {pts || 0} PTS
             </span>
             <StageChip item={item} />
-            {item.is_urgent && (
+            {item.is_urgent && !isComplete && (
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
                 Urgent
               </span>
