@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ARCHIVED_REASON,
+  PAGE_REASON,
   PORTAL_REASON,
   STAFF_REASON,
   detailPatch,
@@ -47,9 +48,11 @@ const pickupItem = {
 };
 
 const roster = [
-  { id: "emp_1", full_name: "Sean", user_email: "sean@encore.test", archived: false },
-  { id: "emp_2", full_name: "Ben Hunt", email: "ben@encore.test", archived: false },
-  { id: "emp_3", full_name: "Old Timer", user_email: "old@encore.test", archived: true },
+  { id: "emp_1", full_name: "Sean", user_email: "sean@encore.test", archived: false, allowed_pages: ["ShopProduction"] },
+  { id: "emp_2", full_name: "Ben Hunt", email: "ben@encore.test", archived: false, allowed_pages: ["PickupList"] },
+  { id: "emp_3", full_name: "Old Timer", user_email: "old@encore.test", archived: true, allowed_pages: ["ShopProduction"] },
+  { id: "emp_4", full_name: "Calendar Only", user_email: "cal@encore.test", archived: false, allowed_pages: ["Calendar", "Notepad"] },
+  { id: "emp_5", full_name: "No Pages", user_email: "none@encore.test", archived: false },
 ];
 
 // ---- Identity -------------------------------------------------------------
@@ -118,6 +121,31 @@ test("client-portal accounts are refused even with a matching roster row", () =>
   });
   assert.equal(byEmail.allowed, false);
   assert.equal(byEmail.reason, PORTAL_REASON);
+});
+
+test("an active employee with no page that hosts these items is refused", () => {
+  // Being on the roster is not enough: the app's own page entitlement decides.
+  for (const email of ["cal@encore.test", "none@encore.test"]) {
+    const decision = staffEditDecision({ user: { email, role: "user" }, employees: roster });
+    assert.equal(decision.allowed, false, email);
+    assert.equal(decision.status, 403);
+    assert.equal(decision.reason, PAGE_REASON);
+  }
+});
+
+test("any one of the hosting pages is enough, and an admin needs none", () => {
+  const byPickupList = staffEditDecision({
+    user: { email: "ben@encore.test", role: "user" },
+    employees: roster,
+  });
+  assert.equal(byPickupList.allowed, true);
+
+  const admin = staffEditDecision({
+    user: { email: "boss@encore.test", role: "admin" },
+    employees: [],
+  });
+  assert.equal(admin.allowed, true);
+  assert.equal(admin.isAdmin, true);
 });
 
 // ---- Field allowlists -----------------------------------------------------

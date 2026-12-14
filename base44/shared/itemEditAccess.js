@@ -15,6 +15,14 @@ import { normalizeEmail, roomBelongsToProject } from "./roomOnsiteAccess.js";
 export const PORTAL_REASON = "Client portal accounts cannot edit pickup or missing items.";
 export const STAFF_REASON = "Shop staff access is required to edit pickup or missing items.";
 export const ARCHIVED_REASON = "This employee record is archived.";
+export const PAGE_REASON = "Access to a shop page that shows pickup or missing items is required.";
+
+// The pages that host the pickup / missing edit surfaces (Shop Production → Missing,
+// the Pickup List, and a room's Pickup / Missing list from the projects board).
+// This is the app's own existing entitlement: an employee's allowed_pages, the same
+// list that decides which screens they can open and that already gates jobsite
+// photos. Being on the roster alone is not enough.
+export const EDIT_PAGES = ["ShopProduction", "PickupList", "Kanban"];
 
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
 const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
@@ -49,6 +57,10 @@ export function staffEditDecision({ user, employees = [], portalEmails = [] } = 
   }
   if (card.archived) {
     return { allowed: false, status: 403, isAdmin: false, reason: ARCHIVED_REASON };
+  }
+  const pages = Array.isArray(card.allowed_pages) ? card.allowed_pages : [];
+  if (!pages.some((page) => EDIT_PAGES.includes(page))) {
+    return { allowed: false, status: 403, isAdmin: false, reason: PAGE_REASON };
   }
   return {
     allowed: true,

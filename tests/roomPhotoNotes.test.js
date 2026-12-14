@@ -58,6 +58,8 @@ test("the public shape carries the entry only, never the photo's private data", 
   const published = publicAnnotation(row);
 
   assert.deepEqual(Object.keys(published).sort(), [
+    "assignee_id",
+    "assignee_name",
     "author_email",
     "author_name",
     "completed_at",
@@ -66,6 +68,7 @@ test("the public shape carries the entry only, never the photo's private data", 
     "done",
     "id",
     "kind",
+    "notes",
     "photo_id",
     "text",
   ]);

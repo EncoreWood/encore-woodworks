@@ -69,30 +69,44 @@ export default async function (req) {
     const source = body?.source === "pickup" ? "pickup" : body?.source === "missing" ? "missing" : "";
     if (!source) return Response.json({ error: "Unknown item type." }, { status: 400 });
 
-    const entity =
-      source === "missing"
-        ? base44.asServiceRole.entities.MissingItem
-        : base44.asServiceRole.entities.PickupItem;
+    // Reads run through the caller's OWN client, so this gate can only ever narrow:
+    // if this person cannot read the item or its project, the edit stops. Admins
+    // read through the service role exactly as before.
+    const reader = decision.isAdmin ? base44.asServiceRole.entities : base44.entities;
+    const writer = base44.asServiceRole.entities;
+
+    const entity = source === "missing" ? writer.MissingItem : writer.PickupItem;
+    const readEntity = source === "missing" ? reader.MissingItem : reader.PickupItem;
 
     const itemId = text(body?.item_id, 80);
     if (!itemId) return Response.json({ error: "Item not found." }, { status: 400 });
 
-    const item = await entity
+    const item = await readEntity
       .get(itemId)
-      .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      .catch((e) => (e.status === 404 || e.status === 403 ? null : Promise.reject(e)));
     if (!item) return Response.json({ error: "Item not found." }, { status: 404 });
 
-    const project = item.project_id
-      ? await base44.asServiceRole.entities.Project
-          .get(item.project_id)
-          .catch((e) => (e.status === 404 ? null : Promise.reject(e)))
-      : null;
+    // The caller's own access to THIS project decides the edit. The room check
+    // below only proves the item sits in one of that project's rooms; it never
+    // stands in for project access.
+    let project = null;
+    if (item.project_id) {
+      project = await reader.Project
+        .get(item.project_id)
+        .catch((e) => (e.status === 404 || e.status === 403 ? null : Promise.reject(e)));
+      if (!project) {
+        return Response.json(
+          { error: "You do not have access to this item's project." },
+          { status: 403 }
+        );
+      }
+    }
 
     // Rooms already used by this project's production cards count as part of it,
     // the same way the onsite photo gate decides it.
     let cardRooms = [];
     if (project) {
-      const cards = await base44.asServiceRole.entities.ProductionItem.filter(
+      const cards = await writer.ProductionItem.filter(
         { project_id: project.id },
         { limit: 500 }
       );
