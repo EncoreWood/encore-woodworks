@@ -1,0 +1,91 @@
+{
+  "name": "EvaluationResponse",
+  "type": "object",
+  "properties": {
+    "assignment_id": {
+      "type": "string",
+      "description": "Assignment this submission answers. One accepted submission per assignment."
+    },
+    "employee_id": {
+      "type": "string",
+      "description": "Stable Employee record id the submission belongs to"
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Employee full name at submission time"
+    },
+    "employee_email": {
+      "type": "string",
+      "description": "Verified account email that submitted the answers"
+    },
+    "position": {
+      "type": "string",
+      "description": "Position / area the employee entered"
+    },
+    "template_key": {
+      "type": "string",
+      "description": "Evaluation template this submission answers"
+    },
+    "template_version": {
+      "type": "number",
+      "description": "Template version that was answered"
+    },
+    "cycle_label": {
+      "type": "string",
+      "description": "Evaluation cycle the answers belong to"
+    },
+    "answers": {
+      "type": "object",
+      "description": "Confidential answers keyed by stable template field key",
+      "additionalProperties": true
+    },
+    "template_snapshot": {
+      "type": "object",
+      "description": "Questions exactly as they were asked, so history renders even after the template changes",
+      "additionalProperties": true
+    },
+    "submitted_at": {
+      "type": "string",
+      "description": "ISO timestamp of the accepted submission"
+    },
+    "submitted_by_email": {
+      "type": "string",
+      "description": "Email of the signed-in account that submitted"
+    },
+    "submitted_by_user_id": {
+      "type": "string",
+      "description": "App user id that submitted"
+    }
+  },
+  "required": [
+    "assignment_id",
+    "employee_id",
+    "template_key",
+    "template_version",
+    "cycle_label",
+    "answers",
+    "submitted_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

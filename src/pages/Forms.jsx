@@ -12,6 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Trash2, FileText, BarChart3, Edit2, Eye } from "lucide-react";
 import { format } from "date-fns";
+import EvaluationManager from "@/components/evaluation/EvaluationManager";
+
+// The Employee Evaluation template runs through its own workflow — assignments,
+// identity-validated links and confidential answers — instead of generic fields.
+const isEvaluationForm = (form) => (form?.name || "").trim().toLowerCase() === "employee evaluation";
 
 export default function Forms() {
   const [selectedForm, setSelectedForm] = useState(null);
@@ -204,42 +209,69 @@ export default function Forms() {
                       <p className="text-sm text-slate-600">{form.description}</p>
                     )}
                     <p className="text-xs text-slate-500">
-                      {form.fields?.length || 0} field{form.fields?.length !== 1 ? "s" : ""}
+                      {isEvaluationForm(form)
+                        ? "Managed template · confidential assignments"
+                        : `${form.fields?.length || 0} field${form.fields?.length !== 1 ? "s" : ""}`}
                     </p>
-                    <div className="flex gap-2">
+                    {isEvaluationForm(form) ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => handleEditForm(form)}
-                        className="flex-1"
-                      >
-                        <Edit2 className="w-3 h-3 mr-1" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleFillForm(form)}
-                        className="flex-1"
+                        onClick={() => {
+                          setSelectedForm(form);
+                          setViewMode("evaluations");
+                        }}
+                        className="w-full border-amber-300 text-amber-700 hover:bg-amber-50"
                       >
                         <FileText className="w-3 h-3 mr-1" />
-                        Fill
+                        Open evaluations
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleViewResponses(form)}
-                        className="flex-1"
-                      >
-                        <BarChart3 className="w-3 h-3 mr-1" />
-                        Responses
-                      </Button>
-                    </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditForm(form)}
+                          className="flex-1"
+                        >
+                          <Edit2 className="w-3 h-3 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleFillForm(form)}
+                          className="flex-1"
+                        >
+                          <FileText className="w-3 h-3 mr-1" />
+                          Fill
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleViewResponses(form)}
+                          className="flex-1"
+                        >
+                          <BarChart3 className="w-3 h-3 mr-1" />
+                          Responses
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               ))}
             </div>
           </>
+        )}
+
+        {viewMode === "evaluations" && (
+          <EvaluationManager
+            canManage={currentUser?.role === "admin"}
+            onBack={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
         )}
 
         {viewMode === "edit" && selectedForm && (

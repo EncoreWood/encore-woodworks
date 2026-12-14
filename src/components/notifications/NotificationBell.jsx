@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Package, Clock, CalendarDays, CheckCircle2, Sun } from "lucide-react";
+import { Bell, Package, Clock, CalendarDays, CheckCircle2, Sun, FileText } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
@@ -11,6 +11,18 @@ const KIND_STYLE = {
   time_off: { Icon: CalendarDays, chip: "bg-violet-100 text-violet-700" },
   end_of_day: { Icon: Sun, chip: "bg-amber-100 text-amber-600" },
   event_invite: { Icon: CalendarDays, chip: "bg-violet-100 text-violet-700" },
+  evaluation: { Icon: FileText, chip: "bg-blue-100 text-blue-700" },
+};
+
+// A private evaluation opens its own page with the assignment id — never a
+// shared list of anyone else's evaluations.
+const linkFor = (item) => {
+  const base = createPageUrl(item.page);
+  if (typeof item.action === "string" && item.action.startsWith("evaluation:")) {
+    const id = item.action.split(":")[1];
+    return id ? `${base}?assignment=${encodeURIComponent(id)}` : base;
+  }
+  return base;
 };
 
 /**
@@ -92,7 +104,7 @@ export default function NotificationBell({ notifications = [], triggerClassName 
                 return (
                   <li key={item.id}>
                     <Link
-                      to={createPageUrl(item.page)}
+                      to={linkFor(item)}
                       onClick={() => handleOpen(item)}
                       className="flex items-start gap-2.5 px-3 py-2.5 hover:bg-slate-50 transition-colors"
                     >

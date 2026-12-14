@@ -18,11 +18,13 @@
       "type": "string",
       "enum": [
         "end_of_day",
-        "event_invite"
+        "event_invite",
+        "evaluation"
       ],
       "enumColors": [
         "amber",
-        "violet"
+        "violet",
+        "blue"
       ],
       "description": "Notification type \u2014 drives the icon and the action it opens"
     },
@@ -32,7 +34,7 @@
     },
     "action": {
       "type": "string",
-      "description": "Action the app performs when the notification is clicked (e.g. end_of_day opens the End of Day Review)"
+      "description": "Action the app performs when the notification is clicked (e.g. end_of_day opens the End of Day Review, evaluation:<assignment id> opens a private evaluation)"
     },
     "read": {
       "type": "boolean",
