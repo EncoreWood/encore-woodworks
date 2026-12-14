@@ -58,6 +58,8 @@ export default function usePullToRefresh(onRefresh, { threshold = 80, disabled =
       // fullscreen sketch/PDF/3D viewers): preventDefault on their touchmoves
       // swallows taps and stylus strokes on iPad.
       if (e.target.closest?.(".fixed, [data-radix-popper-content-wrapper]")) return;
+      // Dragging a card is not a pull: leave the gesture to the board.
+      if (e.target.closest?.("[data-rfd-draggable-id]")) return;
       // Only activate when the page is scrolled to the very top
       const scroller = findScroller(e.target);
       if (scrollTopOf(scroller) > 0) return;

@@ -505,10 +505,9 @@ export default function Kanban() {
                             <div
                               ref={provided.innerRef}
                               {...provided.droppableProps}
-                              className={`rounded-lg p-3 transition-colors overflow-y-auto ${
+                              className={`rounded-lg p-3 transition-colors min-h-[200px] md:max-h-[calc(100vh_-_260px)] md:overflow-y-auto ${
                                 snapshot.isDraggingOver ? "bg-slate-200" : column.color
                               }`}
-                              style={{ maxHeight: "calc(100vh - 260px)", minHeight: 200 }}
                             >
                               <div className="space-y-3">
                                 {columnProjects.map((project, index) => {

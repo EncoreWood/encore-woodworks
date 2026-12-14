@@ -940,8 +940,8 @@ export default function ShopProduction() {
                           <div
                             ref={provided.innerRef}
                             {...provided.droppableProps}
-                            className={`rounded-lg transition-colors overflow-y-auto ${isCollapsed ? "p-1 border border-dashed border-slate-300" : "p-3"} ${snapshot.isDraggingOver ? "bg-slate-200" : column.color}`}
-                            style={{ maxHeight: "calc(100vh - 280px)", minHeight: isCollapsed ? 280 : 200 }}
+                            className={`rounded-lg transition-colors md:max-h-[calc(100vh_-_280px)] md:overflow-y-auto ${isCollapsed ? "p-1 border border-dashed border-slate-300" : "p-3"} ${snapshot.isDraggingOver ? "bg-slate-200" : column.color}`}
+                            style={{ minHeight: isCollapsed ? 280 : 200 }}
                           >
                             {isCollapsed ? (
                               <div className="h-full flex items-center justify-center" title={`Drop to move to ${column.label.replace(/^\d+\.\s*/, "")}`}>

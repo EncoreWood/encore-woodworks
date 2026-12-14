@@ -23,6 +23,8 @@ export default function useBlockNativeRefresh() {
       if (e.touches.length !== 1) return; // pinch / multi-finger
       // Leave fixed overlays (dialogs, viewers) alone — they handle their own touches.
       if (e.target.closest?.(".fixed, [data-radix-popper-content-wrapper]")) return;
+      // Never interfere with dragging a card (board drag-and-drop owns the gesture).
+      if (e.target.closest?.("[data-rfd-draggable-id]")) return;
       const el = findScroller(e.target);
       if (el && el.scrollTop > 0) return; // mid-page: normal scrolling
       scroller = el;
