@@ -22,7 +22,7 @@ const QUICK_TYPES = [
   { label: "End Panels", type: "End Panel" },
 ];
 
-export default function QuickReportMissingDialog({ open, onOpenChange, item, currentUser }) {
+export default function QuickReportMissingDialog({ open, onOpenChange, item, currentUser, contentClassName = "" }) {
   const [room, setRoom] = useState(item?.room_name || "");
   const [cabinet, setCabinet] = useState("");
   const [selected, setSelected] = useState({}); // { optionKey: qty }
@@ -372,7 +372,7 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={`max-w-sm ${contentClassName}`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-orange-700">
             🚩 Report Missing Item

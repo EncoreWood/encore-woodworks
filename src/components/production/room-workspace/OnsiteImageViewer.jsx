@@ -70,16 +70,25 @@ export default function OnsiteImageViewer({
   const [openCardId, setOpenCardId] = useState(null);
 
   const [spotView, setSpotView] = useState(null);
+  // The hotspot that opened the spot panel, so focus goes back to it on close.
+  const hotspotOpenerRef = useRef(null);
 
   // A saved spot always opens its own notes and tasks, whether or not it points at
-  // a card. The card itself is one tap further in, through the same viewers.
+  // a card. Its card, when it has one, is shown inside the panel itself.
   const openHotspot = ({ link, index } = {}) => {
     const key = spotKeyForMark(overlay[index]);
     if (key) {
+      hotspotOpenerRef.current = document.activeElement;
       setSpotView({ link: link || null, key });
       return;
     }
     openLinkedRecord(link);
+  };
+
+  const closeSpotPanel = () => {
+    setSpotView(null);
+    hotspotOpenerRef.current?.focus?.();
+    hotspotOpenerRef.current = null;
   };
 
   const openLinkedRecord = (link) => {
@@ -116,6 +125,9 @@ export default function OnsiteImageViewer({
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
+      // Escape closes the top interaction only: an open marked spot, link, card
+      // list or record viewer handles its own Escape and the photo stays open.
+      if (spotView || openLink || showCards || openCardId) return;
       event.stopPropagation();
       // Escape leaves markup mode first, so a drawing in progress is not lost
       // by closing the whole viewer.
@@ -127,7 +139,7 @@ export default function OnsiteImageViewer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, annotating]);
+  }, [onClose, annotating, spotView, openLink, showCards, openCardId]);
 
   if (!image) return null;
 
@@ -208,8 +220,9 @@ export default function OnsiteImageViewer({
 
       <div className={VIEWER_BODY}>
         {/* Tapping the photo itself still closes, as it always has — except in
-            markup mode, where every touch is a stroke. */}
-        <div className={PHOTO_PANE} onClick={annotating ? undefined : onClose}>
+            markup mode, where every touch is a stroke, and while a marked spot is
+            open, so the photo behind it can be read and panned untouched. */}
+        <div className={PHOTO_PANE} onClick={annotating || spotView ? undefined : onClose}>
           {annotating && url && !isError ? (
             <OnsitePhotoAnnotator
               photoId={image.id}
@@ -288,8 +301,8 @@ export default function OnsiteImageViewer({
         />
       )}
 
-      {/* A marked spot opens its own notes and tasks. Its card, when it has one,
-          opens from inside this dialog. */}
+      {/* A marked spot opens its own notes and tasks, plus the live production card
+          when it points at one — in a floating panel, never a blocking modal. */}
       {spotView && (
         <OnsiteSpotDialog
           spotKey={spotView.key}
@@ -301,7 +314,7 @@ export default function OnsiteImageViewer({
             setSpotView(null);
             openLinkedRecord(link);
           }}
-          onClose={() => setSpotView(null)}
+          onClose={closeSpotPanel}
           onChanged={afterLinksChanged}
         />
       )}

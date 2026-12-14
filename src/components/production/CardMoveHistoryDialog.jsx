@@ -9,7 +9,7 @@ import { format } from "date-fns";
 import { parseDate } from "@/lib/parseDate";
 import { STAGES, stageLabel, stageChip, formatDuration, buildPasses } from "./moveHistoryUtils";
 
-export default function CardMoveHistoryDialog({ item, open, onClose, onViewCard }) {
+export default function CardMoveHistoryDialog({ item, open, onClose, onViewCard, contentClassName = "" }) {
   const [moves, setMoves] = useState(null);
   const [openingCard, setOpeningCard] = useState(false);
   const now = Date.now();
@@ -46,7 +46,7 @@ export default function CardMoveHistoryDialog({ item, open, onClose, onViewCard 
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+      <DialogContent className={`max-w-lg max-h-[80vh] overflow-y-auto ${contentClassName}`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Clock className="w-4 h-4 text-slate-500" />

@@ -68,6 +68,7 @@ export default function ProductionCard({
   onViewMissingCard,     // called with a card id to open the card viewer dialog
   onOpenRoomInfo,        // called with item to open the combined room workspace for its room
   hideStageChip,         // the board column / station queue already names the card's stage
+  dialogLayerClass,      // extra stacking class for this card's dialogs (e.g. above a full-screen viewer)
 }) {
   const [showGlb, setShowGlb] = useState(false);
   const { openFilePreview } = useFilePreview();
@@ -618,7 +619,7 @@ export default function ProductionCard({
         />
       )}
       <Dialog open={!!noteDialog} onOpenChange={(open) => { if (!open) setNoteDialog(null); }}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <DialogContent className={`max-w-lg max-h-[85vh] overflow-y-auto ${dialogLayerClass || ""}`} onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle className="text-base">Note — {noteDialog?.title}</DialogTitle>
           </DialogHeader>
@@ -628,12 +629,18 @@ export default function ProductionCard({
           <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{noteDialog?.body}</p>
         </DialogContent>
       </Dialog>
-      <CardMoveHistoryDialog item={item} open={showMoveHistory} onClose={() => setShowMoveHistory(false)} />
+      <CardMoveHistoryDialog
+        item={item}
+        open={showMoveHistory}
+        onClose={() => setShowMoveHistory(false)}
+        contentClassName={dialogLayerClass || ""}
+      />
       <CardMissingItemsDialog
         card={item}
         open={showMissingItems}
         onClose={() => setShowMissingItems(false)}
         currentUser={currentUser}
+        contentClassName={dialogLayerClass || ""}
       />
       {viewingCad && (() => {
         const ext = (viewingCad.name || "").toLowerCase().split('.').pop();
