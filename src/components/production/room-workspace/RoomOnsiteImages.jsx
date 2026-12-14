@@ -1,14 +1,13 @@
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Camera, ImagePlus, Link2, Loader2, Lock, Trash2, X } from "lucide-react";
+import { Camera, ImagePlus, Link2, Loader2, Lock, Trash2 } from "lucide-react";
 import useRoomOnsiteImages from "./useRoomOnsiteImages";
 import OnsitePhoto from "./OnsitePhoto";
 import OnsiteImageViewer from "./OnsiteImageViewer";
 import OnsiteLinkDialog from "./OnsiteLinkDialog";
+import OnsiteUploadQueueDialog from "./OnsiteUploadQueueDialog";
 
 const sameEmail = (a, b) =>
   (a || "").trim().toLowerCase() !== "" && (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
@@ -27,57 +26,38 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const deniedReason = data?.reason || "";
   const cameraRef = useRef(null);
   const galleryRef = useRef(null);
-  const [pending, setPending] = useState(null); // { file, previewUrl }
-  const [caption, setCaption] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [uploadFiles, setUploadFiles] = useState([]);
+  const [uploadRoom, setUploadRoom] = useState(null);
   const [error, setError] = useState("");
   const [viewer, setViewer] = useState(null);
   const [linkTarget, setLinkTarget] = useState(null);
 
+  const queueOpen = uploadFiles.length > 0;
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages"] });
-    queryClient.invalidateQueries({ queryKey: ["onsitePhotoUrl"] });
   };
 
+  // The room is captured here, when the files are picked, so an upload that
+  // finishes after the user switches rooms still lands in the room it came from.
   const pick = (e) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!file) return;
-    setCaption("");
+    if (!files.length) return;
     setError("");
-    setPending({ file, previewUrl: URL.createObjectURL(file) });
+    setUploadRoom({ projectId: project.id, projectName: project.project_name, roomName });
+    setUploadFiles(files);
   };
 
-  const cancelPending = () => {
-    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
-    setPending(null);
+  const closeQueue = () => {
+    setUploadFiles([]);
+    setUploadRoom(null);
+    refresh();
   };
 
-  const save = async () => {
-    if (!pending) return;
-    setSaving(true);
-    setError("");
-    try {
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: pending.file });
-      const { data: result } = await base44.functions.invoke("roomOnsiteImages", {
-        action: "create",
-        project_id: project.id,
-        room_name: roomName,
-        file_uri,
-        file_name: pending.file.name,
-        caption: caption.trim(),
-      });
-      if (result?.error) {
-        setError(result.error);
-        return;
-      }
-      cancelPending();
-      refresh();
-    } catch (err) {
-      setError(err?.response?.data?.error || err?.response?.data?.reason || "Could not save this photo.");
-    } finally {
-      setSaving(false);
-    }
+  const afterSaved = (room) => {
+    if (!room?.projectId) return;
+    queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages", room.projectId, room.roomName] });
   };
 
   const canDelete = (image) =>
@@ -123,7 +103,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           size="sm"
           variant="outline"
           className="h-7 text-xs gap-1"
-          disabled={saving}
+          disabled={queueOpen}
           onClick={() => cameraRef.current?.click()}
         >
           <Camera className="w-3 h-3" /> Take photo
@@ -132,18 +112,13 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           size="sm"
           variant="outline"
           className="h-7 text-xs gap-1"
-          disabled={saving}
+          disabled={queueOpen}
           onClick={() => galleryRef.current?.click()}
         >
           <ImagePlus className="w-3 h-3" /> Upload
         </Button>
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={pick} />
-        <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={pick} />
-        {saving && (
-          <span className="flex items-center gap-1 text-[11px] text-slate-500">
-            <Loader2 className="w-3 h-3 animate-spin" /> Uploading…
-          </span>
-        )}
+        <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={pick} />
       </div>
       <p className="text-[10px] text-slate-400 mb-2">
         Stored privately — shop staff only, each photo opens through a short-lived signed link.
@@ -166,6 +141,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
                 <button type="button" onClick={() => setViewer(img)} className="block w-full" title="Open full size">
                   <OnsitePhoto
                     photoId={img.id}
+                    fileName={img.file_name}
                     alt={img.caption || img.file_name || "Onsite photo"}
                     className="w-full h-28 object-cover bg-slate-100"
                   />
@@ -207,44 +183,13 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
         </div>
       )}
 
-      {pending && createPortal(
-        <div
-          className="fixed inset-0 z-[130] bg-slate-950/80 flex items-center justify-center p-3"
-          onClick={() => !saving && cancelPending()}
-        >
-          <div className="w-full max-w-md rounded-xl bg-white p-3 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-slate-900">Add onsite photo</p>
-              <button
-                type="button"
-                onClick={cancelPending}
-                className="text-slate-400 hover:text-slate-700"
-                title="Cancel"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <img
-              src={pending.previewUrl}
-              alt="Selected onsite photo"
-              className="w-full max-h-[45vh] object-contain rounded-lg bg-slate-50 border border-slate-200"
-            />
-            <Input
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Caption (optional)"
-              autoFocus
-            />
-            {error && <p className="text-[11px] text-red-600">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={cancelPending} disabled={saving}>Cancel</Button>
-              <Button size="sm" className="bg-amber-600 hover:bg-amber-700" onClick={save} disabled={saving}>
-                {saving && <Loader2 className="w-3 h-3 animate-spin mr-1" />} Save photo
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {queueOpen && (
+        <OnsiteUploadQueueDialog
+          files={uploadFiles}
+          room={uploadRoom}
+          onClose={closeQueue}
+          onSaved={afterSaved}
+        />
       )}
 
       {viewer && (

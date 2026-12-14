@@ -67,7 +67,27 @@ export function mergeRoomPickupItems(pickupItems = [], missingItems = [], projec
   ].filter(i => i.project_id === projectId && normalizeRoom(i.room_name) === normalizeRoom(roomName));
 }
 
+/** Resolved / Completed — the one predicate behind ordering, counts and grouping. */
+export function isResolvedItem(item) {
+  return item?.stage === "resolved";
+}
+
+/**
+ * Open items first, resolved ones grouped at the bottom. Both groups keep the
+ * order they arrived in (the source list order), and nothing is mutated: this is
+ * a stable partition, so a record's status is never touched just to sort it.
+ */
+export function partitionItems(items = []) {
+  const open = [];
+  const resolved = [];
+  for (const item of items) {
+    if (isResolvedItem(item)) resolved.push(item);
+    else open.push(item);
+  }
+  return { open, resolved };
+}
+
 /** Items still needing work — the count shown on the room's Pickup / Missing button. */
 export function countOpenItems(items = []) {
-  return items.filter(i => i.stage !== "resolved").length;
+  return partitionItems(items).open.length;
 }

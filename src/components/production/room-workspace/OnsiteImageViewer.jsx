@@ -1,14 +1,19 @@
 import { createPortal } from "react-dom";
-import { Link2, Loader2, Trash2, X } from "lucide-react";
-import useOnsitePhotoUrl from "./useOnsitePhotoUrl";
+import { Link2, Loader2, RotateCw, Trash2, X } from "lucide-react";
+import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
+import { photoErrorMessage } from "@/lib/onsiteImage";
 
 /**
  * Full-size viewer for a privately stored onsite photo. The picture is fetched
  * through a fresh signed URL minted by the roomOnsiteImages function for this
- * photo id, so staff access is re-checked on every open.
+ * photo id, so staff access is re-checked on every open. HEIC photos are
+ * converted locally when the browser cannot show them directly.
  */
 export default function OnsiteImageViewer({ image, onClose, canDelete = false, onDelete, onLink }) {
-  const { data: url, isLoading } = useOnsitePhotoUrl(image?.id);
+  const { data: url, isLoading, isError, error, refetch, isFetching } = useOnsitePhotoBlob(
+    image?.id,
+    image?.file_name
+  );
   if (!image) return null;
 
   return createPortal(
@@ -54,10 +59,24 @@ export default function OnsiteImageViewer({ image, onClose, canDelete = false, o
       <div className="flex-1 min-h-0 flex items-center justify-center p-2">
         {isLoading ? (
           <Loader2 className="w-6 h-6 animate-spin text-white/70" />
-        ) : url ? (
-          <img src={url} alt={image.caption || image.file_name || "Onsite photo"} className="max-h-full max-w-full object-contain" />
+        ) : isError || !url ? (
+          <div className="max-w-sm px-4 text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm text-white/80">{photoErrorMessage(error)}</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="mt-3 inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Retry
+            </button>
+          </div>
         ) : (
-          <p className="text-sm text-white/70">This photo could not be opened.</p>
+          <img
+            src={url}
+            alt={image.caption || image.file_name || "Onsite photo"}
+            className="max-h-full max-w-full object-contain"
+          />
         )}
       </div>
 

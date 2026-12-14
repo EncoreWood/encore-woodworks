@@ -1,24 +1,25 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { PackageX, Plus, ArrowRight, Trash2, Factory } from "lucide-react";
+import { PackageX, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import PickupItemForm from "./PickupItemForm";
+import PickupItemRow from "./PickupItemRow";
 import RoomPhotosNotes from "./RoomPhotosNotes";
 import useRoomPickupItems from "./useRoomPickupItems";
-import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER, stageToMissingStatus } from "./pickupStages";
+import { STAGE_ORDER, partitionItems, stageToMissingStatus } from "./pickupStages";
 import { computeTotalPoints } from "@/lib/cardPoints";
 import useRoomOnsiteImages from "@/components/production/room-workspace/useRoomOnsiteImages";
-import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
 import OnsiteImageViewer from "@/components/production/room-workspace/OnsiteImageViewer";
 
 /**
  * One room's Pickup / Missing items — the body shared by the room's dialog and
  * the inline tab in the Room Workspace. Reads and writes the same PickupItem and
  * MissingItem records either way, so counts and edits always agree.
+ *
+ * Open items sit on top and resolved ones are grouped at the bottom, both in the
+ * order they came in. The same predicate drives the counts, so a status change
+ * moves an item between the groups as soon as the update is confirmed.
  */
 export default function RoomPickupMissingPanel({ project, roomName }) {
   const { unified, openCount, invalidate } = useRoomPickupItems(project, roomName);
@@ -27,6 +28,8 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState("items");
   const [viewer, setViewer] = useState(null);
+
+  const { open, resolved } = partitionItems(unified);
 
   const cycleStage = (item) => {
     const idx = STAGE_ORDER.indexOf(item.stage);
@@ -70,6 +73,18 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
 
   const linkedPhotos = (itemId) =>
     onsiteImages.filter(img => (img.linked_items || []).some(l => l.item_id === itemId));
+
+  const renderRow = (item) => (
+    <PickupItemRow
+      key={item._source + item.id}
+      item={item}
+      photos={linkedPhotos(item.id)}
+      onAdvance={cycleStage}
+      onSendToProduction={sendToProduction}
+      onDelete={remove}
+      onOpenPhoto={setViewer}
+    />
+  );
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -126,92 +141,15 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
             </div>
           ) : (
             <div className="space-y-2">
-              {unified.map(item => {
-                const photos = linkedPhotos(item.id);
-                return (
-                  <div
-                    key={item._source + item.id}
-                    className={cn(
-                      "flex flex-wrap items-center gap-2 p-3 rounded-lg border border-slate-200 bg-white",
-                      item.stage === "resolved" && "opacity-50"
-                    )}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className={cn("text-sm font-medium text-slate-900 truncate", item.stage === "resolved" && "line-through")}>
-                        {item.title}
-                      </p>
-                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                        <Badge variant="outline" className="text-xs capitalize">{item.type}</Badge>
-                        {item.reported_by && <span className="text-xs text-slate-400">by {item.reported_by}</span>}
-                        {item.production_item_id && (
-                          <Link to={createPageUrl("ShopProduction")}>
-                            <Badge variant="outline" className="text-xs text-blue-700 bg-blue-50 border-blue-200 gap-1 cursor-pointer hover:opacity-80">
-                              <Factory className="w-2.5 h-2.5" /> In Production
-                            </Badge>
-                          </Link>
-                        )}
-                      </div>
-                      {item.notes && <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.notes}</p>}
-                      {photos.length > 0 && (
-                        <div className="flex items-center gap-1 mt-1.5">
-                          {photos.slice(0, 3).map(photo => (
-                            <button
-                              key={photo.id}
-                              type="button"
-                              onClick={() => setViewer(photo)}
-                              className="flex-shrink-0"
-                              title="Open onsite photo"
-                            >
-                              <OnsitePhoto
-                                photoId={photo.id}
-                                alt={photo.caption || "Onsite photo"}
-                                className="w-9 h-9 rounded-md object-cover border border-slate-200 bg-slate-100"
-                              />
-                            </button>
-                          ))}
-                          {photos.length > 3 && (
-                            <span className="text-[10px] text-slate-400">+{photos.length - 3}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => cycleStage(item)}
-                      title="Click to advance stage"
-                      className={cn(
-                        "text-xs font-semibold border rounded-full px-2 py-0.5 transition-all hover:opacity-80",
-                        STAGE_COLORS[item.stage] || STAGE_COLORS.open
-                      )}
-                    >
-                      {STAGE_LABELS[item.stage] || item.stage}
-                    </button>
-
-                    {!item.production_item_id && item.stage !== "resolved" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs text-green-700 border-green-200 hover:bg-green-50 gap-1"
-                        onClick={() => sendToProduction(item)}
-                        title="Send to shop production queue so it can be built/cut"
-                      >
-                        <ArrowRight className="w-3 h-3" /> Send to Production
-                      </Button>
-                    )}
-
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-red-500 hover:text-red-700"
-                      onClick={() => remove(item)}
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                  </div>
-                );
-              })}
+              {open.map(renderRow)}
+              {resolved.length > 0 && (
+                <div className="flex items-center gap-2 pt-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Resolved</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="text-[10px] text-slate-400">{resolved.length}</span>
+                </div>
+              )}
+              {resolved.map(renderRow)}
             </div>
           )}
         </div>
