@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { LayoutDashboard, Home, Factory, MessageSquare, Clock, Menu, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { base44 } from "@/api/base44Client";
+import useVisualViewportBottom from "@/hooks/useVisualViewportBottom";
+
+const MORE_PAGE = "__more__";
 
 const ALL_TABS = [
   { label: "Time", icon: Clock, page: "TimeSheet", scope: ["TimeSheet"] },
@@ -13,15 +16,24 @@ const ALL_TABS = [
   { label: "Shop", icon: Factory, page: "ShopProduction", scope: ["ShopProduction"] },
   { label: "Tasks", icon: ListTodo, page: "MyAssignments", scope: ["MyAssignments"] },
   { label: "Chat", icon: MessageSquare, page: "ChatBoard", scope: ["ChatBoard"] },
-  { label: "More", icon: Menu, page: "__more__", scope: [] },
+  { label: "More", icon: Menu, page: MORE_PAGE, scope: [] },
 ];
 
 const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet"]);
+
+// One place decides what "current" means, so the highlight and the tap target
+// can never disagree.
+const isTabActive = (tab, pageName) => tab.scope.includes(pageName);
 
 export default function MobileTabBar({ currentPageName, onOpenMenu }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  // Keep the painted bar and its tap area on the same line when Safari's
+  // toolbar collapses or expands.
+  const bottomOffset = useVisualViewportBottom();
 
   useEffect(() => {
     const load = async () => {
@@ -32,12 +44,12 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
       if (emp) {
         const allowed = new Set(emp.allowed_pages || []);
         setTabs(ALL_TABS.filter(tab =>
-          tab.page === "__more__" ||
+          tab.page === MORE_PAGE ||
           tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
         ));
       } else {
         setTabs(ALL_TABS.filter(tab =>
-          tab.page === "__more__" || tab.scope.some(p => ALWAYS_ALLOWED.has(p))
+          tab.page === MORE_PAGE || tab.scope.some(p => ALWAYS_ALLOWED.has(p))
         ));
       }
     };
@@ -53,8 +65,13 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
     }
   }, [currentPageName, location, tabs]);
 
-  const handleTabPress = (tab) => {
-    if (tab.page === "__more__") {
+  // The pressed tab's own key comes off the element that was tapped — never an
+  // index from the render loop, which drifts as soon as a tab is filtered out.
+  const handleTabPress = (e) => {
+    const pageId = e.currentTarget.dataset.tabId;
+    const tab = tabsRef.current.find(t => t.page === pageId);
+    if (!tab) return;
+    if (tab.page === MORE_PAGE) {
       onOpenMenu?.();
       return;
     }
@@ -66,26 +83,41 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
 
   return (
     <nav
-      className="sm:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200 flex"
-      style={{ backgroundColor: "#9ca3af", paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-label="Main navigation"
+      className="sm:hidden fixed left-0 right-0 z-50 flex flex-nowrap items-stretch overflow-hidden border-t border-slate-300"
+      style={{
+        bottom: bottomOffset,
+        backgroundColor: "#9ca3af",
+        paddingBottom: "env(safe-area-inset-bottom)",
+      }}
     >
       {tabs.map((tab) => {
-        const isActive = tab.scope.includes(currentPageName);
+        const active = isTabActive(tab, currentPageName);
         return (
           <button
             key={tab.page}
             type="button"
-            onPointerDown={(e) => { e.preventDefault(); handleTabPress(tab); }}
+            data-tab-id={tab.page}
+            onClick={handleTabPress}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex-1 flex flex-col items-center justify-center gap-1 py-2 min-h-[52px] transition-colors active:opacity-60 touch-manipulation select-none",
-              isActive ? "text-amber-800" : "text-slate-700"
+              "relative flex-[1_1_0%] min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-0.5 py-1.5",
+              "touch-manipulation select-none transition-colors active:opacity-60",
+              active ? "text-amber-800" : "text-slate-700"
             )}
           >
-            <tab.icon className={cn("w-5 h-5", isActive && "drop-shadow-sm")} />
-            <span className={cn("text-[10px] font-semibold", isActive ? "text-amber-800" : "text-slate-700")}>
+            <tab.icon className="w-5 h-5 flex-shrink-0" />
+            <span
+              className={cn(
+                "block w-full text-center text-[10px] leading-tight font-semibold truncate",
+                active ? "text-amber-800" : "text-slate-700"
+              )}
+            >
               {tab.label}
             </span>
-            {isActive && <div className="absolute bottom-0 w-8 h-0.5 rounded-full bg-amber-600" />}
+            {active && (
+              <span className="pointer-events-none absolute bottom-0 left-1/2 -ml-4 w-8 h-0.5 rounded-full bg-amber-600" />
+            )}
           </button>
         );
       })}

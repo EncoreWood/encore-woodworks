@@ -115,7 +115,7 @@ export default function AppUpdateWatcher() {
   return (
     <div
       data-update-banner="true"
-      className="fixed left-1/2 bottom-4 z-[95] -translate-x-1/2 px-2 w-auto max-w-[calc(100vw-1rem)]"
+      className="fixed left-1/2 z-[95] -translate-x-1/2 px-2 w-auto max-w-[calc(100vw-1rem)] bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] sm:bottom-4"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       role="status"
     >
