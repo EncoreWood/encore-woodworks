@@ -30,7 +30,7 @@ import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus"
  */
 export default function RoomPickupMissingPanel({ project, roomName, showPhotosTab = true }) {
   const { unified, openCount, cardsById, invalidate } = useRoomPickupItems(project, roomName);
-  const { updateStatus, busyKey, isAdmin } = usePickupMissingStatus();
+  const { updateStatus, busyKey, role } = usePickupMissingStatus();
   const { data: onsiteData } = useRoomOnsiteImages(project?.id, roomName);
   const onsiteImages = onsiteData?.photos || [];
   const [showForm, setShowForm] = useState(false);
@@ -100,7 +100,7 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
       item={item}
       linkedCard={cardsById.get(item.linked_card_id)}
       photos={linkedPhotos(item.id)}
-      canEditStatus={isAdmin}
+      role={role}
       busy={busyKey === item.key}
       onStatus={updateStatus}
       onSendToProduction={sendToProduction}
@@ -121,7 +121,7 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
           </p>
         </div>
         {activeTab === "items" && (
-          <Button size="sm" className="bg-amber-600 hover:bg-amber-700 gap-1.5 h-7 text-xs" onClick={() => setShowForm(true)}>
+          <Button className="bg-amber-600 hover:bg-amber-700 gap-1.5 h-11 px-3 text-xs" onClick={() => setShowForm(true)}>
             <Plus className="w-3.5 h-3.5" /> Add Item
           </Button>
         )}

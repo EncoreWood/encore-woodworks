@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { statusWriteFor } from "@/lib/pickupMissingModel";
+import { canEditMissingDetails } from "@/lib/pickupItemActions";
 
 // Every list that shows this work, so one change lands in both views at once.
 const AFFECTED_QUERIES = [
@@ -33,7 +34,9 @@ export default function usePickupMissingStatus() {
   const { user } = useAuth();
   const [busyKey, setBusyKey] = useState(null);
 
-  const isAdmin = user?.role === "admin";
+  // One role rule for every surface: admins may change a status (the status
+  // function is admin-only on the server too). Never decided by device.
+  const isAdmin = canEditMissingDetails(user?.role);
 
   const invalidate = () => {
     for (const key of AFFECTED_QUERIES) {
@@ -75,5 +78,5 @@ export default function usePickupMissingStatus() {
     }
   };
 
-  return { updateStatus, busyKey, isAdmin };
+  return { updateStatus, busyKey, isAdmin, role: user?.role };
 }

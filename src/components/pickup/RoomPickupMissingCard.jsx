@@ -5,18 +5,27 @@ import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
 import MissingItemCardBody from "@/components/missing/MissingItemCardBody";
 import MissingItemCardStage from "@/components/missing/MissingItemCardStage";
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
+import { cardActions } from "@/lib/pickupItemActions";
+
+// The app's own button scale is 44px (h-11); these controls are held to it
+// explicitly so a shop-floor iPad gets a real tap target, and so nothing here
+// depends on a hover state or on a wide viewport to be reachable.
+const ACTION_BUTTON = "h-11 px-3 text-xs gap-1";
+const ICON_BUTTON = "h-11 w-11";
 
 /**
  * One entry of a room's Pickup / Missing list. It renders the same card body,
  * status control and card-stage chip as Shop Production → Missing, so an item
  * reads identically in both places; only the room's own extras (its onsite
  * photos, sending a pickup item to production, deleting) are added here.
+ *
+ * Which controls appear comes from cardActions() — role-based, never by device.
  */
 export default function RoomPickupMissingCard({
   item,
   linkedCard,
   photos = [],
-  canEditStatus,
+  role,
   busy,
   onStatus,
   onSendToProduction,
@@ -25,8 +34,12 @@ export default function RoomPickupMissingCard({
   onViewCard,
   onEdit,
 }) {
-  const isPickup = item._source === "pickup";
-  const showSend = isPickup && !item.linked_card_id && !item.resolved;
+  const actions = cardActions({
+    source: item._source,
+    resolved: item.resolved,
+    linkedCardId: item.linked_card_id,
+    role,
+  });
 
   const photoStrip = photos.length > 0 ? (
     <div className="mt-1.5 flex items-center gap-1">
@@ -59,46 +72,47 @@ export default function RoomPickupMissingCard({
     >
       <MissingItemCardBody item={item} linkedCard={linkedCard} photos={photoStrip} />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <MissingItemStatusSelect
           item={item}
-          canEdit={canEditStatus}
+          canEdit={actions.showStatusMenu}
           busy={busy}
           onSelect={(value) => onStatus(item, value)}
         />
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showSend && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {actions.showSendToProduction && (
             <Button
-              size="sm"
               variant="outline"
-              className="h-7 text-xs text-green-700 border-green-200 hover:bg-green-50 gap-1"
+              className={cn(ACTION_BUTTON, "text-green-700 border-green-200 hover:bg-green-50")}
               onClick={() => onSendToProduction(item)}
               title="Send to shop production queue so it can be built/cut"
             >
-              <ArrowRight className="w-3 h-3" /> Send to Production
+              <ArrowRight className="w-3.5 h-3.5" /> Send to Production
             </Button>
           )}
-          {canEditStatus && !isPickup && !item.resolved && (
+          {actions.showEditDetails && (
             <Button
-              size="sm"
               variant="outline"
-              className="h-7 gap-1 text-xs text-slate-700"
+              className={cn(ACTION_BUTTON, "text-slate-700")}
               onClick={() => onEdit?.(item.source_record)}
               title="Edit what is missing — quantity, sizes, material, finish, notes"
             >
-              <Pencil className="w-3 h-3" /> Edit
+              <Pencil className="w-3.5 h-3.5" /> Edit
             </Button>
           )}
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-red-500 hover:text-red-700"
-            onClick={() => onDelete(item)}
-            title="Delete"
-          >
-            <Trash2 className="w-3 h-3" />
-          </Button>
+          {actions.showDelete && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={cn(ICON_BUTTON, "text-red-500 hover:text-red-700")}
+              onClick={() => onDelete(item)}
+              title="Delete"
+              aria-label="Delete item"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 

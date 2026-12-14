@@ -63,15 +63,17 @@ export default function MissingItemEditDialog({ item, open, onClose, onSave, sav
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      {/* Column layout with a capped height: the fields scroll and the footer
+          (Cancel / Save) stays on screen at every orientation. */}
+      <DialogContent className="flex max-w-lg flex-col overflow-hidden">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Edit missing item</DialogTitle>
           <p className="mt-1 text-xs text-slate-500">
             Changes save to this missing item only. Its production card, links and status stay as they are.
           </p>
         </DialogHeader>
 
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto py-1 pr-1">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
           <div>
             <label className={LABEL}>What is missing</label>
             <Input value={form.name} onChange={e => set("name", e.target.value)} className={FIELD} />
@@ -164,7 +166,7 @@ export default function MissingItemEditDialog({ item, open, onClose, onSave, sav
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-shrink-0 pt-1">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button onClick={submit} disabled={saving} className="bg-slate-800 hover:bg-slate-900">
             {saving ? "Saving…" : "Save changes"}
