@@ -226,7 +226,12 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
       />
 
       {viewer && (
-        <OnsiteImageViewer image={viewer} onClose={() => setViewer(null)} />
+        <OnsiteImageViewer
+          image={viewer}
+          onClose={() => setViewer(null)}
+          project={project}
+          roomName={roomName}
+        />
       )}
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
       <MissingItemEditDialog

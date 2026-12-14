@@ -163,6 +163,12 @@ test("close, Escape, actions and counters are all still there", () => {
 });
 
 test("the pickup modal's photo viewer is untouched", () => {
-  assert.ok(pickup.includes("<OnsiteImageViewer image={viewer} onClose={() => setViewer(null)} />"));
+  assert.ok(pickup.includes("<OnsiteImageViewer"));
+  assert.ok(pickup.includes("image={viewer}"));
+  assert.ok(pickup.includes("onClose={() => setViewer(null)}"));
+  // The job and room are handed over only so a marked spot can search that room's
+  // own production cards; the viewer itself behaves exactly as before.
+  assert.ok(pickup.includes("project={project}"));
+  assert.ok(pickup.includes("roomName={roomName}"));
   assert.ok(!pickup.includes("showNotes"), "photo only there, as before");
 });

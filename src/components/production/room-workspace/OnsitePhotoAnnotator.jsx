@@ -1,20 +1,56 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Loader2, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, MapPin, PenLine, Square, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
+import OnsiteHotspotChooser from "./OnsiteHotspotChooser";
 import { arrowHead, isMeaningfulMark, toNormalized, toPixels } from "@/lib/onsiteAnnotation";
+import { HOTSPOT_TOOLS, hotspotFromPoints, isMeaningfulHotspot } from "@/lib/onsiteHotspots";
 
 const TOOLS = [
   { key: "pen", label: "Pen", Icon: PenLine },
   { key: "arrow", label: "Arrow", Icon: ArrowUpRight },
   { key: "box", label: "Box", Icon: Square },
+  // Marks a spot or an area to point at a real card. Its own tool: it is never
+  // saved as photo markup, it opens the card chooser instead.
+  { key: "hotspot", label: "Link Card", Icon: MapPin },
 ];
 
 // High-contrast ink that reads on a bright kitchen and on a dark garage alike,
 // with a soft dark halo so it stays visible over white cabinets.
 const INK = "#f43f5e";
 const INK_WIDTH = 4;
+// Card marks get their own colour so they never read as pen/arrow/box markup.
+const HOTSPOT_INK = "#22d3ee";
+
+function paintHotspot(ctx, hotspot, width, height) {
+  const points = (hotspot.points || []).map((point) => toPixels(point, width, height));
+  if (!points.length) return;
+  const ring = Math.max(10, Math.min(width, height) * 0.035);
+
+  ctx.save();
+  ctx.strokeStyle = HOTSPOT_INK;
+  ctx.fillStyle = "rgba(34, 211, 238, 0.18)";
+  ctx.lineWidth = 3;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+  ctx.shadowBlur = 3;
+
+  if (hotspot.tool === "region" && points.length >= 2) {
+    const [a, b] = points;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    const point = points[0];
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, ring, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 function paintMark(ctx, mark, width, height) {
   const points = (mark.points || []).map((point) => toPixels(point, width, height));
@@ -73,7 +109,7 @@ function paintMark(ctx, mark, width, height) {
  * file is never altered: only the overlay is stored, with the revision it was
  * loaded at, so a stale save is refused instead of overwriting newer markup.
  */
-export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite photo", onExit, onSaved }) {
+export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite photo", project, roomName, onExit, onSaved }) {
   const imgRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
@@ -83,6 +119,10 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  // A marked spot or area waiting for its card. Kept apart from `marks`: it is a
+  // card link, not photo markup, so it is never written to the overlay.
+  const [hotspot, setHotspot] = useState(null);
+  const hotspotStartRef = useRef(null);
   // Saved markup is loaded once, so drawing in progress is never reset under the
   // hand by a background refetch.
   const loadedRef = useRef(false);
@@ -134,8 +174,12 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, box.width, box.height);
     for (const mark of marks) paintMark(ctx, mark, box.width, box.height);
-    if (draft) paintMark(ctx, draft, box.width, box.height);
-  }, [marks, draft, box]);
+    if (draft) {
+      if (HOTSPOT_TOOLS.includes(draft.tool)) paintHotspot(ctx, draft, box.width, box.height);
+      else paintMark(ctx, draft, box.width, box.height);
+    }
+    if (hotspot) paintHotspot(ctx, hotspot, box.width, box.height);
+  }, [marks, draft, hotspot, box]);
 
   useLayoutEffect(() => {
     draw();
@@ -181,6 +225,11 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
       // Capture is a nicety; drawing still works without it.
     }
     pointerRef.current = event.pointerId;
+    if (tool === "hotspot") {
+      hotspotStartRef.current = point;
+      setDraftMark({ tool: "pin", points: [point, point] });
+      return;
+    }
     setDraftMark({ tool, points: [point, point] });
   };
 
@@ -190,7 +239,12 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
     if (!point) return;
     event.preventDefault();
     const current = draftRef.current;
-    if (current.tool === "pen") {
+    if (HOTSPOT_TOOLS.includes(current.tool)) {
+      // A tap leaves a pin; dragging turns the same gesture into an area.
+      const start = hotspotStartRef.current || current.points[0];
+      const dragged = Math.abs(point.x - start.x) >= 0.02 || Math.abs(point.y - start.y) >= 0.02;
+      setDraftMark({ tool: dragged ? "region" : "pin", points: [start, point] });
+    } else if (current.tool === "pen") {
       setDraftMark({ ...current, points: [...current.points, point] });
     } else {
       setDraftMark({ ...current, points: [current.points[0], point] });
@@ -207,7 +261,19 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
     }
     const finished = draftRef.current;
     setDraftMark(null);
-    if (finished && isMeaningfulMark(finished)) {
+    hotspotStartRef.current = null;
+    if (!finished) return;
+    if (HOTSPOT_TOOLS.includes(finished.tool)) {
+      const marked = hotspotFromPoints(finished.tool, finished.points);
+      // A drag too small to be an area still counts as the spot it started on.
+      if (isMeaningfulHotspot(marked)) setHotspot(marked);
+      else {
+        const pin = hotspotFromPoints("pin", [finished.points[0]]);
+        if (pin) setHotspot(pin);
+      }
+      return;
+    }
+    if (isMeaningfulMark(finished)) {
       setMarks((list) => [...list, finished]);
     }
   };
@@ -317,10 +383,26 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
         />
       </div>
 
+      {tool === "hotspot" && !hotspot && (
+        <p className="px-3 pb-2 text-[11px] text-cyan-200 flex-shrink-0">
+          Tap a spot or drag an area on the photo, then pick the card it belongs to.
+        </p>
+      )}
+
       {notice && (
         <p className="px-3 pb-2 text-[11px] font-semibold text-red-300 flex-shrink-0" role="status">
           {notice}
         </p>
+      )}
+
+      {hotspot && (
+        <OnsiteHotspotChooser
+          hotspot={hotspot}
+          project={project}
+          roomName={roomName}
+          photoLabel={label}
+          onClose={() => setHotspot(null)}
+        />
       )}
     </div>
   );

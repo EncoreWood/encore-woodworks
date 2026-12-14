@@ -229,6 +229,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           focusNotes={viewerNotesFocus}
           currentUser={currentUser}
           onChanged={refresh}
+          project={project}
+          roomName={roomName}
         />
       )}
 

@@ -38,6 +38,8 @@ export default function OnsiteImageViewer({
   focusNotes = false,
   currentUser,
   onChanged,
+  project,
+  roomName,
 }) {
   const { data: url, isLoading, isError, error, refetch, isFetching } = useOnsitePhotoBlob(
     image?.id,
@@ -146,6 +148,8 @@ export default function OnsiteImageViewer({
               photoId={image.id}
               url={url}
               label={label}
+              project={project}
+              roomName={roomName}
               onExit={() => setAnnotating(false)}
               onSaved={() => refetchOverlay()}
             />
