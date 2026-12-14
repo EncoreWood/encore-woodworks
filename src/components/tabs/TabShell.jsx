@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TabsContext } from "./TabContext";
+import useBlockNativeRefresh from "@/hooks/useBlockNativeRefresh";
 
 // Pages that render outside the app shell (no sidebar / top bar).
 const BARE_PAGES = new Set(["ClientPortal", "InventoryScan"]);
@@ -17,6 +18,9 @@ const currentPath = () => window.location.pathname + window.location.search;
 export default function TabShell({ RouteView, LayoutWrapper }) {
   const location = useLocation();
   const navigate = useNavigate();
+
+  // A scroll back up to the top must never arm the browser's reload-on-pull.
+  useBlockNativeRefresh();
 
   const [state, setState] = useState(() => {
     const tab = { id: newId(), path: currentPath() };

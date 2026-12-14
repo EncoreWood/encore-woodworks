@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
  * The nearest vertically scrollable ancestor of a touched node — the element
  * that actually scrolls on this page (each open tab is its own scroll panel).
  */
-function findScroller(node) {
+export function findScroller(node) {
   let el = node instanceof Element ? node : null;
   while (el && el !== document.body && el !== document.documentElement) {
     const style = window.getComputedStyle(el);

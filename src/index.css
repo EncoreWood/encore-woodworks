@@ -82,6 +82,12 @@
     @apply border-border outline-ring/50;
   }
 
+  /* No browser pull-to-refresh reload while scrolling back to the top */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
   body {
     @apply bg-background text-foreground;
   }
