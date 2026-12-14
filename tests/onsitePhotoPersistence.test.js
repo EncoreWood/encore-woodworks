@@ -32,8 +32,8 @@ test("strict declared schemas accept legacy records and reject undeclared or ove
   validate(f.schemas.RoomOnsiteImage, photo);
   validate(f.schemas.RoomPhotoNoteTask, legacy);
   const target = f.schemas.RoomOnsiteImage.properties.overlay.items.properties.target;
-  validate(target, { kind: "pickup", id: "synthetic_id" });
-  for (const value of [{ kind: "missing", id: "x" }, { kind: "pickup", id: "x", title: "extra" }, { kind: "pickup", id: "x".repeat(81) }, { kind: "pickup" }]) assert.throws(() => validate(target, value));
+  validate(target, { kind: "pickup", id: "synthetic_id" }, "target", false);
+  for (const value of [{ kind: "missing", id: "x" }, { kind: "pickup", id: "x", title: "extra" }, { kind: "pickup", id: "x".repeat(81) }, { kind: "pickup" }]) assert.throws(() => validate(target, value, "target", false));
   assert.throws(() => validate(f.schemas.RoomPhotoNoteTask, { ...legacy, spot_id: "x".repeat(81) }));
   assert.throws(() => validate(f.schemas.RoomOnsiteImage, { ...photo, other_link_store: [] }));
 });
