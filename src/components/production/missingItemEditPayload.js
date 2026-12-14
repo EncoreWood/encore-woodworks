@@ -1,4 +1,4 @@
-import { getSizeBreakdown } from "./missingItemSizes";
+import { getSizeBreakdown } from "./missingItemSizes.js";
 
 const trim = (v) => (v == null ? "" : String(v).trim());
 const WHOLE = /^[1-9]\d*$/;

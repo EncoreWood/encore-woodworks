@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PackageX, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import MissingItemEditDialog from "@/components/production/MissingItemEditDialog";
 import PickupItemForm from "./PickupItemForm";
 import RoomPickupMissingCard from "./RoomPickupMissingCard";
 import RoomPhotosNotes from "./RoomPhotosNotes";
@@ -35,6 +37,8 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
   const [tab, setTab] = useState("items");
   const [viewer, setViewer] = useState(null);
   const [viewCardId, setViewCardId] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const { open, resolved } = partitionUnified(unified);
 
@@ -66,6 +70,23 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
     entity.delete(item.id).then(invalidate);
   };
 
+  // Edit writes only this record's own fields (name, quantity/sizes, material,
+  // finish, notes). Its card link, its status and the card's stage are untouched.
+  const saveEdit = async (item, payload) => {
+    setSavingEdit(true);
+    try {
+      await base44.entities.MissingItem.update(item.id, payload);
+      toast.success("Missing item updated ✓");
+      setEditingItem(null);
+      invalidate();
+    } catch (err) {
+      console.error("Failed to update missing item:", err);
+      toast.error("Save failed — nothing was changed. Try again.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const linkedPhotos = (itemId) =>
     onsiteImages.filter(img => (img.linked_items || []).some(l => l.item_id === itemId));
 
@@ -82,6 +103,7 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
       onDelete={remove}
       onOpenPhoto={setViewer}
       onViewCard={setViewCardId}
+      onEdit={setEditingItem}
     />
   );
 
@@ -192,6 +214,13 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
         <OnsiteImageViewer image={viewer} onClose={() => setViewer(null)} />
       )}
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
+      <MissingItemEditDialog
+        item={editingItem}
+        open={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={saveEdit}
+        saving={savingEdit}
+      />
     </div>
   );
 }

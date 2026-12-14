@@ -4,7 +4,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ArrowLeftRight, Factory, MoreVertical, Pencil } from "lucide-react";
@@ -117,6 +116,17 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
                 </button>
               ) : null}
 
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => onEdit?.(item.source_record)}
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                title="Edit what is missing — quantity, sizes, material, finish, notes"
+              >
+                <Pencil className="h-3.5 w-3.5 flex-shrink-0" />
+                Edit
+              </button>
+
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -141,10 +151,6 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
                       Already Open
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => onEdit?.(item.source_record)} className="text-xs">
-                    <Pencil className="mr-1 h-3 w-3" /> Edit details
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 

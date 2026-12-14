@@ -1,4 +1,4 @@
-import { ArrowRight, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
@@ -23,6 +23,7 @@ export default function RoomPickupMissingCard({
   onDelete,
   onOpenPhoto,
   onViewCard,
+  onEdit,
 }) {
   const isPickup = item._source === "pickup";
   const showSend = isPickup && !item.linked_card_id && !item.resolved;
@@ -76,6 +77,17 @@ export default function RoomPickupMissingCard({
               title="Send to shop production queue so it can be built/cut"
             >
               <ArrowRight className="w-3 h-3" /> Send to Production
+            </Button>
+          )}
+          {canEditStatus && !isPickup && !item.resolved && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 text-xs text-slate-700"
+              onClick={() => onEdit?.(item.source_record)}
+              title="Edit what is missing — quantity, sizes, material, finish, notes"
+            >
+              <Pencil className="w-3 h-3" /> Edit
             </Button>
           )}
           <Button
