@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Package, Plus, ArrowRight, ArrowLeft, X, PanelRightOpen, PanelRightClose, ChevronsDownUp, ChevronsUpDown, Layers, LayoutGrid, Info } from "lucide-react";
+import { Package, PackageX, Plus, ArrowRight, ArrowLeft, X, PanelRightOpen, PanelRightClose, ChevronsDownUp, ChevronsUpDown, Layers, LayoutGrid, Info } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,9 @@ import TypeGroupedGrid from "@/components/production/TypeGroupedGrid";
 import ProductionItemForm from "@/components/production/ProductionItemForm";
 import RoomCardTile from "./RoomCardTile";
 import RoomInfoPane from "./RoomInfoPane";
+import { RoomPaneContext } from "./RoomPaneContext";
+import RoomPickupMissingPanel from "@/components/pickup/RoomPickupMissingPanel";
+import useRoomPickupItems from "@/components/pickup/useRoomPickupItems";
 import RoomProgressBar from "@/components/production/RoomProgressBar";
 import { roomPts } from "@/lib/roomPts";
 import { computeTotalPoints, pointsAuditEntry } from "@/lib/cardPoints";
@@ -82,6 +85,10 @@ export default function RoomWorkspace({
   useEffect(() => { setShowAllCards(false); }, [activeRoom]);
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  // Which list the cards pane shows: this room's production cards, or its
+  // Pickup / Missing items inline (same pane, never a modal or another page)
+  const [paneTab, setPaneTab] = useState("cards");
+  useEffect(() => { setPaneTab("cards"); }, [activeRoom]);
 
   const roomItems = (items || []).filter(
     i => i.project_id === project.id && i.room_name === activeRoom && !i.is_job_info && !i.is_merged
@@ -89,6 +96,9 @@ export default function RoomWorkspace({
   const stagedItems = roomItems.filter(i => !i.stage);
   const inProductionItems = roomItems.filter(i => i.stage);
   const count = roomItems.length;
+
+  // Same records the pickup list reads, so the tab badge always agrees with it
+  const { openCount: pickupOpenCount } = useRoomPickupItems(project, activeRoom);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["productionItems"] });
@@ -283,6 +293,7 @@ export default function RoomWorkspace({
           project={project}
           roomName={activeRoom}
           cardCount={count}
+          currentUser={currentUser}
           onViewCards={wide ? () => setShowAllCards(true) : undefined}
           onSelectRoom={(name) => { setActiveRoom(name); setSelected(new Set()); setExpanded(new Set()); }}
           onClose={wide ? onClose : undefined}
@@ -294,6 +305,12 @@ export default function RoomWorkspace({
   // Rendered into the body so no page wrapper can capture the fixed positioning:
   // the panel always starts just below the app's top bars, keeping Exit View reachable.
   return createPortal(
+    <RoomPaneContext.Provider
+      value={{
+        // The room's existing Pickup/Missing button drives this pane instead of a modal
+        openPickup: () => { setPaneTab("pickup"); setNarrowView("cards"); },
+      }}
+    >
     <div
       className="fixed left-0 right-0 bottom-0 z-30 bg-slate-200/80 p-1 sm:p-2"
       style={{
@@ -393,6 +410,42 @@ export default function RoomWorkspace({
 
           {/* Production cards — full width beside the pane, the only view on narrow screens */}
           <div className={wide || narrowView === "cards" ? "flex-1 flex flex-col min-w-0 min-h-0" : "hidden"}>
+            {/* Pane tabs: Production Cards by default, or this room's Pickup / Missing
+                list, which replaces the cards and their bulk controls inline */}
+            <div className="flex items-center gap-1 px-2 pt-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setPaneTab("cards")}
+                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                  paneTab === "cards"
+                    ? "bg-amber-600 border-amber-600 text-white"
+                    : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+                aria-pressed={paneTab === "cards"}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span className="whitespace-nowrap">Production Cards</span>
+                <span className={`rounded-full px-1.5 text-[10px] ${paneTab === "cards" ? "bg-white/25" : "bg-slate-100 text-slate-500"}`}>{count}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaneTab("pickup")}
+                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                  paneTab === "pickup"
+                    ? "bg-amber-600 border-amber-600 text-white"
+                    : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+                aria-pressed={paneTab === "pickup"}
+              >
+                <PackageX className="w-3.5 h-3.5" />
+                <span className="whitespace-nowrap">Pickup / Missing</span>
+                <span className={`rounded-full px-1.5 text-[10px] ${paneTab === "pickup" ? "bg-white/25" : "bg-slate-100 text-slate-500"}`}>{pickupOpenCount}</span>
+              </button>
+            </div>
+            {paneTab === "pickup" ? (
+              <RoomPickupMissingPanel project={project} roomName={activeRoom} />
+            ) : (
+            <>
             <div className="flex flex-wrap items-center gap-1.5 px-2 sm:px-3 py-1.5 border-b border-slate-100 flex-shrink-0">
               {wide && (
                 <Button
@@ -511,6 +564,8 @@ export default function RoomWorkspace({
                 <TypeGroupedGrid items={roomItems} renderCard={renderCard} gridClassName={gridClass} />
               )}
             </div>
+            </>
+            )}
           </div>
 
           {/* Room info — a peer pane, never a modal: docked to the right when there is
@@ -586,7 +641,8 @@ export default function RoomWorkspace({
         rooms={project.rooms || []}
         isLoading={createMutation.isPending || updateMutation.isPending}
       />
-    </div>,
+    </div>
+    </RoomPaneContext.Provider>,
     document.body
   );
 }

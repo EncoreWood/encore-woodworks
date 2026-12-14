@@ -1,0 +1,70 @@
+import { createPortal } from "react-dom";
+import { Link2, Loader2, Trash2, X } from "lucide-react";
+import useSignedFileUrl from "./useSignedFileUrl";
+
+/**
+ * Full-size viewer for a privately stored onsite photo. The picture is fetched
+ * through a fresh signed URL each time it is opened.
+ */
+export default function OnsiteImageViewer({ image, onClose, canDelete = false, onDelete, onLink }) {
+  const { data: url, isLoading } = useSignedFileUrl(image?.file_uri);
+  if (!image) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[120] bg-slate-950/90 flex flex-col" onClick={onClose}>
+      <div
+        className="flex items-center gap-1 px-2 py-2 text-white flex-shrink-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-sm font-semibold truncate flex-1 px-1">
+          {image.caption || image.file_name || "Onsite photo"}
+        </p>
+        {onLink && (
+          <button
+            type="button"
+            onClick={() => onLink(image)}
+            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            title="Link this photo to a pickup/missing item"
+          >
+            <Link2 className="w-4 h-4" /> <span className="hidden sm:inline">Link</span>
+          </button>
+        )}
+        {canDelete && onDelete && (
+          <button
+            type="button"
+            onClick={() => onDelete(image)}
+            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-xs font-semibold text-red-100"
+            title="Delete photo"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20"
+          title="Close"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 min-h-0 flex items-center justify-center p-2">
+        {isLoading ? (
+          <Loader2 className="w-6 h-6 animate-spin text-white/70" />
+        ) : url ? (
+          <img src={url} alt={image.caption || image.file_name || "Onsite photo"} className="max-h-full max-w-full object-contain" />
+        ) : (
+          <p className="text-sm text-white/70">This photo could not be opened.</p>
+        )}
+      </div>
+
+      <p className="text-[11px] text-white/60 text-center pb-3 px-3 truncate">
+        {image.uploaded_by_name}
+        {image.created_date ? ` · ${new Date(image.created_date).toLocaleString()}` : ""}
+      </p>
+    </div>,
+    document.body
+  );
+}
