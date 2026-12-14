@@ -28,8 +28,10 @@ export function sameStamp(loaded, live) {
   if (!live) return true;
   if (loaded.id && live.id) return loaded.id === live.id;
   if (loaded.entry && live.entry) return loaded.entry === live.entry;
-  if (!live.value) return true;
-  return loaded.value === live.value;
+  // Nothing comparable on both sides (a dev page against a built version.json, or
+  // the other way round). That is "no news", never a reason to reload: comparing a
+  // dev entry path to a build id is always a mismatch, which reloads on every load.
+  return true;
 }
 
 async function withTimeout(run) {
