@@ -100,6 +100,12 @@ test("both real private upload layouts of this app are accepted", () => {
   assert.equal(privateFileProblem(LEGACY_URI, APP_ID), null);
   // A leading/trailing space from a form field is trimmed, not rejected.
   assert.equal(privateFileProblem(`  ${CURRENT_URI}  `, APP_ID), null);
+  // Ordinary camera file names keep their brackets, apostrophes and spaces.
+  assert.equal(
+    privateFileProblem(`mp/private/${APP_ID}/documents/6168b53fa1a2b3c4d5e6f708/6168b53fa1_Kitchen Island (1).jpg`, APP_ID),
+    null
+  );
+  assert.equal(privateFileProblem(`mp/private/${APP_ID}/6168b53fa_Eve's Kitchen.JPG`, APP_ID), null);
 });
 
 test("public links, other apps, traversal and junk are refused", () => {

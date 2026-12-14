@@ -57,11 +57,21 @@ export function staffDecision({ user, employees = [], portalEmails = [] } = {}) 
 // The provider's private references are path-like, never URLs. Uploads made now
 // come back as mp/private/<app>/<folder>/<hash>/<file>; older ones are
 // mp/private/<app>/<hash>_<file>. Both are this app's own private files.
-const LEGACY_REST = /^[A-Za-z0-9]+_[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/;
+const LEGACY_PREFIX = /^[A-Za-z0-9]+_/;
 const FOLDER_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 const HASH_SEGMENT = /^[A-Za-z0-9]{8,64}$/;
-const FILE_LEAF = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/;
+// The provider generates the folder and hash; the last part is the person's own
+// file name, so it keeps ordinary characters (spaces, brackets, apostrophes)
+// while never being a path piece of its own.
+const UNSAFE_LEAF = /[/\\:*?"<>|\u0000-\u001f\u007f]/;
 const FILE_EXT = /\.[A-Za-z0-9]{2,5}$/;
+
+function leafProblem(leaf) {
+  if (!leaf || leaf.length > 200) return true;
+  if (UNSAFE_LEAF.test(leaf)) return true;
+  if (/^[.\s]/.test(leaf) || /[.\s]$/.test(leaf)) return true;
+  return !FILE_EXT.test(leaf);
+}
 
 export function privateFileProblem(fileUri, appId) {
   if (typeof fileUri !== "string" || !fileUri.trim()) return "A photo file is required.";
@@ -80,10 +90,9 @@ export function privateFileProblem(fileUri, appId) {
     return "That file reference is not valid.";
   }
   const parts = rest.split("/");
-  const leaf = parts[parts.length - 1];
-  if (!FILE_LEAF.test(leaf) || !FILE_EXT.test(leaf)) return "That file reference is not valid.";
+  if (leafProblem(parts[parts.length - 1])) return "That file reference is not valid.";
   if (parts.length === 1) {
-    return LEGACY_REST.test(rest) ? null : "That file reference is not valid.";
+    return LEGACY_PREFIX.test(rest) ? null : "That file reference is not valid.";
   }
   if (parts.length === 3 && FOLDER_SEGMENT.test(parts[0]) && HASH_SEGMENT.test(parts[1])) {
     return null;
