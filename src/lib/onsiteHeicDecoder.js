@@ -2,7 +2,10 @@
 // Import it as an asset so neither Vite's dependency optimizer nor Rollup can
 // rewrite its Emscripten environment detection. Vite emits a same-origin,
 // content-hashed .mjs asset in production; there is no CDN or converter service.
-import browserDecoderUrl from "libheif-js/libheif-wasm/libheif-bundle.mjs?url";
+const browserDecoderUrl = new URL(
+  "../../node_modules/libheif-js/libheif-wasm/libheif-bundle.mjs",
+  import.meta.url,
+).href;
 
 export default async function onsiteHeicDecoder() {
   // The URL is a static Vite asset import above, not caller-controlled input.
