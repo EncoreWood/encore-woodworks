@@ -822,7 +822,7 @@ export default function Layout({ children, currentPageName }) {
       </main>
 
       {/* Mobile Tab Bar */}
-      <MobileTabBar currentPageName={currentPageName} onOpenMenu={() => setMobileNavOpen(true)} />
+      <MobileTabBar onOpenMenu={() => setMobileNavOpen(true)} />
 
       {/* Mobile Nav Drawer — portalled above the tab bar so taps and scroll work */}
       {mobileNavOpen && (

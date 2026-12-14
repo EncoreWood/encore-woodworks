@@ -25,7 +25,9 @@ const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignmen
 // can never disagree.
 const isTabActive = (tab, pageName) => tab.scope.includes(pageName);
 
-export default function MobileTabBar({ currentPageName, onOpenMenu }) {
+const pageKeyOf = (path) => (path || "").split("?")[0].replace(/^\//, "");
+
+export default function MobileTabBar({ onOpenMenu }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
@@ -56,14 +58,15 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
     load();
   }, []);
 
+  // Remember where each tab was, keyed off the URL itself — never off the
+  // active-tab prop, which can still hold the previous page for a render and
+  // would file one tab's page under the tab you just left.
   useEffect(() => {
-    for (const tab of tabs) {
-      if (tab.scope.includes(currentPageName)) {
-        sessionStorage.setItem(`tab_last_${tab.page}`, location.pathname + location.search);
-        break;
-      }
+    const tab = tabs.find(t => t.scope.includes(pageKeyOf(location.pathname)));
+    if (tab) {
+      sessionStorage.setItem(`tab_last_${tab.page}`, location.pathname + location.search);
     }
-  }, [currentPageName, location, tabs]);
+  }, [location, tabs]);
 
   // The pressed tab's own key comes off the element that was tapped — never an
   // index from the render loop, which drifts as soon as a tab is filtered out.
@@ -75,11 +78,17 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
       onOpenMenu?.();
       return;
     }
+    // Only ever return to a saved path that still belongs to this tab, so a
+    // remembered position can never open a different tab's page.
     const saved = sessionStorage.getItem(`tab_last_${tab.page}`);
-    const current = location.pathname + location.search;
-    const target = saved && saved !== current ? saved : createPageUrl(tab.page);
+    const target = saved && tab.scope.includes(pageKeyOf(saved))
+      ? saved
+      : createPageUrl(tab.page);
     navigate(target);
   };
+
+  // Highlight and navigation both read the same key space: the page id.
+  const activePage = pageKeyOf(location.pathname);
 
   return (
     <nav
@@ -92,7 +101,7 @@ export default function MobileTabBar({ currentPageName, onOpenMenu }) {
       }}
     >
       {tabs.map((tab) => {
-        const active = isTabActive(tab, currentPageName);
+        const active = isTabActive(tab, activePage);
         return (
           <button
             key={tab.page}
