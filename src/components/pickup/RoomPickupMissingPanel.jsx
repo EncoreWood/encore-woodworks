@@ -75,7 +75,7 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
       item={item}
       linkedCard={cardsById.get(item.linked_card_id)}
       photos={linkedPhotos(item.id)}
-      canEditStatus={isAdmin && item.statusMapped}
+      canEditStatus={isAdmin}
       busy={busyKey === item.key}
       onStatus={updateStatus}
       onSendToProduction={sendToProduction}

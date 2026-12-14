@@ -1,8 +1,6 @@
 import { Inbox } from "lucide-react";
 import MissingItemRow from "./MissingItemRow";
-
-// Statuses that need action right now (everything else is in flight or done)
-const ACTIONABLE_STATUSES = ["Open", "Ordered", "Received"];
+import { isActionable } from "@/lib/pickupMissingModel";
 
 /**
  * Flat cross-project queue of missing items needing action, oldest first.
@@ -11,7 +9,7 @@ const ACTIONABLE_STATUSES = ["Open", "Ordered", "Received"];
  */
 export default function ActionQueueList({ items, cardById, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage }) {
   const queue = items
-    .filter(i => ACTIONABLE_STATUSES.includes(i.status))
+    .filter(isActionable)
     .sort((a, b) => {
       const ta = a.reported_at ? new Date(a.reported_at).getTime() : Infinity;
       const tb = b.reported_at ? new Date(b.reported_at).getTime() : Infinity;
@@ -23,7 +21,7 @@ export default function ActionQueueList({ items, cardById, isAdmin, updating, on
       <div className="bg-white rounded-xl border border-slate-200 text-center py-16 text-slate-400">
         <Inbox className="w-12 h-12 mx-auto mb-3 opacity-30" />
         <p className="text-lg font-medium">Action Queue is clear</p>
-        <p className="text-sm">No open, ordered, or received items waiting across any job.</p>
+        <p className="text-sm">Nothing is waiting on a part across any job.</p>
       </div>
     );
   }
@@ -36,7 +34,7 @@ export default function ActionQueueList({ items, cardById, isAdmin, updating, on
       <div className="divide-y divide-slate-50">
         {queue.map(item => (
           <MissingItemRow
-            key={item.id}
+            key={item.key || item.id}
             item={item}
             card={cardById?.get(item.production_item_id)}
             missingCard={cardById?.get(item.missing_card_id)}

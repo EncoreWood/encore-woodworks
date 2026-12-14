@@ -56,7 +56,7 @@ export default function RoomPickupMissingCard({
         item.resolved && "opacity-60"
       )}
     >
-      <MissingItemCardBody item={item} linkedCard={linkedCard} showCabinet={false} photos={photoStrip} />
+      <MissingItemCardBody item={item} linkedCard={linkedCard} photos={photoStrip} />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <MissingItemStatusSelect

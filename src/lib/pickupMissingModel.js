@@ -11,9 +11,9 @@
 // live where they already lived (missingItemStatusConfig / pickupStages) so there
 // is exactly one definition of each.
 
-import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "@/components/production/missingItemStatusConfig";
-import { STAGE_LABELS, STAGE_COLORS, STAGE_ORDER } from "@/components/pickup/pickupStages";
-import { matchesRoom } from "@/lib/roomScope";
+import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "../components/production/missingItemStatusConfig.js";
+import { STAGE_LABELS, STAGE_COLORS, STAGE_ORDER } from "../components/pickup/pickupStages.js";
+import { matchesRoom } from "./roomScope.js";
 
 // ---- Status vocabularies -------------------------------------------------
 
@@ -48,6 +48,33 @@ export function pickupPatchForStatus(stage) {
   const key = STAGE_ORDER.includes(stage) ? stage : "open";
   const status = key === PICKUP_RESOLVED ? "resolved" : key === "open" ? "open" : "in_progress";
   return { stage: key, status };
+}
+
+// Reopening a missing item only moves its own status back — the linked card's
+// stage is a separate thing and is never rewritten by a status change.
+export const MISSING_REOPEN_PATCH = { status: "Open", resolved_date: "" };
+
+/**
+ * What a chosen status writes, for the record the entry actually came from.
+ * One decision point for both views, so the room and Shop Production always write
+ * the same thing. Returns null when there is nothing to write.
+ */
+export function statusWriteFor(item, status) {
+  if (!item || !status) return null;
+  // An unmapped legacy record can be set explicitly — the saved value is never
+  // rewritten until someone picks one.
+  if (item.statusMapped && status === item.statusKey) return null;
+
+  if (item._source === "missing") {
+    // Everything except reopening goes through the existing status function, which
+    // is admin-only and stamps the ordered/completed dates.
+    if (status === "Open") {
+      return { source: "missing", id: item.id, patch: MISSING_REOPEN_PATCH, viaFunction: false };
+    }
+    return { source: "missing", id: item.id, patch: { status }, viaFunction: true };
+  }
+
+  return { source: "pickup", id: item.id, patch: pickupPatchForStatus(status), viaFunction: false };
 }
 
 /**
@@ -229,6 +256,14 @@ export function buildRoomItems({ pickupItems = [], missingItems = [], project, r
   return [...missing, ...pickup];
 }
 
+/** Every project's items, adapted — the shop-wide Missing list. */
+export function buildAllItems({ pickupItems = [], missingItems = [] }) {
+  return [
+    ...(missingItems || []).filter((r) => !r.archived).map(adaptMissingItem),
+    ...(pickupItems || []).filter((r) => !r.archived).map(adaptPickupItem),
+  ];
+}
+
 /**
  * Drops a pickup entry only where an explicit, unambiguous link already ties it
  * to a missing record of the same part: the missing record's dedicated card, or
@@ -276,9 +311,18 @@ export function countOpenUnified(items = []) {
   return partitionUnified(items).open.length;
 }
 
-/** Items the Action Queue surfaces: anything not resolved. */
+// The Action Queue keeps its original meaning: work that hasn't reached the shop
+// yet. Missing items wait in Open / Ordered / Received; pickup items in their
+// equivalent stages. Anything already in production is not in the queue.
+const ACTIONABLE = {
+  missing: ["Open", "Ordered", "Received"],
+  pickup: ["open", "in_progress", "ready_at_shop"],
+};
+
 export function isActionable(item) {
-  return !!item && !item.resolved;
+  if (!item || item.resolved) return false;
+  if (!item.statusMapped) return true;
+  return (ACTIONABLE[item._source] || []).includes(item.statusKey);
 }
 
 // ---- Card stage presentation (separate from the item's own status) --------

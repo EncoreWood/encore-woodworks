@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { pickupPatchForStatus } from "@/lib/pickupMissingModel";
+import { statusWriteFor } from "@/lib/pickupMissingModel";
 
 // Every list that shows this work, so one change lands in both views at once.
 const AFFECTED_QUERIES = [
@@ -42,8 +42,8 @@ export default function usePickupMissingStatus() {
   };
 
   const updateStatus = async (item, status) => {
-    if (!item || !status || !item.statusMapped) return false;
-    if (status === item.statusKey) return false;
+    const write = statusWriteFor(item, status);
+    if (!write) return false;
 
     if (!isAdmin) {
       toast.error("Only an admin can change this status.");
@@ -52,18 +52,15 @@ export default function usePickupMissingStatus() {
 
     setBusyKey(item.key);
     try {
-      if (item._source === "missing") {
-        if (status === "Open") {
-          await base44.entities.MissingItem.update(item.id, { status: "Open", resolved_date: "" });
-        } else {
-          const { data } = await base44.functions.invoke("updateMissingItemStatus", {
-            missing_item_id: item.id,
-            status,
-          });
-          if (data?.result !== "updated") throw new Error(data?.error || "Update failed");
-        }
+      if (write.viaFunction) {
+        const { data } = await base44.functions.invoke("updateMissingItemStatus", {
+          missing_item_id: write.id,
+          status: write.patch.status,
+        });
+        if (data?.result !== "updated") throw new Error(data?.error || "Update failed");
       } else {
-        await base44.entities.PickupItem.update(item.id, pickupPatchForStatus(status));
+        const entity = write.source === "missing" ? base44.entities.MissingItem : base44.entities.PickupItem;
+        await entity.update(write.id, write.patch);
       }
       toast.success(`Status set to ${item.statusOptions.find((o) => o.value === status)?.label || status} ✓`);
       invalidate();

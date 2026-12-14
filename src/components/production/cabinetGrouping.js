@@ -1,5 +1,3 @@
-import { DONE_STATUSES } from "./missingItemStatusConfig";
-
 // Cabinet identity for grouping. A record only belongs to a cabinet when it
 // carries a real label: nothing is inferred, two different labels are never
 // merged, and a cabinet never crosses rooms or projects.
@@ -41,7 +39,7 @@ export function groupByCabinet(items) {
   const withCounts = (group) => ({
     ...group,
     total: group.items.length,
-    active: group.items.filter(i => !DONE_STATUSES.includes(i.status)).length,
+    active: group.items.filter(i => !i.resolved).length,
   });
 
   const groups = [...buckets.values()].map(withCounts);

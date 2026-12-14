@@ -7,13 +7,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowLeftRight, ExternalLink, Factory, MoreVertical, Pencil } from "lucide-react";
+import { ArrowLeftRight, Factory, MoreVertical, Pencil } from "lucide-react";
 import MissingItemCardBody from "@/components/missing/MissingItemCardBody";
 import MissingItemCardStage from "@/components/missing/MissingItemCardStage";
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
 import SendToProductionDialog from "./SendToProductionDialog";
 import TakeOutOfProductionDialog from "./TakeOutOfProductionDialog";
-import { CARD_STAGE_LABELS, MISSING_STATUS_OPTIONS } from "@/lib/pickupMissingModel";
+import { CARD_STAGE_LABELS } from "@/lib/pickupMissingModel";
 import { cardPoints } from "@/lib/cardPoints";
 import { formatStagePoints } from "@/lib/stagePoints";
 
@@ -29,8 +29,6 @@ const PRIMARY_ACTION = {
   "In Production": { label: "Mark Ready for Install",  status: "Ready",     cls: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
   Ready:           { label: "Mark Completed",          status: "Completed", cls: "bg-green-600 hover:bg-green-700 text-white border-green-600" },
 };
-
-const statusLabelOf = (value) => MISSING_STATUS_OPTIONS.find((o) => o.value === value)?.label || value;
 
 /**
  * One item, readable without opening anything: headline, the current status with
@@ -72,7 +70,7 @@ export default function MissingItemRow({ item, card, missingCard, isAdmin, updat
     : null;
 
   const primary = isMissing && item.statusMapped ? PRIMARY_ACTION[item.statusKey] : null;
-  const canEditStatus = isAdmin && item.statusMapped;
+  const canEditStatus = isAdmin;
 
   return (
     <article className={`px-3 py-3 sm:px-4 ${isDone ? "opacity-60" : ""}`}>

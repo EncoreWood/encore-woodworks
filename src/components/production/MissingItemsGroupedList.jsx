@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import MissingItemRow from "./MissingItemRow";
 import CabinetGroupCard from "./CabinetGroupCard";
 import { groupByCabinet } from "./cabinetGrouping";
-import { DONE_STATUSES } from "./missingItemStatusConfig";
 
 /**
- * Groups missing items by job (project) then room, with collapsible sections.
+ * Groups the shared Pickup / Missing entries by job (project) then room, with
+ * collapsible sections.
  * expandedJobs: Set of job keys, expandedRooms: Set of "job||room" keys.
  * Each header carries one terse count — the per-room percentage bars were removed
  * so the list stays scannable.
@@ -99,14 +99,14 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
               <div>
                 {[...rooms.entries()].map(([roomName, roomItems]) => {
                   const roomCollapsed = !expandedRooms.has(`${jobName}||${roomName}`);
-                  const openCount = roomItems.filter(i => !DONE_STATUSES.includes(i.status)).length;
+                  const openCount = roomItems.filter(i => !i.resolved).length;
                   // One card per confidently identified cabinet; records with no usable
                   // cabinet label are kept apart, never folded into a named cabinet.
                   const cabinetGroups = groupByCabinet(roomItems);
                   const onlyUnrecorded = cabinetGroups.length === 1 && cabinetGroups[0].isUnassigned;
                   const renderRow = (item) => (
                     <MissingItemRow
-                      key={item.id}
+                      key={item.key || item.id}
                       item={item}
                       card={cardById?.get(item.production_item_id)}
                       missingCard={cardById?.get(item.missing_card_id)}
