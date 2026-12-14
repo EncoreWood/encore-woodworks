@@ -84,13 +84,24 @@ test("console diagnostics are safe: no links, no paths, bounded length", () => {
   );
   assert.doesNotMatch(leaked, /https?:\/\//);
   assert.doesNotMatch(leaked, /sig=secret/);
+  assert.doesNotMatch(leaked, /\/app\/|x\.heic/);
   assert.ok(leaked.length <= 160);
 
   assert.match(safeErrorDetail(new Error("")), /no message/);
   assert.match(safeErrorDetail(null), /^Error: /);
 });
 
-test("the bundled libheif decoder loads and exposes a working decoder", async () => {
+test("safe diagnostics retain the real browser import rejection through wrappers", () => {
+  const rejection = new TypeError("Failed to fetch dynamically imported module: https://example.com/assets/decoder.mjs?token=secret");
+  const wrapped = new Error("The photo decoder could not be loaded.", { cause: rejection });
+  const detail = safeErrorDetail(wrapped);
+  assert.match(detail, /^TypeError: Failed to fetch dynamically imported module:/);
+  assert.doesNotMatch(detail, /token=|https:|example\.com|photo decoder could not be loaded/);
+  assert.doesNotMatch(safeErrorDetail(new Error("Cannot read C:\\private\\image.heic")), /private|image\.heic/);
+  assert.doesNotMatch(safeErrorDetail(new Error("Cannot read data:image/heic;base64,PRIVATE_BYTES")), /PRIVATE_BYTES/);
+});
+
+test("Node codec compatibility only (browser bundling is covered by the browser smoke entry)", async () => {
   const mod = await import("libheif-js/libheif-wasm/libheif-bundle.mjs");
   const factory = mod.default || mod;
   const libheif = await Promise.resolve(typeof factory === "function" ? factory() : factory);

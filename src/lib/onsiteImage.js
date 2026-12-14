@@ -53,9 +53,14 @@ function heicError(code, message, cause) {
  * blanked. Never image bytes, storage paths, tokens or signed URLs.
  */
 export function safeErrorDetail(error) {
-  const name = error?.name || "Error";
-  const raw = String(error?.message || "")
-    .replace(/https?:\/\/\S+/gi, "[link]")
+  // Keep the actual import/initialisation rejection, not our generic wrapper.
+  // Never log the Error object itself: its cause/stack can contain private URLs.
+  let cause = error;
+  for (let depth = 0; depth < 3 && cause?.cause; depth++) cause = cause.cause;
+  const name = String(cause?.name || "Error").replace(/[^a-z0-9_]/gi, "").slice(0, 32) || "Error";
+  const raw = String(cause?.message || (typeof cause === "string" ? cause : ""))
+    .replace(/\b(?:https?|file|blob|data):[^\s"'<>]+/gi, "[link]")
+    .replace(/(?:[a-z]:[\\/]|\/)[^\s"'<>)]*/gi, "[path]")
     .replace(/\s+/g, " ")
     .trim();
   return `${name}: ${raw || "no message"}`.slice(0, 160);
@@ -72,17 +77,10 @@ let decoderPromise = null;
  * The bundled libheif wasm decoder, loaded once and only when a HEIC photo
  * actually needs it. A failed load clears the cache so Retry can try again.
  */
-function loadDecoder() {
+export function loadDecoder() {
   if (!decoderPromise) {
-    decoderPromise = import("libheif-js/libheif-wasm/libheif-bundle.mjs")
-      .then(async (mod) => {
-        const factory = mod?.default || mod;
-        // The bundle ships its wasm inline and returns the module directly,
-        // but accept a promise too in case a build changes that.
-        const instance = await Promise.resolve(typeof factory === "function" ? factory() : factory);
-        if (typeof instance?.HeifDecoder !== "function") throw new Error("decoder did not initialise");
-        return instance;
-      })
+    decoderPromise = import("@/lib/onsiteHeicDecoder")
+      .then(({ default: initialise }) => initialise())
       .catch((error) => {
         decoderPromise = null;
         throw heicError(HEIC_FAILURE.IMPORT, "The photo decoder could not be loaded.", error);

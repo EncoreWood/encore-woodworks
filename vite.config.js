@@ -35,7 +35,7 @@ function appVersionPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   logLevel: 'error', // Suppress warnings, only show errors
   plugins: [
     base44({
@@ -48,5 +48,9 @@ export default defineConfig({
     }),
     appVersionPlugin(),
     react(),
-  ]
-});
+  ],
+  // Opt-in browser smoke build. Normal app builds never include this test page.
+  build: mode === 'heic-smoke'
+    ? { rollupOptions: { input: 'tests/onsiteHeic.browser.html' } }
+    : undefined,
+}));
