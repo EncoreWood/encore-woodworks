@@ -56,7 +56,7 @@ import RelatedScheduleSection from "../components/calendar/RelatedScheduleSectio
 import { canViewManagerSchedules, managerRoster, myManagerIdentity } from "@/lib/managerRoster";
 import { holidayDates, holidayDailyHours, holidayTotalPaidHours } from "@/lib/holidayRange";
 import CleaningScheduleEditor from "@/components/dashboard/CleaningScheduleEditor";
-import { getWeekMonday, getRotationPool, computeRotatingPair, poolPair } from "@/components/dashboard/cleaningRotation";
+import { getWeekMonday, getRotationPool, computeWeekPairs, rotationPairs } from "@/components/dashboard/cleaningRotation";
 import useViewportTier from "@/hooks/useViewportTier";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import ModernCalendarView from "@/components/calendar/modern/ModernCalendarView";
@@ -426,15 +426,16 @@ export default function CalendarPage() {
   const handleGenerateSchedule = () => {
     if (!genWeekStart || genRotators.length < 2) return;
     const startDate = new Date(genWeekStart + "T00:00:00");
+    const slots = rotationPairs(genRotators, genWeekCount * 2);
     const promises = [];
     for (let i = 0; i < genWeekCount; i++) {
       const weekDate = new Date(startDate);
       weekDate.setDate(startDate.getDate() + i * 7);
       const weekStr = format(weekDate, "yyyy-MM-dd");
-      // Both days rotate: the week takes the next two people for Day 1, and the
-      // pair two places further along the pool for Day 2.
-      const day1Pair = poolPair(genRotators, i * 2);
-      const day2Pair = poolPair(genRotators, i * 2 + 2);
+      // Both days rotate: each cleaning day takes the next two people in turn,
+      // so turns stay evenly spaced and nobody cleans two days running.
+      const day1Pair = slots[i * 2];
+      const day2Pair = slots[i * 2 + 1];
       promises.push(createCleaningScheduleMutation.mutateAsync({
         week_start: weekStr,
         permanent_pair: day1Pair,
@@ -476,12 +477,18 @@ export default function CalendarPage() {
     if (!baseCs) baseCs = sorted[sorted.length - 1];
     if (!baseCs) return [];
 
-    const pair = computeRotatingPair(cleaningSchedules, weekMonday, pool, archivedNames);
+    const pairs = computeWeekPairs(cleaningSchedules, weekMonday, pool, archivedNames);
     const virtualCs = {
       ...baseCs,
       id: exactMatch?.id || `virtual-${weekMonday}`,
       week_start: weekMonday,
-      rotating_person: pair.join(", "),
+      permanent_pair: pairs.day1,
+      rotating_person: pairs.day2.join(", "),
+      // A projected week carries no swaps of its own.
+      day1_sub: exactMatch?.day1_sub || null,
+      day1_sub_for: exactMatch?.day1_sub_for || null,
+      day2_sub: exactMatch?.day2_sub || null,
+      day2_sub_for: exactMatch?.day2_sub_for || null,
       completed_day1: exactMatch?.completed_day1 || false,
       completed_day2: exactMatch?.completed_day2 || false,
     };
@@ -1603,17 +1610,17 @@ export default function CalendarPage() {
                 const weekDate = new Date(thisWeekMon + "T00:00:00");
                 weekDate.setDate(weekDate.getDate() + weekOffset * 7);
                 const weekStr = format(weekDate, "yyyy-MM-dd");
-                const pair = computeRotatingPair(cleaningSchedules, weekStr, pool, archivedNames);
+                const pairs = computeWeekPairs(cleaningSchedules, weekStr, pool, archivedNames);
                 const exactMatch = cleaningSchedules.find(cs => cs.week_start === weekStr);
                 const refCs = exactMatch || [...cleaningSchedules].filter(cs => cs.week_start).sort((a, b) => a.week_start.localeCompare(b.week_start)).pop();
                 if (!refCs) return null;
                 const day1People = (exactMatch?.day1_sub
-                  ? [...(refCs.permanent_pair || []).filter(n => n !== exactMatch.day1_sub_for), exactMatch.day1_sub]
-                  : (refCs.permanent_pair || [])
+                  ? [...pairs.day1.filter(n => n !== exactMatch.day1_sub_for), exactMatch.day1_sub]
+                  : pairs.day1
                 ).filter(n => !archivedNames.has(n));
                 const day2People = (exactMatch?.day2_sub
-                  ? [...pair.filter(n => n !== exactMatch.day2_sub_for), exactMatch.day2_sub]
-                  : pair
+                  ? [...pairs.day2.filter(n => n !== exactMatch.day2_sub_for), exactMatch.day2_sub]
+                  : pairs.day2
                 ).filter(n => !archivedNames.has(n));
                 const isCurrent = weekOffset === 0;
 
@@ -1712,19 +1719,23 @@ export default function CalendarPage() {
               <Input value={genNotes} onChange={e => setGenNotes(e.target.value)} placeholder="e.g. Shop floor + bathroom" />
             </div>
 
-            {genRotators.length >= 2 && genWeekStart && (
-              <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 text-xs text-teal-800 space-y-1">
-                <p className="font-semibold">Preview:</p>
-                {Array.from({ length: Math.min(genWeekCount, 4) }, (_, i) => {
-                  const d = new Date(genWeekStart + "T00:00:00");
-                  d.setDate(d.getDate() + i * 7);
-                  return (
-                    <p key={i}>Week of {format(d, "MMM d")}: {genDay1} — <span className="text-teal-700">{poolPair(genRotators, i * 2).join(" + ")}</span> · {genDay2} — <span className="text-purple-700">{poolPair(genRotators, i * 2 + 2).join(" + ")}</span></p>
-                  );
-                })}
-                {genWeekCount > 4 && <p className="text-slate-500">...and {genWeekCount - 4} more weeks</p>}
-              </div>
-            )}
+            {genRotators.length >= 2 && genWeekStart && (() => {
+              const shown = Math.min(genWeekCount, 4);
+              const slots = rotationPairs(genRotators, shown * 2);
+              return (
+                <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 text-xs text-teal-800 space-y-1">
+                  <p className="font-semibold">Preview:</p>
+                  {Array.from({ length: shown }, (_, i) => {
+                    const d = new Date(genWeekStart + "T00:00:00");
+                    d.setDate(d.getDate() + i * 7);
+                    return (
+                      <p key={i}>Week of {format(d, "MMM d")}: {genDay1} — <span className="text-teal-700">{slots[i * 2].join(" + ")}</span> · {genDay2} — <span className="text-purple-700">{slots[i * 2 + 1].join(" + ")}</span></p>
+                    );
+                  })}
+                  {genWeekCount > 4 && <p className="text-slate-500">...and {genWeekCount - 4} more weeks</p>}
+                </div>
+              );
+            })()}
 
             <div className="flex gap-2 justify-end pt-1">
               <Button variant="outline" onClick={() => setShowGenerateDialog(false)}>Cancel</Button>

@@ -9,7 +9,7 @@ import { base44 } from "@/api/base44Client";
 import { parseDate } from "@/lib/parseDate";
 import { holidayDates } from "@/lib/holidayRange";
 import {
-  computeRotatingPair,
+  computeWeekPairs,
   getRotationPool,
   getWeekMonday,
 } from "@/components/dashboard/cleaningRotation";
@@ -585,12 +585,18 @@ export function buildEncoreDayEvents(date, sources, user, options = {}) {
     if (!base) base = sorted[sorted.length - 1];
     if (!base) return [];
 
-    const pair = computeRotatingPair(cleaningSchedules, weekMonday, pool, archivedNames);
+    const pairs = computeWeekPairs(cleaningSchedules, weekMonday, pool, archivedNames);
     const virtual = {
       ...base,
       id: exactMatch?.id || `virtual-${weekMonday}`,
       week_start: weekMonday,
-      rotating_person: pair.join(", "),
+      permanent_pair: pairs.day1,
+      rotating_person: pairs.day2.join(", "),
+      // A projected week carries no swaps of its own.
+      day1_sub: exactMatch?.day1_sub || null,
+      day1_sub_for: exactMatch?.day1_sub_for || null,
+      day2_sub: exactMatch?.day2_sub || null,
+      day2_sub_for: exactMatch?.day2_sub_for || null,
       completed_day1: exactMatch?.completed_day1 || false,
       completed_day2: exactMatch?.completed_day2 || false,
     };

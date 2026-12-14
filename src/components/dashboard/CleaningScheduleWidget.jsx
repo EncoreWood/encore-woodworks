@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CheckCircle2 } from "lucide-react";
-import { getWeekMonday, getDateForDayName, getRotationPool, computeRotatingPair } from "./cleaningRotation";
+import { getWeekMonday, getDateForDayName, getRotationPool, computeWeekPairs } from "./cleaningRotation";
 
 export default function CleaningScheduleWidget({ showCheckboxes = false, compact = false, todayOnly = false }) {
   const queryClient = useQueryClient();
@@ -64,15 +64,16 @@ export default function CleaningScheduleWidget({ showCheckboxes = false, compact
   const day1Date = getDateForDayName(thisWeek.week_start, thisWeek.day1_of_week);
   const day2Date = getDateForDayName(thisWeek.week_start, thisWeek.day2_of_week);
 
+  const pairs = computeWeekPairs(schedules, weekMonday, pool, archivedNames);
+
   const day1People = (thisWeek.day1_sub
-    ? [...(thisWeek.permanent_pair || []).filter(n => n !== thisWeek.day1_sub_for), thisWeek.day1_sub]
-    : (thisWeek.permanent_pair || [])
+    ? [...pairs.day1.filter(n => n !== thisWeek.day1_sub_for), thisWeek.day1_sub]
+    : pairs.day1
   ).filter(n => !archivedNames.has(n));
 
-  const computedPair = computeRotatingPair(schedules, weekMonday, pool, archivedNames);
   const day2People = (thisWeek.day2_sub
-    ? [...computedPair.filter(n => n !== thisWeek.day2_sub_for), thisWeek.day2_sub]
-    : computedPair
+    ? [...pairs.day2.filter(n => n !== thisWeek.day2_sub_for), thisWeek.day2_sub]
+    : pairs.day2
   ).filter(n => !archivedNames.has(n));
 
   const allDone = thisWeek.completed_day1 && thisWeek.completed_day2;

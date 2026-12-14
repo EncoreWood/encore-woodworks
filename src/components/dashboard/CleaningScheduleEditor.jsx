@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pencil, Plus, X, Check } from "lucide-react";
-import { getWeekMonday, getDateForDayName, getRotationPool, computeRotatingPair } from "./cleaningRotation";
+import { getWeekMonday, getDateForDayName, getRotationPool, computeWeekPairs } from "./cleaningRotation";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
@@ -60,10 +60,9 @@ export default function CleaningScheduleEditor() {
   const [editDay2OfWeek, setEditDay2OfWeek] = useState("");
 
   const startEdit = () => {
-    const day1People = thisWeek?.permanent_pair || [];
-    const computedPair = computeRotatingPair(schedules, weekMonday, pool, archivedNames);
-    setEditDay1People(day1People.length > 0 ? day1People : [""]);
-    setEditDay2People(computedPair.length > 0 ? [...computedPair] : [""]);
+    const pairs = computeWeekPairs(schedules, weekMonday, pool, archivedNames);
+    setEditDay1People(pairs.day1.length > 0 ? [...pairs.day1] : [""]);
+    setEditDay2People(pairs.day2.length > 0 ? [...pairs.day2] : [""]);
     setEditDay1OfWeek(thisWeek?.day1_of_week || "Monday");
     setEditDay2OfWeek(thisWeek?.day2_of_week || "Wednesday");
     setEditing(true);
@@ -220,15 +219,16 @@ export default function CleaningScheduleEditor() {
   }
 
   // Read-only display
+  const pairs = computeWeekPairs(schedules, weekMonday, pool, archivedNames);
+
   const day1People = (thisWeek.day1_sub
-    ? [...(thisWeek.permanent_pair || []).filter(n => n !== thisWeek.day1_sub_for), thisWeek.day1_sub]
-    : (thisWeek.permanent_pair || [])
+    ? [...pairs.day1.filter(n => n !== thisWeek.day1_sub_for), thisWeek.day1_sub]
+    : pairs.day1
   ).filter(n => !archivedNames.has(n));
 
-  const computedPair = computeRotatingPair(schedules, weekMonday, pool, archivedNames);
   const day2People = (thisWeek.day2_sub
-    ? [...computedPair.filter(n => n !== thisWeek.day2_sub_for), thisWeek.day2_sub]
-    : computedPair
+    ? [...pairs.day2.filter(n => n !== thisWeek.day2_sub_for), thisWeek.day2_sub]
+    : pairs.day2
   ).filter(n => !archivedNames.has(n));
 
   return (

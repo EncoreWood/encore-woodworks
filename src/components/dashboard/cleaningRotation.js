@@ -12,6 +12,9 @@ export function getDateForDayName(weekStart, dayName) {
   return format(addDays(base, offset), "MMM d");
 }
 
+const splitPeople = (value) =>
+  (value || "").split(",").map((s) => s.trim()).filter(Boolean);
+
 /**
  * Get the rotation pool from stored schedules.
  * Uses the latest rotation_pool field; falls back to building from rotating_person history.
@@ -41,65 +44,97 @@ export function getRotationPool(schedules, archivedNames) {
 }
 
 /**
- * Two people from the pool starting at an index, wrapping around it.
- * Both cleaning days rotate now: a week takes the next two people, and the
- * second day starts two places further along the pool so the two days of the
- * same week are cleaned by different pairs whenever the pool allows it.
+ * The pair that cleans after `pair`: the two people whose turn is next in the
+ * queue. Walking the pool this way never gives anyone back-to-back cleaning
+ * days and keeps every person's turns at the same interval the pool allows.
  */
-export function poolPair(pool, start) {
-  const n = pool?.length || 0;
+export function pairAfter(pool, pair) {
+  const clean = (pool || []).filter(Boolean);
+  const n = clean.length;
   if (!n) return [];
-  const p1 = pool[((start % n) + n) % n];
-  const p2 = pool[(((start + 1) % n) + n) % n];
+
+  let last = pair && pair.length ? clean.indexOf(pair[pair.length - 1]) : -1;
+  if (last < 0 && pair && pair.length) last = clean.indexOf(pair[0]);
+  const start = last < 0 ? 0 : last + 1;
+
+  const p1 = clean[start % n];
+  const p2 = clean[(start + 1) % n];
   return p1 === p2 ? [p1] : [p1, p2];
 }
 
 /**
- * Compute the 2-person rotating pair for a given week.
- * - For exact-match weeks: uses the stored rotating_person (first 2 non-archived).
- * - For projected weeks: uses rotation index based on last stored reference + weeks ahead.
+ * `count` cleaning slots in a row (day 1, day 2, next week's day 1, …), each
+ * two people, taken in turn from the pool.
  */
-export function computeRotatingPair(schedules, weekMonday, pool, archivedNames) {
-  if (pool.length < 2) return pool.slice(0, 2);
+export function rotationPairs(pool, count) {
+  const out = [];
+  let pair = [];
+  for (let i = 0; i < count; i += 1) {
+    pair = pairAfter(pool, pair);
+    out.push(pair);
+  }
+  return out;
+}
 
-  const sorted = [...schedules]
-    .filter(s => s.week_start)
+/**
+ * Both cleaning pairs for a week.
+ * - A saved week shows exactly what is stored for it.
+ * - An unsaved week continues the rotation from the last saved week, so turns
+ *   stay evenly spaced and nobody cleans two days running.
+ */
+export function computeWeekPairs(schedules, weekMonday, pool, archivedNames) {
+  const clean = (pool || []).filter(Boolean);
+  if (clean.length === 0) return { day1: [], day2: [] };
+
+  const sorted = [...(schedules || [])]
+    .filter((s) => s.week_start)
     .sort((a, b) => a.week_start.localeCompare(b.week_start));
 
-  // Exact match: use stored pair (first 2 non-archived)
-  const exactMatch = sorted.find(s => s.week_start === weekMonday);
-  if (exactMatch && exactMatch.rotating_person) {
-    const storedPair = exactMatch.rotating_person
-      .split(", ").map(s => s.trim()).filter(Boolean)
-      .filter(p => !archivedNames.has(p))
-      .slice(0, 2);
-    if (storedPair.length >= 2) return storedPair;
+  const live = (value) => splitPeople(value).filter((p) => !archivedNames.has(p));
+  const storedPair = (value) => live(value).slice(0, 2);
+
+  const exact = sorted.find((s) => s.week_start === weekMonday);
+  if (exact) {
+    const day1 = storedPair((exact.permanent_pair || []).join(", "));
+    const day2 = storedPair(exact.rotating_person);
+    return {
+      day1: day1.length ? day1 : clean.slice(0, 2),
+      day2: day2.length ? day2 : pairAfter(clean, day1),
+    };
   }
 
-  // Projected: compute using rotation index
-  const targetMon = new Date(weekMonday + "T00:00:00");
-  let refCs = null;
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const csMon = new Date(sorted[i].week_start + "T00:00:00");
-    if (csMon <= targetMon) {
-      refCs = sorted[i];
+  let ref = null;
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    if (sorted[i].week_start <= weekMonday) {
+      ref = sorted[i];
       break;
     }
   }
-  if (!refCs) return [pool[0], pool[1]];
 
-  const refMon = new Date(refCs.week_start + "T00:00:00");
-  const weeksDiff = Math.round((targetMon - refMon) / (7 * 24 * 60 * 60 * 1000));
+  if (!ref) {
+    const [first, second] = rotationPairs(clean, 2);
+    return { day1: first, day2: second };
+  }
 
-  const refPair = (refCs.rotating_person || "")
-    .split(", ").map(s => s.trim()).filter(Boolean)
-    .filter(p => !archivedNames.has(p));
+  const refDay1 = storedPair((ref.permanent_pair || []).join(", "));
+  let cursor = storedPair(ref.rotating_person);
+  if (!cursor.length) cursor = pairAfter(clean, refDay1);
 
-  let refIdx = refPair.length > 0 ? pool.indexOf(refPair[0]) : 0;
-  if (refIdx < 0) refIdx = 0;
+  const weeksAhead = Math.round(
+    (new Date(`${weekMonday}T00:00:00`) - new Date(`${ref.week_start}T00:00:00`)) /
+      (7 * 24 * 60 * 60 * 1000)
+  );
 
-  const globalIdx = refIdx + weeksDiff * 2;
-  const p1 = pool[globalIdx % pool.length];
-  const p2 = pool[(globalIdx + 1) % pool.length];
-  return [p1, p2];
+  // Day 1 of the target week is the slot right after the reference week's day 2.
+  let day1 = cursor;
+  for (let i = 0; i < weeksAhead * 2 - 1; i += 1) day1 = pairAfter(clean, day1);
+  const day2 = pairAfter(clean, day1);
+  return { day1, day2 };
+}
+
+/**
+ * The rotating pair shown for a week's second cleaning day.
+ */
+export function computeRotatingPair(schedules, weekMonday, pool, archivedNames) {
+  return computeWeekPairs(schedules, weekMonday, pool, archivedNames).day2;
 }
