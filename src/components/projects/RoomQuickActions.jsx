@@ -7,10 +7,12 @@ import RoomSelectionsButton from "./RoomSelectionsButton";
  * The room's usual action buttons, rendered inside the Room Workspace info
  * pane so the same actions stay reachable from the combined view.
  */
-export default function RoomQuickActions({ project, room, idx, roomName, onViewGlb, onAttachGlb, onDelete }) {
+export default function RoomQuickActions({ project, room, idx, roomName, onViewGlb, onAttachGlb, onDelete, showPickup = true }) {
   return (
     <>
-      <RoomPickupMissingModal project={project} roomName={roomName} />
+      {/* Inside the Room Workspace the cards pane already has a Pickup / Missing
+          tab, so that header only gets the actions it does not duplicate. */}
+      {showPickup && <RoomPickupMissingModal project={project} roomName={roomName} />}
       <RoomSelectionsButton room={room} roomName={roomName} project={project} roomIndex={idx} />
       {room.glb_url ? (
         <Button

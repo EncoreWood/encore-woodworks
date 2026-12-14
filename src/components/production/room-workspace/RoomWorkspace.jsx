@@ -412,11 +412,11 @@ export default function RoomWorkspace({
           <div className={wide || narrowView === "cards" ? "flex-1 flex flex-col min-w-0 min-h-0" : "hidden"}>
             {/* Pane tabs: Production Cards by default, or this room's Pickup / Missing
                 list, which replaces the cards and their bulk controls inline */}
-            <div className="flex items-center gap-1 px-2 pt-2 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-1 px-2 pt-2 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => setPaneTab("cards")}
-                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-11 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
                   paneTab === "cards"
                     ? "bg-amber-600 border-amber-600 text-white"
                     : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
@@ -430,7 +430,7 @@ export default function RoomWorkspace({
               <button
                 type="button"
                 onClick={() => setPaneTab("pickup")}
-                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-11 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
                   paneTab === "pickup"
                     ? "bg-amber-600 border-amber-600 text-white"
                     : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
@@ -443,7 +443,7 @@ export default function RoomWorkspace({
               </button>
             </div>
             {paneTab === "pickup" ? (
-              <RoomPickupMissingPanel project={project} roomName={activeRoom} />
+              <RoomPickupMissingPanel project={project} roomName={activeRoom} showPhotosTab={false} />
             ) : (
             <>
             <div className="flex flex-wrap items-center gap-1.5 px-2 sm:px-3 py-1.5 border-b border-slate-100 flex-shrink-0">
@@ -573,7 +573,7 @@ export default function RoomWorkspace({
               own scroll region when narrower (iPad portrait). Tapping or scrolling the
               cards never hides it; the top-bar Room Info button collapses it. */}
           {wide && infoOpen && (
-            <aside className="flex-shrink-0 flex flex-col w-[42%] xl:w-[44%] border-l border-slate-200 bg-white min-h-0 overflow-hidden">
+            <aside className="flex-shrink-0 flex flex-col w-[42%] xl:w-[44%] max-w-[520px] min-w-0 border-l border-slate-200 bg-white min-h-0 overflow-hidden">
               {paneContent}
             </aside>
           )}
