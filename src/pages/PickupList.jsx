@@ -17,14 +17,14 @@ import { useFilePreview } from "@/components/files/FilePreviewProvider";
 // Bridge MissingItem.status <-> the unified stage vocabulary so missing-item
 // reports (created from the production board) appear in this single list as
 // items that simply happen to be in the "Missing" stage — not a separate dataset.
-// Missing statuses: Open → Ordered → Received → In Production → Ready → Completed.
+// Missing statuses: Open → Ordered → Received → In Production → Ready → At Job → Completed.
 // (lowercase keys kept for legacy records; "Resolved" is a legacy value = Completed)
 const missingStatusToStage = {
   Open: "open", Ordered: "in_progress", Received: "ready_at_shop", "In Production": "ready_at_shop",
-  Ready: "installers", Completed: "resolved", Resolved: "resolved",
+  Ready: "installers", "At Job": "at_job", Completed: "resolved", Resolved: "resolved",
   open: "open", ordered: "in_progress", resolved: "resolved",
 };
-const stageToMissingStatus = { open: "Open", in_progress: "Ordered", ready_at_shop: "Received", installers: "Ready", resolved: "Completed" };
+const stageToMissingStatus = { open: "Open", in_progress: "Ordered", ready_at_shop: "Received", installers: "Ready", at_job: "At Job", resolved: "Completed" };
 const adaptMissing = (m) => ({
   id: m.id, _source: "missing",
   project_id: m.project_id, project_name: m.project_name, room_name: m.room_name,
@@ -62,10 +62,15 @@ const stageConfig = {
   in_progress:  { label: "Ordered",   color: "bg-amber-100 text-amber-700 border-amber-300" },
   ready_at_shop:{ label: "In Shop",    color: "bg-blue-100 text-blue-700 border-blue-300" },
   installers:   { label: "Installers", color: "bg-purple-100 text-purple-700 border-purple-300" },
+  at_job:       { label: "At job",     color: "bg-violet-100 text-violet-700 border-violet-300" },
   resolved:     { label: "Resolved",   color: "bg-emerald-100 text-emerald-700 border-emerald-300" }
 };
 
 const STAGE_ORDER = ["open", "in_progress", "ready_at_shop", "installers", "resolved"];
+// Missing records carry a status, not a pickup stage, so they advance through their
+// own flow. A PickupItem never takes a stage its own record does not accept, so the
+// pickup order above stays exactly as it was.
+const MISSING_STAGE_ORDER = ["open", "in_progress", "ready_at_shop", "installers", "at_job", "resolved"];
 
 const productionStageColors = {
   face_frame: { label: "Face Frame", color: "bg-blue-100 text-blue-700 border-blue-300" },
@@ -81,6 +86,7 @@ const roomStageColors = {
   in_progress: { border: "#f59e0b", bg: "#fffbeb", text: "text-amber-700", label: "In Progress" },
   ready_at_shop: { border: "#3b82f6", bg: "#eff6ff", text: "text-blue-700", label: "Ready" },
   installers: { border: "#6366f1", bg: "#eef2ff", text: "text-indigo-700", label: "In Installs" },
+  at_job: { border: "#8b5cf6", bg: "#f5f3ff", text: "text-violet-700", label: "At job" },
   resolved: { border: "#10b981", bg: "#ecfdf5", text: "text-emerald-700", label: "Complete" },
 };
 
@@ -90,6 +96,7 @@ function getRoomStage(items) {
   if (stages.includes("in_progress")) return "in_progress";
   if (stages.includes("ready_at_shop")) return "ready_at_shop";
   if (stages.includes("installers")) return "installers";
+  if (stages.includes("at_job")) return "at_job";
   if (stages.every(s => s === "resolved")) return "resolved";
   return "open";
 }
@@ -222,8 +229,9 @@ export default function PickupList() {
 
   const handleStageCycle = (item) => {
     const currentStage = item.stage || "open";
-    const currentIdx = STAGE_ORDER.indexOf(currentStage);
-    const nextStage = STAGE_ORDER[(currentIdx + 1) % STAGE_ORDER.length];
+    const order = item._source === "missing" ? MISSING_STAGE_ORDER : STAGE_ORDER;
+    const currentIdx = order.indexOf(currentStage);
+    const nextStage = order[(currentIdx + 1) % order.length];
     // MissingItem records only carry a `status` field — map the unified stage back to it.
     if (item._source === "missing") {
       base44.entities.MissingItem.update(item.id, { status: stageToMissingStatus[nextStage] })
@@ -377,6 +385,7 @@ export default function PickupList() {
                 <SelectItem value="in_progress">Ordered</SelectItem>
                 <SelectItem value="ready_at_shop">In Shop</SelectItem>
                 <SelectItem value="installers">Installers</SelectItem>
+                <SelectItem value="at_job">At job</SelectItem>
                 <SelectItem value="resolved">Resolved</SelectItem>
               </SelectContent>
             </Select>

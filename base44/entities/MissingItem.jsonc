@@ -145,11 +145,12 @@
         "Received",
         "In Production",
         "Ready",
+        "At Job",
         "Completed",
         "Resolved"
       ],
       "default": "Open",
-      "description": "Resolution status flow: Open \u2192 Ordered \u2192 Received \u2192 In Production \u2192 Ready \u2192 Completed. 'Resolved' is a legacy value treated the same as Completed."
+      "description": "Resolution status flow: Open \u2192 Ordered \u2192 Received \u2192 In Production \u2192 Ready \u2192 At Job \u2192 Completed. 'At Job' means the part reached the jobsite while pickup work is still open: it counts as open work, never as complete, and never moves the linked production card. 'Resolved' is a legacy value treated the same as Completed."
     },
     "ordered_by": {
       "type": "string",
