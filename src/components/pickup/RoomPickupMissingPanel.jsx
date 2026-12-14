@@ -4,45 +4,44 @@ import { PackageX, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import PickupItemForm from "./PickupItemForm";
-import PickupItemRow from "./PickupItemRow";
+import RoomPickupMissingCard from "./RoomPickupMissingCard";
 import RoomPhotosNotes from "./RoomPhotosNotes";
 import useRoomPickupItems from "./useRoomPickupItems";
-import { STAGE_ORDER, partitionItems, stageToMissingStatus } from "./pickupStages";
+import { partitionUnified } from "@/lib/pickupMissingModel";
 import { computeTotalPoints } from "@/lib/cardPoints";
 import useRoomOnsiteImages from "@/components/production/room-workspace/useRoomOnsiteImages";
 import OnsiteImageViewer from "@/components/production/room-workspace/OnsiteImageViewer";
+import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
+import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
 
 /**
  * One room's Pickup / Missing items — the body shared by the room's dialog and
- * the inline tab in the Room Workspace. Reads and writes the same PickupItem and
- * MissingItem records either way, so counts and edits always agree.
+ * the inline tab in the Room Workspace.
  *
- * Open items sit on top and resolved ones are grouped at the bottom, both in the
- * order they came in. The same predicate drives the counts, so a status change
- * moves an item between the groups as soon as the update is confirmed.
+ * It shows the same work as Shop Production → Missing (missing records plus the
+ * room's pickup records), rendered with the same card, the same status control
+ * and the same linked-card chip. Status changes go through the one shared write
+ * path, so a change here is the change seen there. Reads and writes the existing
+ * PickupItem / MissingItem records either way; nothing is copied or migrated.
+ *
+ * Open items sit on top and resolved ones are grouped at the bottom.
  */
 export default function RoomPickupMissingPanel({ project, roomName }) {
-  const { unified, openCount, invalidate } = useRoomPickupItems(project, roomName);
+  const { unified, openCount, cardsById, invalidate } = useRoomPickupItems(project, roomName);
+  const { updateStatus, busyKey, isAdmin } = usePickupMissingStatus();
   const { data: onsiteData } = useRoomOnsiteImages(project?.id, roomName);
   const onsiteImages = onsiteData?.photos || [];
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState("items");
   const [viewer, setViewer] = useState(null);
+  const [viewCardId, setViewCardId] = useState(null);
 
-  const { open, resolved } = partitionItems(unified);
+  const { open, resolved } = partitionUnified(unified);
 
-  const cycleStage = (item) => {
-    const idx = STAGE_ORDER.indexOf(item.stage);
-    const next = STAGE_ORDER[(idx + 1) % STAGE_ORDER.length];
-    if (item._source === "missing") {
-      base44.entities.MissingItem.update(item.id, { status: stageToMissingStatus[next] }).then(invalidate);
-    } else {
-      const newStatus = next === "resolved" ? "resolved" : next === "open" ? "open" : "in_progress";
-      base44.entities.PickupItem.update(item.id, { stage: next, status: newStatus }).then(invalidate);
-    }
-  };
-
+  // Pickup records only: a missing item's card already exists and is managed from
+  // the Missing list, so sending one from here would create a second card.
   const sendToProduction = async (item) => {
+    if (item._source !== "pickup") return;
     const prod = await base44.entities.ProductionItem.create({
       name: item.title,
       type: "pickup",
@@ -57,32 +56,32 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
       pts: item.pts || undefined,
       total_points: computeTotalPoints({ files: item.files, pts: item.pts }),
     });
-    if (item._source === "missing") {
-      await base44.entities.MissingItem.update(item.id, { production_item_id: prod.id, production_stage: "cut" });
-    } else {
-      await base44.entities.PickupItem.update(item.id, { production_item_id: prod.id, production_stage: "cut" });
-    }
+    await base44.entities.PickupItem.update(item.id, { production_item_id: prod.id, production_stage: "cut" });
     invalidate();
   };
 
   const remove = (item) => {
     if (!window.confirm("Delete this item?")) return;
-    if (item._source === "missing") base44.entities.MissingItem.delete(item.id).then(invalidate);
-    else base44.entities.PickupItem.delete(item.id).then(invalidate);
+    const entity = item._source === "missing" ? base44.entities.MissingItem : base44.entities.PickupItem;
+    entity.delete(item.id).then(invalidate);
   };
 
   const linkedPhotos = (itemId) =>
     onsiteImages.filter(img => (img.linked_items || []).some(l => l.item_id === itemId));
 
-  const renderRow = (item) => (
-    <PickupItemRow
-      key={item._source + item.id}
+  const renderCard = (item) => (
+    <RoomPickupMissingCard
+      key={item.key}
       item={item}
+      linkedCard={cardsById.get(item.linked_card_id)}
       photos={linkedPhotos(item.id)}
-      onAdvance={cycleStage}
+      canEditStatus={isAdmin && item.statusMapped}
+      busy={busyKey === item.key}
+      onStatus={updateStatus}
       onSendToProduction={sendToProduction}
       onDelete={remove}
       onOpenPhoto={setViewer}
+      onViewCard={setViewCardId}
     />
   );
 
@@ -141,7 +140,7 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
             </div>
           ) : (
             <div className="space-y-2">
-              {open.map(renderRow)}
+              {open.map(renderCard)}
               {resolved.length > 0 && (
                 <div className="flex items-center gap-2 pt-2">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Resolved</span>
@@ -149,7 +148,7 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
                   <span className="text-[10px] text-slate-400">{resolved.length}</span>
                 </div>
               )}
-              {resolved.map(renderRow)}
+              {resolved.map(renderCard)}
             </div>
           )}
         </div>
@@ -192,6 +191,7 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
       {viewer && (
         <OnsiteImageViewer image={viewer} onClose={() => setViewer(null)} />
       )}
+      <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
     </div>
   );
 }
