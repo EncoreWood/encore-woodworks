@@ -108,8 +108,8 @@ export default function TabShell({ RouteView, LayoutWrapper }) {
             aria-hidden={tab.id !== state.activeId}
             className={
               tab.id === state.activeId
-                ? "absolute inset-0 overflow-auto"
-                : "absolute inset-0 overflow-auto invisible pointer-events-none"
+                ? "absolute inset-0 overflow-auto overscroll-contain"
+                : "absolute inset-0 overflow-auto overscroll-contain invisible pointer-events-none"
             }
           >
             <RouteView location={{ pathname, search, hash: "", state: null, key: tab.id }} />
