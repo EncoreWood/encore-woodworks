@@ -13,7 +13,18 @@ import Forms from "@/pages/Forms";
 import EvaluationTemplatePreview from "@/components/evaluation/EvaluationTemplatePreview";
 import EvaluationTemplateEditor from "@/components/evaluation/EvaluationTemplateEditor";
 import EvaluationTemplateActions from "@/components/evaluation/EvaluationTemplateActions";
-import { calls, stubActiveEmployee, stubForms, stubTemplate } from "./evalRenderStub";
+import EvaluationAnswersView from "@/components/evaluation/EvaluationAnswersView";
+import ChoiceGrid from "@/components/forms/ChoiceGrid";
+import FormBuilder from "@/components/forms/FormBuilder";
+import FormFillView from "@/components/forms/FormFillView";
+import {
+  calls,
+  stubActiveEmployee,
+  stubForms,
+  stubGenericForm,
+  stubOldResponse,
+  stubTemplate,
+} from "./evalRenderStub";
 
 const require = createRequire(import.meta.url);
 const { renderToStaticMarkup } = require("react-dom/server");
@@ -28,6 +39,8 @@ client.setQueryData(["evaluationTemplate"], stubTemplate);
 client.setQueryData(["employeeEvaluations", stubActiveEmployee.id], { assignments: [], responses: [] });
 
 const wrap = (node) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+
+const ratingField = stubTemplate.fields.find((field) => field.type === "rating_matrix");
 
 const out = {
   formsPage: renderToStaticMarkup(wrap(<Forms />)),
@@ -51,9 +64,44 @@ const out = {
     )
   ),
   fieldKeys: stubTemplate.fields.map((field) => field.key),
-  rowLabels: (stubTemplate.fields.find((field) => field.type === "rating_matrix")?.rows || []).map(
-    (row) => row.label
+  rowLabels: (ratingField?.rows || []).map((row) => row.label),
+  // The real grid, answered on one row, so selection and grouping can be read.
+  gridMarkup: renderToStaticMarkup(
+    <ChoiceGrid
+      rows={ratingField.rows}
+      columns={ratingField.choices}
+      value={{ job_knowledge: "Meets Expectations" }}
+      onChange={() => {}}
+      namePrefix="self_ratings"
+      label="Rate your self in following areas"
+    />
   ),
+  // Generic form surfaces: legacy dropdown, multiple-choice grid, unknown type.
+  genericBuilder: renderToStaticMarkup(
+    <FormBuilder initialForm={stubGenericForm} onSave={async () => {}} onCancel={() => {}} />
+  ),
+  genericFill: renderToStaticMarkup(
+    <FormFillView
+      title={stubGenericForm.name}
+      description={stubGenericForm.description}
+      fields={stubGenericForm.fields}
+      values={{}}
+      onChange={() => {}}
+      onSubmit={() => {}}
+      onCancel={() => {}}
+      submitLabel="Submit form"
+    />
+  ),
+  genericPreview: renderToStaticMarkup(
+    <FormFillView
+      title={stubGenericForm.name}
+      fields={stubGenericForm.fields}
+      values={{}}
+      disabled
+      note="Preview only"
+    />
+  ),
+  oldAnswers: renderToStaticMarkup(<EvaluationAnswersView response={stubOldResponse} />),
   invokes: calls.map((call) => call.action),
 };
 

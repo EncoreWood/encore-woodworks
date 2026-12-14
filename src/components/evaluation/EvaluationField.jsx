@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Lock } from "lucide-react";
+import ChoiceGrid from "@/components/forms/ChoiceGrid";
 
 const labelFor = (field, cycleLabel) =>
   String(field.label || "").replace("{cycle_label}", cycleLabel || "");
@@ -58,36 +59,17 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
   if (field.type === "rating_matrix") {
     const picked = value && typeof value === "object" ? value : {};
     return (
-      <div className="space-y-3">
-        <Heading label={label} help={field.help} />
-        <div className="space-y-2.5">
-          {field.rows.map((row) => (
-            <div key={row.key} className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-sm font-medium text-slate-800 mb-2">{row.label}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {field.choices.map((choice) => {
-                  const selected = picked[row.key] === choice;
-                  return (
-                    <button
-                      key={choice}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={selected}
-                      onClick={() => onChange(field.key, { ...picked, [row.key]: choice })}
-                      className={`text-left text-xs px-3 py-2 rounded-lg border transition-colors min-h-[40px] ${
-                        selected
-                          ? "bg-amber-600 border-amber-600 text-white font-semibold"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-amber-400"
-                      } ${disabled ? "opacity-60" : ""}`}
-                    >
-                      {choice}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+      <div className="space-y-2">
+        <Heading label={label} help={field.help} required={field.required} showRequired />
+        <ChoiceGrid
+          rows={field.rows}
+          columns={field.choices}
+          value={picked}
+          onChange={(rowKey, choice) => onChange(field.key, { ...picked, [rowKey]: choice })}
+          disabled={disabled}
+          namePrefix={field.key}
+          label={label}
+        />
       </div>
     );
   }

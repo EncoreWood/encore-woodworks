@@ -102,60 +102,58 @@ export default function EvaluationQuestionCard({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-label`} className="text-xs font-semibold text-slate-700">
-          Question
-        </Label>
-        <Input
-          id={`${id}-label`}
-          value={field.label || ""}
-          maxLength={300}
-          placeholder="What do you want to ask?"
-          onChange={(event) => set({ label: event.target.value })}
-        />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+        <div>
+          <Label htmlFor={`${id}-label`} className="sr-only">
+            Question {index + 1}
+          </Label>
+          <Input
+            id={`${id}-label`}
+            value={field.label || ""}
+            maxLength={300}
+            placeholder="Question"
+            className="font-medium"
+            onChange={(event) => set({ label: event.target.value })}
+          />
+        </div>
+        <Select value={field.type} onValueChange={changeType}>
+          <SelectTrigger aria-label={`Answer type for question ${index + 1}`} className="sm:w-[190px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {QUESTION_TYPES.map((type) => (
+              <SelectItem key={type.value} value={type.value}>
+                {type.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-help`} className="text-xs font-semibold text-slate-700">
-          Help text <span className="font-normal text-slate-400">(optional)</span>
+      <div>
+        <Label htmlFor={`${id}-help`} className="sr-only">
+          Help text for question {index + 1}
         </Label>
         <Input
           id={`${id}-help`}
           value={field.help || ""}
           maxLength={500}
-          placeholder="Shown under the question"
+          placeholder="Help text (optional)"
           onChange={(event) => set({ help: event.target.value })}
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-slate-700">Answer type</Label>
-          <Select value={field.type} onValueChange={changeType}>
-            <SelectTrigger aria-label={`Answer type for question ${index + 1}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {QUESTION_TYPES.map((type) => (
-                <SelectItem key={type.value} value={type.value}>
-                  {type.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <label
-          htmlFor={`${id}-required`}
-          className="flex items-center gap-2 pt-1 sm:pt-6 cursor-pointer min-h-[44px]"
-        >
-          <Checkbox
-            id={`${id}-required`}
-            checked={Boolean(field.required)}
-            onCheckedChange={(checked) => set({ required: checked === true })}
-          />
-          <span className="text-xs text-slate-700">Required to submit</span>
-        </label>
-      </div>
+      <label
+        htmlFor={`${id}-required`}
+        className="flex items-center gap-2 cursor-pointer min-h-[44px]"
+      >
+        <Checkbox
+          id={`${id}-required`}
+          checked={Boolean(field.required)}
+          onCheckedChange={(checked) => set({ required: checked === true })}
+        />
+        <span className="text-xs text-slate-700">Required to submit</span>
+      </label>
 
       {field.type === "rating_matrix" && <RatingMatrixEditor field={field} onChange={set} />}
 

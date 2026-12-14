@@ -106,6 +106,86 @@ check("12 fields render", result.fields.length === 12 && result.fields.every((f)
 check("13 rating rows render", result.rowLabels.length === 13 && result.rowLabels.every((l) => text(m + p).length >= 0));
 check("every field has visible text", result.fields.every((f) => text(f).length > 2));
 
+// ---- the shared grid (real responder + preview) ----
+const grid = result.gridMarkup;
+const gridChoices = ["Exceeds Expectations", "Meets Expectations", "Needs Improvement", "Poor"];
+const radioGroups = new Set([...grid.matchAll(/name="([^"]+)"/g)].map((match) => match[1]));
+
+check(
+  "grid has one shared header row of choices",
+  (grid.match(/scope="col"/g) || []).length === 5,
+  `${(grid.match(/scope="col"/g) || []).length} headers`
+);
+check("grid header labels are the four choices", gridChoices.every((choice) => grid.includes(`>${choice}</th>`)));
+check(
+  "grid renders one row per statement",
+  (grid.match(/scope="row"/g) || []).length === 13,
+  `${(grid.match(/scope="row"/g) || []).length} rows`
+);
+check(
+  "grid has a radio for every row and choice",
+  (grid.match(/type="radio"/g) || []).length === 52,
+  `${(grid.match(/type="radio"/g) || []).length} radios`
+);
+check("each grid row is its own radio group", radioGroups.size === 13, `${radioGroups.size} groups`);
+check("one selection per row is enforced", (grid.match(/checked=""/g) || []).length === 1);
+check("grid radios are labelled for screen readers", grid.includes('aria-label="Job Knowledge: Meets Expectations"'));
+check("grid scrolls inside its own container", grid.includes("overflow-x-auto") && grid.includes("min-w-[520px]"));
+check("grid keeps row labels pinned while scrolling", grid.includes("sticky left-0"));
+
+check("preview grid keeps all 52 radios", (pv.match(/type="radio"/g) || []).length === 52);
+check("preview grid selects nothing", (pv.match(/checked=""/g) || []).length === 0);
+check("preview grid is disabled", (pv.match(/disabled=""/g) || []).length >= 52);
+check("preview grid renders as a table", (pv.match(/<table/g) || []).length === 1);
+
+// ---- generic builder ----
+const gb = result.genericBuilder;
+check("builder renders the title and description card", gb.includes('id="form-title"') && gb.includes('id="form-description"'));
+check(
+  "builder shows one card per question",
+  (gb.match(/aria-label="Answer type for question /g) || []).length === 3
+);
+check("builder keeps the legacy dropdown options", gb.includes('value="Cut"') && gb.includes('value="Build"'));
+check(
+  "builder edits a grid as rows and columns",
+  text(gb).includes("Rows (2) · Choices (2)") && gb.includes('aria-label="Row 1"') && gb.includes('aria-label="Choice 1"')
+);
+check("builder keeps an unknown stored type", text(gb).includes("keeps its stored type (signature)"));
+check(
+  "builder offers add, duplicate, remove and reorder",
+  text(gb).includes("Add question") &&
+    text(gb).includes("Required to submit") &&
+    gb.includes('aria-label="Move question 2 up"') &&
+    gb.includes('aria-label="Duplicate question 1"')
+);
+check("builder save stays inert until an edit", text(gb).includes("Change something to enable Save"));
+check("builder has a preview toggle", text(gb).includes("Preview"));
+
+// ---- generic fill + read-only preview ----
+const gf = result.genericFill;
+check("fill view renders the form title", text(gf).includes("Shop Walkthrough"));
+check(
+  "fill view renders every question",
+  ["Which area?", "Rate the areas", "Signature"].every((label) => text(gf).includes(label))
+);
+check("fill view renders the grid", (gf.match(/type="radio"/g) || []).length === 4);
+check("fill view can submit", text(gf).includes("Submit form"));
+
+const gp = result.genericPreview;
+check("preview has no submit button", !text(gp).includes("Submit form"));
+check("preview inputs are disabled", (gp.match(/disabled=""/g) || []).length >= 4);
+
+// ---- history keeps its own snapshot ----
+check("old snapshot shows its own rows", text(result.oldAnswers).includes("Legacy Row"));
+check("old snapshot shows its stored answer", text(result.oldAnswers).includes("Poor"));
+check("old snapshot never borrows the current template", !text(result.oldAnswers).includes("Job Knowledge"));
+
+// ---- nothing writes while rendering ----
+const writes = result.invokes.filter((action) =>
+  ["save_template", "send", "create", "update", "delete"].includes(action)
+);
+check("no surface writes while rendering", writes.length === 0, JSON.stringify(writes));
+
 for (const c of checks) console.log(`${c.pass ? "PASS" : "FAIL"}  ${c.name}${c.detail ? `  (${c.detail})` : ""}`);
 const failed = checks.filter((c) => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);

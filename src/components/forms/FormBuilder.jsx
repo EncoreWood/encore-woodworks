@@ -27,8 +27,11 @@ export default function FormBuilder({ initialForm, onSave, onCancel, onDelete })
   const [selectedId, setSelectedId] = useState(null);
   const [error, setError] = useState("");
 
-  const issues = useMemo(() => fieldIssues(draft.fields), [draft.fields]);
-  const canSave = dirty && !saving && issues.length === 0 && String(draft.name || "").trim() !== "";
+  const issues = useMemo(() => {
+    const list = fieldIssues(draft.fields);
+    return String(draft.name || "").trim() ? list : ["Give this form a title.", ...list];
+  }, [draft.fields, draft.name]);
+  const canSave = dirty && !saving && issues.length === 0;
 
   const update = (patch) => {
     setDraft((current) => ({ ...current, ...patch }));
