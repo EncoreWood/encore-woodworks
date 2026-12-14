@@ -5,12 +5,11 @@ import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import RoomNotesTasksPanel from "./RoomNotesTasksPanel";
-import RoomImageGallery from "./RoomImageGallery";
+import RoomImagesSection from "./RoomImagesSection";
 import ProjectFilesList from "@/components/projects/ProjectFilesList";
 import ProjectFileAddButton from "@/components/projects/ProjectFileAddButton";
 import RoomSelectionsEditor from "./RoomSelectionsEditor";
-import RoomImageAddButton from "./RoomImageAddButton";
-import { Loader2, Images, Palette, Paperclip, FileText, ArrowLeft, ChevronDown, Check, ExternalLink, LayoutGrid } from "lucide-react";
+import { Images, Palette, Paperclip, FileText, ArrowLeft, ChevronDown, Check, ExternalLink, LayoutGrid } from "lucide-react";
 
 function Section({ icon: Icon, title, count, action, children }) {
   return (
@@ -34,7 +33,7 @@ function Section({ icon: Icon, title, count, action, children }) {
  * notes + tasks, images (with annotation editing), saved selections and the
  * project's files. Same data sources as the production Room Info view.
  */
-export default function RoomInfoPane({ project, roomName, cardCount = 0, onViewCards, onClose, onSelectRoom }) {
+export default function RoomInfoPane({ project, roomName, cardCount = 0, onViewCards, onClose, onSelectRoom, currentUser }) {
   const navigate = useNavigate();
   const [roomPickerOpen, setRoomPickerOpen] = useState(false);
   const { data: liveProject } = useQuery({
@@ -163,28 +162,15 @@ export default function RoomInfoPane({ project, roomName, cardCount = 0, onViewC
           <RoomNotesTasksPanel project={proj} roomName={roomName} />
         </Section>
 
-        <Section
-          icon={Images}
-          title="Images"
-          count={images.length}
-          action={
-            <RoomImageAddButton
-              projectId={proj.id}
-              projectName={proj.project_name}
-              roomName={roomName}
-              roomId={room?.id || roomName}
-            />
-          }
-        >
-          {isLoading ? (
-            <div className="py-4 flex items-center justify-center text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin" />
-            </div>
-          ) : images.length === 0 ? (
-            <p className="text-xs text-slate-400">No images for this room yet.</p>
-          ) : (
-            <RoomImageGallery projectId={proj.id} roomName={roomName} images={images} />
-          )}
+        <Section icon={Images} title="Images">
+          <RoomImagesSection
+            project={proj}
+            roomName={roomName}
+            room={room}
+            images={images}
+            isLoading={isLoading}
+            currentUser={currentUser}
+          />
         </Section>
 
         {documents.length > 0 && (

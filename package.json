@@ -9,7 +9,8 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:heic:browser:build": "vite build --mode heic-smoke"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.67",
@@ -59,6 +60,7 @@
     "input-otp": "^1.4.2",
     "jimp": "^1.6.1",
     "jspdf": "^4.0.0",
+    "libheif-js": "^1.23.7",
     "lodash": "^4.17.21",
     "lucide-react": "^0.475.0",
     "moment": "^2.30.1",

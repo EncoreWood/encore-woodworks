@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Onsite HEIC browser smoke check</title>
+  </head>
+  <body>
+    <h1>HEIC browser import and initialization</h1>
+    <output id="result" role="status" data-status="running">Loading the same decoder used by onsite thumbnails and the full-size viewer.</output>
+    <p>This check reads no photos, calls no app services, and writes no records or browser storage.</p>
+    <script type="module" src="/tests/onsiteHeic.browser.js"></script>
+  </body>
+</html>

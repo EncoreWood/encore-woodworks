@@ -1,0 +1,89 @@
+{
+  "name": "RoomOnsiteImage",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Reference to Project ID"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name for reference"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room this jobsite photo belongs to"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Private storage uri of the jobsite photo. Never a public URL, never sent to the browser: the roomOnsiteImages function signs it server-side for staff only."
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Original file name"
+    },
+    "caption": {
+      "type": "string",
+      "description": "Optional caption shown under the photo"
+    },
+    "uploaded_by_name": {
+      "type": "string",
+      "description": "Name of the person who uploaded it"
+    },
+    "uploaded_by_email": {
+      "type": "string",
+      "description": "Email of the person who uploaded it. Used by the roomOnsiteImages function to decide who may edit or delete the photo."
+    },
+    "linked_items": {
+      "type": "array",
+      "description": "Pickup / missing items in this room that reference this photo, by record id. The file itself is never copied.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "missing"
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "description": "ID of the PickupItem or MissingItem record"
+          },
+          "item_title": {
+            "type": "string",
+            "description": "Item title snapshot so the link still reads correctly"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "project_id",
+    "room_name",
+    "file_uri"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

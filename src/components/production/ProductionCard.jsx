@@ -6,7 +6,7 @@ import CutlistRow from "@/components/production/CutlistRow";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileText, Pencil, Trash2, Link2, FolderOpen, RotateCcw, Box, PenLine, FileCode2, ChevronDown, Flag, Star, Hammer, Clock, MoreVertical, Scissors } from "lucide-react";
+import { FileText, Pencil, Trash2, Link2, FolderOpen, RotateCcw, Box, PenLine, FileCode2, ChevronDown, Flag, Star, Hammer, Clock, MoreVertical, Scissors, ClipboardList } from "lucide-react";
 import CutPartsBadge from "@/components/production/CutPartsBadge";
 import RoomInfoIcon from "@/components/production/RoomInfoIcon";
 import StageChip from "@/components/production/StageChip";
@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CardMoveHistoryDialog from "@/components/production/CardMoveHistoryDialog";
 import MissingItemBadge from "@/components/production/MissingItemBadge";
+import CardMissingItemsDialog from "@/components/production/CardMissingItemsDialog";
 import GlbViewer from "@/components/cad/GlbViewer";
 import DxfViewer from "@/components/cad/DxfViewer";
 import { base44 } from "@/api/base44Client";
@@ -77,6 +78,7 @@ export default function ProductionCard({
   const [viewingCad, setViewingCad] = useState(null);
   const [showRoomFiles, setShowRoomFiles] = useState(false);
   const [showMoveHistory, setShowMoveHistory] = useState(false);
+  const [showMissingItems, setShowMissingItems] = useState(false);
   const openPdfTab = useOpenPdfTab();
 
   // Wood + finish live on the card itself (read from its own PDF) — never inherited from room selections
@@ -87,6 +89,14 @@ export default function ProductionCard({
 
   const color = getProjectColor ? getProjectColor(item.project_id) : null;
   const isPickup = item.type === "pickup" || !!item.pickup_item_id;
+  // This card already has missing items recorded against it (its own missing-items
+  // child card, is a missing card itself, or a legacy sent-back flag) — offer the
+  // existing list to read and correct instead of another report.
+  const hasMissingItems =
+    (missingChildrenByParent?.[item.id]?.length || 0) > 0 ||
+    (item.missing_details || []).length > 0 ||
+    !!item.sent_back_for_missing ||
+    item.stage === "missing";
   const cardStyle = isPickup
     ? getPickupCardStyle(item.priority)
     : color
@@ -559,6 +569,22 @@ export default function ProductionCard({
           </div>
         )}
 
+        {/* Existing missing items for this card — opens the list so the shop can
+            read and correct what is still outstanding. Never files a new report. */}
+        {hasMissingItems && (
+          <div className="mt-1.5 flex" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setShowMissingItems(true)}
+              className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-200 bg-white text-slate-600 text-[11px] font-semibold hover:bg-slate-50 hover:text-slate-800 active:bg-slate-100 transition-colors"
+              title="View and edit the missing items already reported for this card"
+            >
+              <ClipboardList className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" />
+              <span>Missing Items</span>
+            </button>
+          </div>
+        )}
+
         {/* Direct Move Stage control — labelled, with the existing stage options */}
         {item.stage && onMoveStage && (
           <div className="mt-1.5 flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
@@ -603,6 +629,12 @@ export default function ProductionCard({
         </DialogContent>
       </Dialog>
       <CardMoveHistoryDialog item={item} open={showMoveHistory} onClose={() => setShowMoveHistory(false)} />
+      <CardMissingItemsDialog
+        card={item}
+        open={showMissingItems}
+        onClose={() => setShowMissingItems(false)}
+        currentUser={currentUser}
+      />
       {viewingCad && (() => {
         const ext = (viewingCad.name || "").toLowerCase().split('.').pop();
         if (ext === "glb" || ext === "gltf") return <GlbViewer file={viewingCad} onClose={() => setViewingCad(null)} />;

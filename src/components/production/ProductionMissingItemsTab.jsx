@@ -11,6 +11,9 @@ import MissingItemCardViewerDialog from "./MissingItemCardViewerDialog";
 import MissingItemEditDialog from "./MissingItemEditDialog";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
+import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER } from "@/components/pickup/pickupStages";
+import { buildAllItems, dedupeByExplicitLink } from "@/lib/pickupMissingModel";
+import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
 import { format } from "date-fns";
 
@@ -54,6 +57,13 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const { data: productionItems = [] } = useQuery({
     queryKey: ["productionItems"],
     queryFn: () => base44.entities.ProductionItem.list(),
+  });
+
+  // Pickup records are the same work as a missing item — the room's Pickup /
+  // Missing list already shows both, so this list does too.
+  const { data: pickupItems = [] } = useQuery({
+    queryKey: ["pickupItems"],
+    queryFn: () => base44.entities.PickupItem.list("-created_date"),
   });
 
   const cardById = useMemo(() => new Map(productionItems.map(p => [p.id, p])), [productionItems]);
@@ -109,27 +119,9 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   });
 
   const isAdmin = currentUser?.role === "admin";
-
-  const callUpdateStatus = async (itemId, status) => {
-    setUpdating(itemId);
-    try {
-      const { data } = await base44.functions.invoke("updateMissingItemStatus", {
-        missing_item_id: itemId,
-        status,
-      });
-      if (data?.result === "updated") {
-        toast.success(`Marked as ${status} ✓`);
-        queryClient.invalidateQueries({ queryKey: ["missingItems"] });
-      } else {
-        toast.error(data?.error || "Update failed");
-      }
-    } catch (err) {
-      console.error("Failed to update missing item status:", err);
-      toast.error("Failed to update status");
-    } finally {
-      setUpdating(null);
-    }
-  };
+  // The one shared status write path — the room's Pickup / Missing list uses it too,
+  // so a status chosen in either place lands on the same record.
+  const { updateStatus } = usePickupMissingStatus();
 
   // Edit saves only the edited record's own fields (name, quantity/sizes, material,
   // finish, notes). Card links, identifiers, attachments, audit metadata and status
@@ -149,13 +141,16 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     }
   };
 
-  // Status select handler: picking "Open" pulls the card out of production (On Hold)
-  const handleStatus = (itemId, status) => {
-    if (status === "Open") {
-      const item = missingItems.find(i => i.id === itemId);
-      if (item) { sendBackToOpen(item); return; }
+  // Status select handler. A missing item sent back to "Open" also pulls its card
+  // out of production (On Hold), exactly as before; every other change — and every
+  // pickup item — goes through the shared write path.
+  const handleStatus = (item, status) => {
+    if (!item) return;
+    if (item._source === "missing" && status === "Open") {
+      sendBackToOpen(item.source_record);
+      return;
     }
-    callUpdateStatus(itemId, status);
+    updateStatus(item, status);
   };
 
   // Send a card out of production: card goes to On Hold, item goes back to Open.
@@ -214,7 +209,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           sort_order: nextSort,
           is_being_worked: false,
         }));
-        if (!DONE_STATUSES.includes(item.status)) {
+        if (item._source === "missing" && !item.resolved) {
           await base44.entities.MissingItem.update(item.id, { status: "In Production" });
         }
       }
@@ -246,7 +241,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       const movedBy = currentUser?.full_name || currentUser?.email || "Unknown";
       if (card.stage !== stage) {
         await persistProductionMove(card, productionMovePatch(card, stage, movedBy));
-        if (!DONE_STATUSES.includes(item.status)) {
+        if (item._source === "missing" && !item.resolved) {
           await base44.entities.MissingItem.update(item.id, {
             status: stage === "complete" ? "Completed" : "In Production",
             ...(stage === "complete" ? { resolved_date: format(new Date(), "yyyy-MM-dd") } : {}),
@@ -266,39 +261,45 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     }
   };
 
-  const visible = missingItems.filter(i => !i.archived);
-  const activeVisible = visible.filter(i => !DONE_STATUSES.includes(i.status));
+  // Missing records plus the shop's pickup records, adapted once into one model and
+  // deduped only where an explicit card link already ties a pickup item to a missing
+  // record of that same part. Archived records are excluded; nothing is copied.
+  const allItems = useMemo(
+    () => dedupeByExplicitLink(buildAllItems({ pickupItems, missingItems }), cardById),
+    [pickupItems, missingItems, cardById]
+  );
+  const visible = allItems;
+  const activeVisible = allItems.filter(i => !i.resolved);
 
   // Sections open once on first load so the list is scannable straight away;
   // Collapse All still works from there.
   const didInitExpansion = useRef(false);
   useEffect(() => {
-    if (didInitExpansion.current || missingItems.length === 0) return;
+    if (didInitExpansion.current || allItems.length === 0) return;
     didInitExpansion.current = true;
     const jobs = new Set();
     const rooms = new Set();
-    for (const i of missingItems) {
-      if (i.archived) continue;
+    for (const i of allItems) {
       const job = i.project_name || "No Job";
       jobs.add(job);
       rooms.add(`${job}||${i.room_name || "No Room"}`);
     }
     setExpandedJobs(jobs);
     setExpandedRooms(rooms);
-  }, [missingItems]);
+  }, [allItems]);
 
-  // Default view hides completed items — lists, project rows and counts reflect
+  // Default view hides completed work — lists, project rows and counts reflect
   // active items only; the summary pills above always count everything.
-  const filtered = (showCompleted ? visible : activeVisible).filter(item => {
-    if (filterStatus !== "all" && item.status !== filterStatus) return false;
+  const matched = (showCompleted ? visible : activeVisible).filter(item => {
+    if (filterStatus !== "all" && item.statusKey !== filterStatus) return false;
     if (filterProject !== "all" && item.project_id !== filterProject) return false;
     if (search) {
       const q = search.toLowerCase();
       // Part, wood/material, finish, part type and card identifiers — every one of
       // these is already recorded on the record, nothing is inferred.
       return [
-        item.item_description,
-        item.description,
+        item.title,
+        item.notes,
         item.production_item_name,
         item.project_name,
         item.room_name,
@@ -312,11 +313,36 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     return true;
   });
 
-  const statusCounts = STATUS_FLOW.map(s => ({
-    status: s,
-    count: missingItems.filter(i => !i.archived && i.status === s).length,
-    cfg: STATUS_CONFIG[s],
-  }));
+  // Resolved work is grouped at the bottom; everything still open stays on top.
+  const filtered = [
+    ...matched.filter(i => !i.resolved),
+    ...matched.filter(i => i.resolved),
+  ];
+
+  // Counts follow each record's own vocabulary: the missing flow, plus a pill for
+  // any pickup stage actually in use. Nothing is folded into a status it isn't in.
+  const statusCounts = useMemo(() => {
+    const counts = new Map();
+    for (const item of allItems) {
+      if (!item.statusMapped) continue;
+      counts.set(item.statusKey, (counts.get(item.statusKey) || 0) + 1);
+    }
+    const missingPills = STATUS_FLOW.map(s => ({
+      value: s,
+      label: STATUS_CONFIG[s]?.label || s,
+      count: counts.get(s) || 0,
+      color: STATUS_CONFIG[s]?.color || "bg-slate-100 text-slate-600",
+    }));
+    const pickupPills = STAGE_ORDER
+      .filter(s => counts.get(s))
+      .map(s => ({
+        value: s,
+        label: STAGE_LABELS[s] || s,
+        count: counts.get(s),
+        color: STAGE_COLORS[s] || "bg-slate-100 text-slate-600",
+      }));
+    return [...missingPills, ...pickupPills];
+  }, [allItems]);
 
   // Active vs total counts per job for accordion headers (always both, regardless of toggle)
   const countsByJob = useMemo(() => {
@@ -325,7 +351,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
       const k = i.project_name || "No Job";
       const e = m.get(k) || { active: 0, total: 0 };
       e.total++;
-      if (!DONE_STATUSES.includes(i.status)) e.active++;
+      if (!i.resolved) e.active++;
       m.set(k, e);
     }
     return m;
@@ -350,16 +376,16 @@ export default function ProductionMissingItemsTab({ currentUser }) {
 
       {/* Summary pills — click to filter by status, click again to clear (counts include completed) */}
       <div className="flex gap-2 flex-wrap">
-        {statusCounts.map(({ status, count, cfg }) => (
+        {statusCounts.map(({ value, label, count, color }) => (
           <button
-            key={status}
+            key={value}
             type="button"
-            onClick={() => setFilterStatus(filterStatus === status ? "all" : status)}
-            title={filterStatus === status ? "Click to clear filter" : `Show only ${cfg.label}`}
-            className={`border border-black/5 rounded-lg px-3 py-2 flex items-center gap-2 transition-all ${cfg.color} ${filterStatus === status ? "ring-2 ring-slate-600 ring-offset-1" : "hover:shadow-sm"}`}
+            onClick={() => setFilterStatus(filterStatus === value ? "all" : value)}
+            title={filterStatus === value ? "Click to clear filter" : `Show only ${label}`}
+            className={`border border-black/5 rounded-lg px-3 py-2 flex items-center gap-2 transition-all ${color} ${filterStatus === value ? "ring-2 ring-slate-600 ring-offset-1" : "hover:shadow-sm"}`}
           >
             <span className="text-sm font-bold">{count}</span>
-            <span className="text-xs">{cfg.label}</span>
+            <span className="text-xs">{label}</span>
           </button>
         ))}
       </div>
@@ -374,8 +400,10 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            {STATUS_FLOW.map(s => <SelectItem key={s} value={s}>{STATUS_CONFIG[s]?.label || s}</SelectItem>)}
-            <SelectItem value="Resolved">Resolved</SelectItem>
+            {statusCounts.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>{label}</SelectItem>
+            ))}
+            <SelectItem value="Resolved">Completed (legacy)</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filterProject} onValueChange={setFilterProject}>
