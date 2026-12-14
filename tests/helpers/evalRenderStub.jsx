@@ -51,6 +51,9 @@ export const base44 = {
       if (payload.action === "template") return { data: { template: stubTemplate } };
       if (payload.action === "recent" || payload.action === "list") return { data: empty };
       if (payload.action === "send") throw new Error("send must never run during render");
+      if (payload.action === "save_template") {
+        throw new Error("save must never run during render");
+      }
       return { data: {} };
     },
   },

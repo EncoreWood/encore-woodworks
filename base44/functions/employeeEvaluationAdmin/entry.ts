@@ -1,11 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   EVALUATION_TEMPLATE_KEY,
-  EVALUATION_TEMPLATE_VERSION,
-  EVALUATION_TITLE,
-  EVALUATION_DESCRIPTION,
   DEFAULT_CYCLE_LABEL,
-  EVALUATION_FIELDS,
+  builtinTemplate,
+  currentTemplateFrom,
+  normalizeTemplate,
   templateSnapshot,
 } from '../../shared/evaluationTemplate.js';
 
@@ -20,6 +19,38 @@ const shopDate = () =>
   }).format(new Date());
 
 const cleanEmail = (value) => String(value || '').trim().toLowerCase();
+
+/**
+ * The newest saved revision, or the built-in version 1 when nothing has been
+ * saved yet. A read failure falls back to the built-in questions instead of
+ * breaking sending; the fallback is logged.
+ */
+async function readCurrentTemplate(svc) {
+  try {
+    const revisions = toArray(
+      await svc.entities.EvaluationTemplate.filter(
+        { template_key: EVALUATION_TEMPLATE_KEY },
+        { sort: '-version', limit: 50 }
+      )
+    );
+    return currentTemplateFrom(revisions);
+  } catch (error) {
+    console.error('Reading the stored evaluation template failed, using the built-in version:', error);
+    return builtinTemplate();
+  }
+}
+
+const templatePayload = (template) => ({
+  key: template.key || EVALUATION_TEMPLATE_KEY,
+  version: Number(template.version) || 1,
+  title: template.title || '',
+  description: template.description || '',
+  default_cycle_label: DEFAULT_CYCLE_LABEL,
+  fields: Array.isArray(template.fields) ? template.fields : [],
+  source: template.source || 'builtin',
+  saved_at: template.saved_at || template.created_date || null,
+  saved_by: template.saved_by || '',
+});
 
 export default async function (req) {
   try {
@@ -40,16 +71,68 @@ export default async function (req) {
     const svc = base44.asServiceRole;
 
     if (action === 'template') {
-      return Response.json({
-        template: {
-          key: EVALUATION_TEMPLATE_KEY,
-          version: EVALUATION_TEMPLATE_VERSION,
-          title: EVALUATION_TITLE,
-          description: EVALUATION_DESCRIPTION,
-          default_cycle_label: DEFAULT_CYCLE_LABEL,
-          fields: EVALUATION_FIELDS,
-        },
+      const template = await readCurrentTemplate(svc);
+      return Response.json({ template: templatePayload(template) });
+    }
+
+    if (action === 'save_template') {
+      const current = await readCurrentTemplate(svc);
+      const baseVersion = Number(body?.base_version);
+      if (!Number.isInteger(baseVersion) || baseVersion !== current.version) {
+        return Response.json(
+          {
+            stale: true,
+            error: `This template changed while you were editing it (it is now v${current.version}). Reload the latest questions before saving.`,
+            template: templatePayload(current),
+          },
+          { status: 409 }
+        );
+      }
+
+      const { ok, errors, template } = normalizeTemplate(body);
+      if (!ok) {
+        return Response.json(
+          { error: errors[0] || 'That template cannot be saved.', errors },
+          { status: 400 }
+        );
+      }
+
+      // A revision is only ever created: past revisions, assignments and
+      // submissions keep the questions they were answered with.
+      const created = await svc.entities.EvaluationTemplate.create({
+        template_key: EVALUATION_TEMPLATE_KEY,
+        version: current.version + 1,
+        title: template.title,
+        description: template.description,
+        fields: template.fields,
+        change_note: String(body?.change_note || '').trim().slice(0, 200),
+        saved_by: user.full_name || user.email || '',
+        saved_by_email: cleanEmail(user.email),
       });
+
+      // Two managers saving at once both start from the same version: the first
+      // revision of that number wins and the later save is reported as stale.
+      const sameVersion = toArray(
+        await svc.entities.EvaluationTemplate.filter(
+          { template_key: EVALUATION_TEMPLATE_KEY, version: created.version },
+          { sort: 'created_date', limit: 20 }
+        )
+      );
+      const winner = sameVersion[0];
+      if (winner && winner.id !== created.id) {
+        await svc.entities.EvaluationTemplate.delete(created.id).catch(() => {});
+        const latest = await readCurrentTemplate(svc);
+        return Response.json(
+          {
+            stale: true,
+            error: `Another manager saved this template first (now v${latest.version}). Reload the latest questions before saving.`,
+            template: templatePayload(latest),
+          },
+          { status: 409 }
+        );
+      }
+
+      return Response.json({ template: templatePayload({ ...created, source: 'stored' }) });
     }
 
     if (action === 'list') {
@@ -160,17 +243,21 @@ export default async function (req) {
         });
       }
 
+      // The assignment freezes whatever the current revision is, so a later
+      // template edit never changes what this employee was asked.
+      const current = await readCurrentTemplate(svc);
+
       const assignment = await svc.entities.EvaluationAssignment.create({
         employee_id: employeeId,
         employee_name: employee.full_name || '',
         employee_email: cleanEmail(employee.email),
         account_email: workEmail,
         template_key: EVALUATION_TEMPLATE_KEY,
-        template_version: EVALUATION_TEMPLATE_VERSION,
+        template_version: current.version,
         cycle_label: cycleLabel,
         status: 'pending',
         sent_by: user.full_name || user.email,
-        template_snapshot: templateSnapshot(cycleLabel),
+        template_snapshot: templateSnapshot(cycleLabel, current),
       });
 
       let notice = null;

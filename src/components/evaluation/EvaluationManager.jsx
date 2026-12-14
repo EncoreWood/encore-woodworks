@@ -9,6 +9,9 @@ import { Search, Send, Loader2, ArrowLeft, FileText } from "lucide-react";
 import EvaluationStatusBadge, { formatMoment } from "./EvaluationStatusBadge";
 import EvaluationAnswersView from "./EvaluationAnswersView";
 import SendEvaluationDialog from "./SendEvaluationDialog";
+import EvaluationTemplateActions from "./EvaluationTemplateActions";
+import EvaluationTemplatePreview from "./EvaluationTemplatePreview";
+import EvaluationTemplateEditor from "./EvaluationTemplateEditor";
 
 /**
  * Evaluation desk opened from the Employee Evaluation template on the Forms
@@ -18,6 +21,7 @@ export default function EvaluationManager({ onBack, canManage }) {
   const [search, setSearch] = useState("");
   const [sendingTo, setSendingTo] = useState(null);
   const [viewing, setViewing] = useState(null);
+  const [templatePanel, setTemplatePanel] = useState(null); // null | preview | edit
 
   const { data: employees = [], isLoading: loadingEmployees } = useQuery({
     queryKey: ["employees"],
@@ -64,6 +68,14 @@ export default function EvaluationManager({ onBack, canManage }) {
     [responses]
   );
 
+  if (templatePanel === "preview") {
+    return <EvaluationTemplatePreview onClose={() => setTemplatePanel(null)} />;
+  }
+
+  if (templatePanel === "edit") {
+    return <EvaluationTemplateEditor onClose={() => setTemplatePanel(null)} />;
+  }
+
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
@@ -82,6 +94,11 @@ export default function EvaluationManager({ onBack, canManage }) {
             </p>
           </div>
         </div>
+        <EvaluationTemplateActions
+          canManage={canManage}
+          onPreview={() => setTemplatePanel("preview")}
+          onEdit={() => setTemplatePanel("edit")}
+        />
       </div>
 
       {!canManage ? (

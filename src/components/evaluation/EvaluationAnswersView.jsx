@@ -77,7 +77,7 @@ export default function EvaluationAnswersView({ response }) {
             ? asDate(value)
             : field.type === "scale"
             ? value
-              ? `${value} / 5`
+              ? `${value} / ${field.max || 5}`
               : "—"
             : value || "";
 

@@ -136,7 +136,10 @@ export default async function (req) {
         );
       }
 
-      const { value, errors } = normalizeAnswers(body?.answers);
+      // The assignment's own frozen snapshot decides which questions are
+      // required and which choices are allowed, even if the template has been
+      // edited since it was sent.
+      const { value, errors } = normalizeAnswers(body?.answers, fieldsFromSnapshot(snapshot));
       if (errors.length > 0) {
         return Response.json(
           { error: `Please complete: ${errors.join(', ')}`, fields: errors },
@@ -154,7 +157,8 @@ export default async function (req) {
         employee_email: cleanEmail(user.email),
         position: value.position_area || employee.position || '',
         template_key: EVALUATION_TEMPLATE_KEY,
-        template_version: assignment.template_version || EVALUATION_TEMPLATE_VERSION,
+        template_version:
+          assignment.template_version || snapshot.version || EVALUATION_TEMPLATE_VERSION,
         cycle_label: assignment.cycle_label || DEFAULT_CYCLE_LABEL,
         answers,
         template_snapshot: snapshot,

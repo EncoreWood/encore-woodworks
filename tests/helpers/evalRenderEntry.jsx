@@ -10,6 +10,9 @@ import EvaluationField from "@/components/evaluation/EvaluationField";
 import SendEvaluationDialog from "@/components/evaluation/SendEvaluationDialog";
 import EmployeeEvaluation from "@/pages/EmployeeEvaluation";
 import Forms from "@/pages/Forms";
+import EvaluationTemplatePreview from "@/components/evaluation/EvaluationTemplatePreview";
+import EvaluationTemplateEditor from "@/components/evaluation/EvaluationTemplateEditor";
+import EvaluationTemplateActions from "@/components/evaluation/EvaluationTemplateActions";
 import { calls, stubActiveEmployee, stubForms, stubTemplate } from "./evalRenderStub";
 
 const require = createRequire(import.meta.url);
@@ -29,6 +32,14 @@ const wrap = (node) => <QueryClientProvider client={client}>{node}</QueryClientP
 const out = {
   formsPage: renderToStaticMarkup(wrap(<Forms />)),
   manager: renderToStaticMarkup(wrap(<EvaluationManager canManage onBack={() => {}} />)),
+  preview: renderToStaticMarkup(wrap(<EvaluationTemplatePreview onClose={() => {}} />)),
+  editor: renderToStaticMarkup(wrap(<EvaluationTemplateEditor onClose={() => {}} />)),
+  actionsAdmin: renderToStaticMarkup(
+    <EvaluationTemplateActions canManage onPreview={() => {}} onEdit={() => {}} />
+  ),
+  actionsUser: renderToStaticMarkup(
+    <EvaluationTemplateActions canManage={false} onPreview={() => {}} onEdit={() => {}} />
+  ),
   section: renderToStaticMarkup(wrap(<EmployeeEvaluationsSection employee={stubActiveEmployee} />)),
   page: renderToStaticMarkup(<EmployeeEvaluation />),
   dialog: renderToStaticMarkup(

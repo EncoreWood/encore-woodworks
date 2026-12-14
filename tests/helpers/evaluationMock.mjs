@@ -26,6 +26,7 @@ export function createEvaluationClient(state = {}) {
     User: clone(state.users || []),
     EvaluationAssignment: clone(state.assignments || []),
     EvaluationResponse: clone(state.responses || []),
+    EvaluationTemplate: clone(state.templates || []),
     Notification: clone(state.notifications || []),
   };
   const writes = [];
@@ -41,7 +42,18 @@ export function createEvaluationClient(state = {}) {
     },
     list: async () => data[name].map(clone),
     filter: async (query, opts) => {
-      const rows = data[name].filter((row) => matches(row, query));
+      let rows = data[name].filter((row) => matches(row, query));
+      const sort = typeof opts?.sort === "string" ? opts.sort : "";
+      if (sort) {
+        const descending = sort.startsWith("-");
+        const key = descending ? sort.slice(1) : sort;
+        rows = [...rows].sort((a, b) => {
+          const left = a[key];
+          const right = b[key];
+          if (left === right) return 0;
+          return (left > right ? 1 : -1) * (descending ? -1 : 1);
+        });
+      }
       const limit = opts?.limit ?? rows.length;
       return { items: rows.slice(0, limit).map(clone), has_more: false, next_cursor: null };
     },
@@ -81,6 +93,7 @@ export function createEvaluationClient(state = {}) {
         User: collection("User"),
         EvaluationAssignment: collection("EvaluationAssignment"),
         EvaluationResponse: collection("EvaluationResponse"),
+        EvaluationTemplate: collection("EvaluationTemplate"),
         Notification: collection("Notification"),
       },
     },

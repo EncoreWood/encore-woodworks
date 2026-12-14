@@ -49,6 +49,42 @@ check("Forms page renders (not blank)", f.length > 1000, `${f.length} chars`);
 check("Forms page lists the Employee Evaluation template", text(f).includes("Employee Evaluation"));
 check("Forms page offers Open evaluations", text(f).includes("Open evaluations"));
 check("Forms page still lists other forms", text(f).includes("Safety Walkthrough"));
+check("Forms card keeps template actions admin-only", !text(f).includes("Preview template"));
+
+const pv = result.preview;
+const ed = result.editor;
+check("admin actions show Preview and Edit template", 
+  text(result.actionsAdmin).includes("Preview template") &&
+  text(result.actionsAdmin).includes("Edit template"));
+check("non-admins get no template actions", result.actionsUser === "");
+
+check("preview renders (not blank)", pv.length > 1500, `${pv.length} chars`);
+check("preview uses the employee renderer", text(pv).includes("Rate your self in following areas"));
+check("preview shows a locked placeholder name", text(pv).includes("Employee Name (preview)"));
+check("preview shows the instructions", text(pv).includes("Form to fill out before Employee Evaluation meeting"));
+check("preview is marked read-only", text(pv).includes("Preview only"));
+check("preview shows all 13 rating rows", result.rowLabels.every((l) => text(pv).includes(l)), `${result.rowLabels.length} rows`);
+check(
+  "preview shows every answer choice",
+  ["Exceeds Expectations", "Meets Expectations", "Needs Improvement", "Poor"].every((c) => text(pv).includes(c))
+);
+check("preview shows the last question", text(pv).includes("Additional Comments"));
+
+check("editor renders (not blank)", ed.length > 2000, `${ed.length} chars`);
+check("editor shows the editable title", ed.includes('id="template-title"'));
+check("editor shows the instructions field", ed.includes('id="template-description"'));
+check("editor locks the employee identity question", text(ed).includes("System field"));
+check(
+  "editor lists every editable question",
+  (ed.match(/aria-label="Answer type for question /g) || []).length === 11,
+  `${(ed.match(/aria-label="Answer type for question /g) || []).length} cards`
+);
+check("editor shows the rating grid rows and choices", text(ed).includes("Rating rows (13)") && text(ed).includes("Answer choices (4)"));
+check("editor shows the 1-5 scale bounds", text(ed).includes("Lowest number") && text(ed).includes("Highest number"));
+check("editor offers add, duplicate, remove and reorder", 
+  text(ed).includes("Add question") && text(ed).includes("Required to submit"));
+check("editor save stays inert until an edit", text(ed).includes("Change something to enable Save"));
+check("editor shows the version it started from", text(ed).includes("Template v1"));
 check("Forms evaluations view renders (not blank)", m.length > 500, `${m.length} chars`);
 check("shows the template title", text(m).includes("Employee Evaluation"));
 check("shows template v1 and 12 questions", /v1 · 12 questions/.test(text(m)));

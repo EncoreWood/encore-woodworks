@@ -13,6 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Trash2, FileText, BarChart3, Edit2, Eye } from "lucide-react";
 import { format } from "date-fns";
 import EvaluationManager from "@/components/evaluation/EvaluationManager";
+import EvaluationTemplatePreview from "@/components/evaluation/EvaluationTemplatePreview";
+import EvaluationTemplateEditor from "@/components/evaluation/EvaluationTemplateEditor";
+import EvaluationTemplateActions from "@/components/evaluation/EvaluationTemplateActions";
 
 // The Employee Evaluation template runs through its own workflow — assignments,
 // identity-validated links and confidential answers — instead of generic fields.
@@ -214,18 +217,31 @@ export default function Forms() {
                         : `${form.fields?.length || 0} field${form.fields?.length !== 1 ? "s" : ""}`}
                     </p>
                     {isEvaluationForm(form) ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedForm(form);
-                          setViewMode("evaluations");
-                        }}
-                        className="w-full border-amber-300 text-amber-700 hover:bg-amber-50"
-                      >
-                        <FileText className="w-3 h-3 mr-1" />
-                        Open evaluations
-                      </Button>
+                      <div className="space-y-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedForm(form);
+                            setViewMode("evaluations");
+                          }}
+                          className="w-full border-amber-300 text-amber-700 hover:bg-amber-50"
+                        >
+                          <FileText className="w-3 h-3 mr-1" />
+                          Open evaluations
+                        </Button>
+                        <EvaluationTemplateActions
+                          canManage={currentUser?.role === "admin"}
+                          onPreview={() => {
+                            setSelectedForm(form);
+                            setViewMode("template_preview");
+                          }}
+                          onEdit={() => {
+                            setSelectedForm(form);
+                            setViewMode("template_edit");
+                          }}
+                        />
+                      </div>
                     ) : (
                       <div className="flex gap-2">
                         <Button
@@ -268,6 +284,24 @@ export default function Forms() {
           <EvaluationManager
             canManage={currentUser?.role === "admin"}
             onBack={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
+        )}
+
+        {viewMode === "template_preview" && (
+          <EvaluationTemplatePreview
+            onClose={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
+        )}
+
+        {viewMode === "template_edit" && (
+          <EvaluationTemplateEditor
+            onClose={() => {
               setSelectedForm(null);
               setViewMode("list");
             }}

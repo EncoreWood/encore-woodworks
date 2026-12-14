@@ -7,6 +7,23 @@ import { Lock } from "lucide-react";
 const labelFor = (field, cycleLabel) =>
   String(field.label || "").replace("{cycle_label}", cycleLabel || "");
 
+/** Question label with its optional help line, shared by every answer type. */
+const Heading = ({ label, help, required, showRequired }) => (
+  <div className="space-y-0.5">
+    <Label className="text-sm font-semibold text-slate-800">
+      {label}
+      {showRequired ? (
+        required ? (
+          <span className="text-red-500"> *</span>
+        ) : (
+          <span className="text-slate-400 font-normal"> (optional)</span>
+        )
+      ) : null}
+    </Label>
+    {help ? <p className="text-[11px] text-slate-500 leading-snug">{help}</p> : null}
+  </div>
+);
+
 /** One evaluation question rendered by its template type. */
 export default function EvaluationField({ field, cycleLabel, value, onChange, disabled, employeeName }) {
   const label = labelFor(field, cycleLabel);
@@ -14,7 +31,7 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
   if (field.type === "identity") {
     return (
       <div className="space-y-1.5">
-        <Label className="text-sm font-semibold text-slate-800">{label}</Label>
+        <Heading label={label} help={field.help} />
         <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
           <Lock className="w-3.5 h-3.5 text-slate-400" />
           <span className="font-medium">{employeeName}</span>
@@ -26,7 +43,7 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
   if (field.type === "date") {
     return (
       <div className="space-y-1.5">
-        <Label className="text-sm font-semibold text-slate-800">{label}</Label>
+        <Heading label={label} help={field.help} />
         <Input
           type="date"
           value={value || ""}
@@ -42,7 +59,7 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
     const picked = value && typeof value === "object" ? value : {};
     return (
       <div className="space-y-3">
-        <Label className="text-sm font-semibold text-slate-800">{label}</Label>
+        <Heading label={label} help={field.help} />
         <div className="space-y-2.5">
           {field.rows.map((row) => (
             <div key={row.key} className="rounded-xl border border-slate-200 bg-white p-3">
@@ -81,7 +98,7 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
     const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
     return (
       <div className="space-y-2">
-        <Label className="text-sm font-semibold text-slate-800">{label}</Label>
+        <Heading label={label} help={field.help} />
         <div className="flex flex-wrap gap-2">
           {options.map((n) => (
             <button
@@ -108,10 +125,7 @@ export default function EvaluationField({ field, cycleLabel, value, onChange, di
   if (field.type === "paragraph") {
     return (
       <div className="space-y-1.5">
-        <Label className="text-sm font-semibold text-slate-800">
-          {label}
-          {field.required ? <span className="text-red-500"> *</span> : <span className="text-slate-400 font-normal"> (optional)</span>}
-        </Label>
+        <Heading label={label} help={field.help} required={field.required} showRequired />
         <Textarea
           rows={4}
           value={value || ""}

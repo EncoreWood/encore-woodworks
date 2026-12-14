@@ -19,6 +19,8 @@ export default function SendEvaluationDialog({ open, onOpenChange, employee, onS
   const [error, setError] = useState("");
 
   const workEmail = (employee?.user_email || employee?.email || "").trim();
+  const ratingRows =
+    template?.fields?.find((field) => field.type === "rating_matrix")?.rows?.length || 0;
 
   useEffect(() => {
     if (!open) return;
@@ -88,7 +90,8 @@ export default function SendEvaluationDialog({ open, onOpenChange, employee, onS
                 {template?.title || "Employee Evaluation"} · v{template?.version ?? 1}
               </p>
               <p className="text-[11px] text-slate-500">
-                {template?.fields?.length || 12} questions, including the 13 self-rating rows.
+                {template?.fields?.length || 12} questions
+                {ratingRows ? `, including the ${ratingRows} self-rating rows` : ""}.
               </p>
             </div>
 
