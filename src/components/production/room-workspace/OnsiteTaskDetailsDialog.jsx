@@ -35,7 +35,7 @@ export default function OnsiteTaskDetailsDialog({ task, open, onClose, staff = [
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto py-1 pr-1">
           <div>
-            <label className={LABEL}>Assigned to</label>
+            <label className={LABEL}>Assign to</label>
             <Select value={assignee} onValueChange={setAssignee}>
               <SelectTrigger className="h-11 text-sm">
                 <SelectValue placeholder="Unassigned" />

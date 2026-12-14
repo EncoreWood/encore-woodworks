@@ -144,7 +144,7 @@ export default function OnsitePhotoNotesTasksPanel({
               busy={busy}
               staff={staff}
               canRemove={canRemove}
-              onAdd={(text) => run("task", "add_photo_task", { text })}
+              onAdd={(text, extra) => run("task", "add_photo_task", { text, ...extra })}
               onToggle={toggleTask}
               onRemove={remove}
               onUpdate={updateTask}

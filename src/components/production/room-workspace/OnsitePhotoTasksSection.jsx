@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CheckSquare, Loader2, Pencil, Plus, Square, Trash2, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import OnsiteTaskDetailsDialog from "./OnsiteTaskDetailsDialog";
 import { when } from "./photoNotesFormat";
+
+const UNASSIGNED = "__unassigned__";
+const LABEL = "text-[10px] font-bold uppercase tracking-wide text-slate-400";
 
 /**
  * The tasks on one onsite photo, with their checkboxes, their optional assignee
@@ -21,13 +26,26 @@ export default function OnsitePhotoTasksSection({
   onUpdate,
 }) {
   const [text, setText] = useState("");
+  // The optional assignee and notes are part of the new task itself, so they are
+  // filled in before it is added — never only afterwards on an existing task.
+  const [assignee, setAssignee] = useState(UNASSIGNED);
+  const [notes, setNotes] = useState("");
   const [detailsTask, setDetailsTask] = useState(null);
   const [savingDetails, setSavingDetails] = useState(false);
+  const fieldId = useId();
 
   const submit = async () => {
     const value = text.trim();
     if (!value || busy) return;
-    if (await onAdd(value)) setText("");
+    const saved = await onAdd(value, {
+      assignee_id: assignee === UNASSIGNED ? "" : assignee,
+      notes,
+    });
+    if (saved) {
+      setText("");
+      setAssignee(UNASSIGNED);
+      setNotes("");
+    }
   };
 
   const saveDetails = async (task, patch) => {
@@ -106,24 +124,61 @@ export default function OnsitePhotoTasksSection({
           ))}
         </ul>
       )}
-      <div className="mt-2 flex items-center gap-1.5">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
-          placeholder="Add a task for this photo…"
-          aria-label="Add a task for this photo"
-          className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300"
-        />
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!text.trim() || busy === "task"}
-          className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-40"
-          title="Add task"
-        >
-          {busy === "task" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-        </button>
+      {/* New task: the title, then its optional owner and notes, all before adding. */}
+      <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2 space-y-2">
+        <div className="flex items-center gap-1.5">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
+            placeholder="Add a task for this photo…"
+            aria-label="Add a task for this photo"
+            className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300"
+          />
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!text.trim() || busy === "task"}
+            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-40"
+            title="Add task"
+            aria-label="Add task"
+          >
+            {busy === "task" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+          </button>
+        </div>
+
+        <div>
+          <label className={LABEL} htmlFor={`${fieldId}-assignee`}>Assign to (optional)</label>
+          <Select value={assignee} onValueChange={setAssignee}>
+            <SelectTrigger id={`${fieldId}-assignee`} className="h-9 text-xs">
+              <SelectValue placeholder="Unassigned" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+              {(staff || []).map((person) => (
+                <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(staff || []).length === 0 && (
+            <p className="mt-1 text-[10px] leading-snug text-amber-700">
+              No active staff list came back, so nobody can be picked here. You can still add this task
+              unassigned and assign it later from Edit.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className={LABEL} htmlFor={`${fieldId}-notes`}>Task notes (optional)</label>
+          <Textarea
+            id={`${fieldId}-notes`}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            placeholder="Anything this task needs to know…"
+            className="text-xs min-h-[52px]"
+          />
+        </div>
       </div>
 
       <OnsiteTaskDetailsDialog

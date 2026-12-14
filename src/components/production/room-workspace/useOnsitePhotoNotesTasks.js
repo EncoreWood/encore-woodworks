@@ -14,7 +14,13 @@ export default function useOnsitePhotoNotesTasks(photoId) {
         action: "photo_notes",
         photo_id: photoId,
       });
-      return { annotations: data?.annotations || [], allowed: data?.allowed !== false };
+      // `staff` is the active roster a task may be assigned to (id and name only).
+      // It has to be carried through: without it the assign control has no people.
+      return {
+        annotations: data?.annotations || [],
+        staff: data?.staff || [],
+        allowed: data?.allowed !== false,
+      };
     },
     enabled: !!photoId,
   });
