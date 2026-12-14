@@ -1,27 +1,43 @@
 import { useState } from "react";
-import { CheckSquare, Loader2, Plus, Square, Trash2 } from "lucide-react";
+import { CheckSquare, Loader2, Pencil, Plus, Square, Trash2, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import OnsiteTaskDetailsDialog from "./OnsiteTaskDetailsDialog";
 import { when } from "./photoNotesFormat";
 
 /**
- * The tasks on one onsite photo, with their checkboxes and the add-task form.
- * Checking a task off goes through the same server call as before.
+ * The tasks on one onsite photo, with their checkboxes, their optional assignee
+ * and notes, and the add-task form. Checking a task off goes through the same
+ * server call as before; the assignee and notes are saved on the task itself.
  */
 export default function OnsitePhotoTasksSection({
   tasks = [],
   openCount = 0,
   busy = "",
+  staff = [],
   canRemove,
   onAdd,
   onToggle,
   onRemove,
+  onUpdate,
 }) {
   const [text, setText] = useState("");
+  const [detailsTask, setDetailsTask] = useState(null);
+  const [savingDetails, setSavingDetails] = useState(false);
 
   const submit = async () => {
     const value = text.trim();
     if (!value || busy) return;
     if (await onAdd(value)) setText("");
+  };
+
+  const saveDetails = async (task, patch) => {
+    if (!onUpdate) return;
+    setSavingDetails(true);
+    try {
+      if (await onUpdate(task, patch)) setDetailsTask(null);
+    } finally {
+      setSavingDetails(false);
+    }
   };
 
   return (
@@ -49,23 +65,43 @@ export default function OnsitePhotoTasksSection({
                 <p className={cn("text-xs break-words", task.done ? "line-through text-slate-400" : "text-slate-800")}>
                   {task.text}
                 </p>
+                {task.assignee_name && (
+                  <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <UserRound className="w-3 h-3" /> {task.assignee_name}
+                  </span>
+                )}
+                {task.notes && (
+                  <p className="mt-1 text-[11px] text-slate-600 whitespace-pre-wrap break-words">{task.notes}</p>
+                )}
                 <p className="text-[10px] text-slate-400 truncate">
                   {task.author_name || "Staff"}
                   {task.created_date ? ` · ${when(task.created_date)}` : ""}
                   {task.done && task.completed_by_name ? ` · done by ${task.completed_by_name}` : ""}
                 </p>
               </div>
-              {canRemove?.(task) && (
+              <div className="flex flex-shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => onRemove(task)}
+                  onClick={() => setDetailsTask(task)}
                   disabled={!!busy}
-                  className="flex-shrink-0 text-slate-300 hover:text-red-500 disabled:opacity-40"
-                  title="Remove task"
+                  className="text-slate-300 hover:text-slate-700 disabled:opacity-40"
+                  title="Assign or add notes"
+                  aria-label="Assign or add notes"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Pencil className="w-3.5 h-3.5" />
                 </button>
-              )}
+                {canRemove?.(task) && (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(task)}
+                    disabled={!!busy}
+                    className="text-slate-300 hover:text-red-500 disabled:opacity-40"
+                    title="Remove task"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -89,6 +125,15 @@ export default function OnsitePhotoTasksSection({
           {busy === "task" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
         </button>
       </div>
+
+      <OnsiteTaskDetailsDialog
+        task={detailsTask}
+        open={!!detailsTask}
+        onClose={() => setDetailsTask(null)}
+        staff={staff}
+        onSave={saveDetails}
+        saving={savingDetails}
+      />
     </section>
   );
 }

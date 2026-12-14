@@ -36,6 +36,8 @@ export default function OnsitePhotoNotesTasksPanel({
   const notes = annotations.filter((a) => a.kind === "note");
   const tasks = annotations.filter((a) => a.kind === "task");
   const openTasks = tasks.filter((t) => !t.done).length;
+  // The active staff a task may be assigned to, as returned by the server.
+  const staff = data?.staff || [];
 
   const run = async (key, action, payload) => {
     setBusy(key);
@@ -78,6 +80,11 @@ export default function OnsitePhotoNotesTasksPanel({
     if (!window.confirm(`Remove this ${label}?`)) return;
     run(entry.id, "delete_photo_annotation", { annotation_id: entry.id });
   };
+
+  // Assign or clear a task's owner and edit its notes. The server re-checks the
+  // assignee against the active staff roster before saving anything.
+  const updateTask = (task, patch) =>
+    run(task.id, "update_photo_task", { annotation_id: task.id, ...patch });
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-white">
@@ -135,10 +142,12 @@ export default function OnsitePhotoNotesTasksPanel({
               tasks={tasks}
               openCount={openTasks}
               busy={busy}
+              staff={staff}
               canRemove={canRemove}
               onAdd={(text) => run("task", "add_photo_task", { text })}
               onToggle={toggleTask}
               onRemove={remove}
+              onUpdate={updateTask}
             />
           </>
         )}

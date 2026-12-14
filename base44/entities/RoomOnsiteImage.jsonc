@@ -57,6 +57,46 @@
           }
         }
       }
+    },
+    "overlay": {
+      "type": "array",
+      "description": "Optional staff markup drawn over this photo: pen strokes, arrows and boxes, each stored in image-relative coordinates (0-1 of the photo's own box) so the marks line up at any size. The original photo file is never altered or re-uploaded. Empty when the photo has no markup.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "pen",
+              "arrow",
+              "box"
+            ],
+            "description": "Which markup tool drew this mark"
+          },
+          "points": {
+            "type": "array",
+            "description": "The mark's points in image-relative coordinates, first to last",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "description": "Horizontal position, 0-1 of the photo's width"
+                },
+                "y": {
+                  "type": "number",
+                  "description": "Vertical position, 0-1 of the photo's height"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "overlay_rev": {
+      "type": "number",
+      "default": 0,
+      "description": "Incremented on every saved overlay. The editor sends the revision it loaded, so a stale save can never overwrite newer markup."
     }
   },
   "required": [

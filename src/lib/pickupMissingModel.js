@@ -65,16 +65,11 @@ export function statusWriteFor(item, status) {
   // rewritten until someone picks one.
   if (item.statusMapped && status === item.statusKey) return null;
 
-  if (item._source === "missing") {
-    // Everything except reopening goes through the existing status function, which
-    // is admin-only and stamps the ordered/completed dates.
-    if (status === "Open") {
-      return { source: "missing", id: item.id, patch: MISSING_REOPEN_PATCH, viaFunction: false };
-    }
-    return { source: "missing", id: item.id, patch: { status }, viaFunction: true };
-  }
-
-  return { source: "pickup", id: item.id, patch: pickupPatchForStatus(status), viaFunction: false };
+  // Both kinds are written by the one server capability, which applies this
+  // record's own vocabulary: the missing flow (with its ordered/completed date
+  // stamps) or the pickup stage + status pair.
+  if (item._source === "missing") return { source: "missing", id: item.id, status };
+  return { source: "pickup", id: item.id, status };
 }
 
 /**

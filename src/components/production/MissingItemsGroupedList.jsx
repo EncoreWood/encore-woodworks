@@ -14,7 +14,7 @@ import { groupByCabinet } from "./cabinetGrouping";
  * Each header carries one terse count — the per-room percentage bars were removed
  * so the list stays scannable.
  */
-export default function MissingItemsGroupedList({ items, cardById, projects, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
+export default function MissingItemsGroupedList({ items, cardById, projects, canEdit, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage, expandedJobs, expandedRooms, onToggleJob, onToggleRoom, countsByJob }) {
   const grouped = useMemo(() => {
     const jobs = new Map();
     for (const item of items) {
@@ -110,6 +110,7 @@ export default function MissingItemsGroupedList({ items, cardById, projects, isA
                       item={item}
                       card={cardById?.get(item.production_item_id)}
                       missingCard={cardById?.get(item.missing_card_id)}
+                      canEdit={canEdit}
                       isAdmin={isAdmin}
                       updating={updating}
                       onStatus={onStatus}

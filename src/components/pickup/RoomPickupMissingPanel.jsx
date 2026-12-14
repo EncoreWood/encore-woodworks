@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import MissingItemEditDialog from "@/components/production/MissingItemEditDialog";
 import PickupItemForm from "./PickupItemForm";
+import PickupItemEditDialog from "./PickupItemEditDialog";
 import RoomPickupMissingCard from "./RoomPickupMissingCard";
 import RoomPhotosNotes from "./RoomPhotosNotes";
 import useRoomPickupItems from "./useRoomPickupItems";
@@ -30,7 +31,7 @@ import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus"
  */
 export default function RoomPickupMissingPanel({ project, roomName, showPhotosTab = true }) {
   const { unified, openCount, cardsById, invalidate } = useRoomPickupItems(project, roomName);
-  const { updateStatus, busyKey, role } = usePickupMissingStatus();
+  const { updateStatus, busyKey, canEdit } = usePickupMissingStatus();
   const { data: onsiteData } = useRoomOnsiteImages(project?.id, roomName);
   const onsiteImages = onsiteData?.photos || [];
   const [showForm, setShowForm] = useState(false);
@@ -76,16 +77,24 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
 
   // Edit writes only this record's own fields (name, quantity/sizes, material,
   // finish, notes). Its card link, its status and the card's stage are untouched.
-  const saveEdit = async (item, payload) => {
+  // The write goes through the server capability, which re-checks the caller and
+  // the item's own project/room before saving anything.
+  const saveEdit = async (source, record, payload) => {
     setSavingEdit(true);
     try {
-      await base44.entities.MissingItem.update(item.id, payload);
-      toast.success("Missing item updated ✓");
+      const { data } = await base44.functions.invoke("editPickupMissingItem", {
+        action: "save_details",
+        source,
+        item_id: record.id,
+        patch: payload,
+      });
+      if (data?.result !== "updated") throw new Error(data?.error || "Save failed");
+      toast.success(source === "missing" ? "Missing item updated ✓" : "Pickup item updated ✓");
       setEditingItem(null);
       invalidate();
     } catch (err) {
-      console.error("Failed to update missing item:", err);
-      toast.error("Save failed — nothing was changed. Try again.");
+      console.error("Failed to update item:", err);
+      toast.error(err?.response?.data?.error || "Save failed — nothing was changed. Try again.");
     } finally {
       setSavingEdit(false);
     }
@@ -100,7 +109,7 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
       item={item}
       linkedCard={cardsById.get(item.linked_card_id)}
       photos={linkedPhotos(item.id)}
-      role={role}
+      canEdit={canEdit}
       busy={busyKey === item.key}
       onStatus={updateStatus}
       onSendToProduction={sendToProduction}
@@ -221,10 +230,17 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
       )}
       <MissingItemCardViewerDialog cardId={viewCardId} onClose={() => setViewCardId(null)} />
       <MissingItemEditDialog
-        item={editingItem}
-        open={!!editingItem}
+        item={editingItem?._source === "missing" ? editingItem.source_record : null}
+        open={editingItem?._source === "missing"}
         onClose={() => setEditingItem(null)}
-        onSave={saveEdit}
+        onSave={(record, payload) => saveEdit("missing", record, payload)}
+        saving={savingEdit}
+      />
+      <PickupItemEditDialog
+        item={editingItem?._source === "pickup" ? editingItem.source_record : null}
+        open={editingItem?._source === "pickup"}
+        onClose={() => setEditingItem(null)}
+        onSave={(record, payload) => saveEdit("pickup", record, payload)}
         saving={savingEdit}
       />
     </div>

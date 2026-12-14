@@ -7,7 +7,7 @@ import { isActionable } from "@/lib/pickupMissingModel";
  * Reuses MissingItemRow, which always surfaces the job and room since multiple
  * projects are mixed in one list.
  */
-export default function ActionQueueList({ items, cardById, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage }) {
+export default function ActionQueueList({ items, cardById, canEdit, isAdmin, updating, onStatus, onSendToProduction, onBackToOpen, sending, onViewCard, onEdit, onMoveStage }) {
   const queue = items
     .filter(isActionable)
     .sort((a, b) => {
@@ -38,6 +38,7 @@ export default function ActionQueueList({ items, cardById, isAdmin, updating, on
             item={item}
             card={cardById?.get(item.production_item_id)}
             missingCard={cardById?.get(item.missing_card_id)}
+            canEdit={canEdit}
             isAdmin={isAdmin}
             updating={updating}
             onStatus={onStatus}
