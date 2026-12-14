@@ -468,6 +468,34 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
             {/* Evaluations — send, status and confidential answers */}
             <EmployeeEvaluationsSection employee={employee} />
 
+            {/* Historic H1/H2 reviews recorded before this workflow */}
+            {submittedReviews.length > 0 && (
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                  <Timer className="w-4 h-4 text-slate-400" /> Earlier Reviews
+                </h4>
+                <div className="space-y-2">
+                  {submittedReviews.map(review => (
+                    <button
+                      key={review.id}
+                      onClick={() => setViewingReview(review)}
+                      className="w-full flex items-center gap-2 p-2 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors text-left"
+                    >
+                      <Badge className={`border-0 ${review.review_type === "manager" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                        {review.review_type === "manager" ? "Manager" : "Self"}
+                      </Badge>
+                      <span className="text-sm text-slate-800">{review.review_period} {review.year}</span>
+                      {review.submitted_date && (
+                        <span className="text-xs text-slate-500 ml-auto">
+                          Submitted {format(new Date(review.submitted_date + "T12:00:00"), "MMM d, yyyy")}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Training Quiz Results */}
             <div className="border-t pt-4">
               <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
