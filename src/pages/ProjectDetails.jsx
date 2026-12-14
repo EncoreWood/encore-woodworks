@@ -730,6 +730,7 @@ export default function ProjectDetails() {
                               onViewGlb={setViewingRoomGlb}
                               onAttachGlb={() => setRoomGlbPickerIdx(idx)}
                               onDelete={() => { setWorkspaceRoomIdx(null); handleDeleteRoom(idx); }}
+                              showPickup={false}
                             />
                           }
                         />

@@ -443,7 +443,7 @@ export default function RoomWorkspace({
               </button>
             </div>
             {paneTab === "pickup" ? (
-              <RoomPickupMissingPanel project={project} roomName={activeRoom} />
+              <RoomPickupMissingPanel project={project} roomName={activeRoom} showPhotosTab={false} />
             ) : (
             <>
             <div className="flex flex-wrap items-center gap-1.5 px-2 sm:px-3 py-1.5 border-b border-slate-100 flex-shrink-0">

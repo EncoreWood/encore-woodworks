@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link2, Loader2, RotateCw, StickyNote, Trash2, X } from "lucide-react";
+import { Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
 import { photoErrorMessage } from "@/lib/onsiteImage";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
+import OnsitePhotoAnnotator from "./OnsitePhotoAnnotator";
 import {
   VIEWER_ROOT,
   VIEWER_HEADER,
@@ -43,16 +44,27 @@ export default function OnsiteImageViewer({
   );
   // Bumped by the header button so the note field is focused again on demand.
   const [focusRequest, setFocusRequest] = useState(focusNotes ? 1 : 0);
+  // Markup is drawn over the picture in place of the plain image; the notes pane
+  // beside it stays exactly where it was.
+  const [annotating, setAnnotating] = useState(false);
+
+  useEffect(() => { setAnnotating(false); }, [image?.id]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
+      // Escape leaves markup mode first, so a drawing in progress is not lost
+      // by closing the whole viewer.
+      if (annotating) {
+        setAnnotating(false);
+        return;
+      }
       onClose?.();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onClose, annotating]);
 
   if (!image) return null;
 
@@ -63,6 +75,17 @@ export default function OnsiteImageViewer({
     <div className={VIEWER_ROOT} role="dialog" aria-modal="true" aria-label={label}>
       <div className={VIEWER_HEADER}>
         <p className="text-sm font-semibold truncate flex-1 px-1">{label}</p>
+        {url && !isLoading && !isError && !annotating && (
+          <button
+            type="button"
+            onClick={() => setAnnotating(true)}
+            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            title="Mark up this photo"
+          >
+            <PenLine className="w-4 h-4" />
+            <span className="hidden sm:inline">Annotate</span>
+          </button>
+        )}
         {showNotes && (
           <button
             type="button"
@@ -108,8 +131,12 @@ export default function OnsiteImageViewer({
       </div>
 
       <div className={VIEWER_BODY}>
-        {/* Tapping the photo itself still closes, as it always has. */}
-        <div className={PHOTO_PANE} onClick={onClose}>
+        {/* Tapping the photo itself still closes, as it always has — except in
+            markup mode, where every touch is a stroke. */}
+        <div className={PHOTO_PANE} onClick={annotating ? undefined : onClose}>
+          {annotating && url && !isError ? (
+            <OnsitePhotoAnnotator url={url} label={label} onExit={() => setAnnotating(false)} />
+          ) : (
           <div className={PHOTO_STAGE}>
             {isLoading ? (
               <Loader2 className="w-6 h-6 animate-spin text-white/70" />
@@ -129,6 +156,7 @@ export default function OnsiteImageViewer({
               <img src={url} alt={label} className={PHOTO_IMG} />
             )}
           </div>
+          )}
           <p className={PHOTO_META}>
             {image.uploaded_by_name}
             {image.created_date ? ` · ${new Date(image.created_date).toLocaleString()}` : ""}

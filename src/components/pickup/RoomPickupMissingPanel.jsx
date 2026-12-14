@@ -28,13 +28,17 @@ import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus"
  *
  * Open items sit on top and resolved ones are grouped at the bottom.
  */
-export default function RoomPickupMissingPanel({ project, roomName }) {
+export default function RoomPickupMissingPanel({ project, roomName, showPhotosTab = true }) {
   const { unified, openCount, cardsById, invalidate } = useRoomPickupItems(project, roomName);
   const { updateStatus, busyKey, isAdmin } = usePickupMissingStatus();
   const { data: onsiteData } = useRoomOnsiteImages(project?.id, roomName);
   const onsiteImages = onsiteData?.photos || [];
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState("items");
+  // Embedded in the Room Workspace the room's photos and notes already live in
+  // Room Info → Onsite Images, so the panel shows only the item list there.
+  // The standalone room dialog keeps its Photos & Notes tab.
+  const activeTab = showPhotosTab ? tab : "items";
   const [viewer, setViewer] = useState(null);
   const [viewCardId, setViewCardId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
@@ -116,37 +120,39 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
             <span className="text-slate-400">{project.project_name} /</span> {roomName} · {openCount} open · {unified.length} total
           </p>
         </div>
-        {tab === "items" && (
+        {activeTab === "items" && (
           <Button size="sm" className="bg-amber-600 hover:bg-amber-700 gap-1.5 h-7 text-xs" onClick={() => setShowForm(true)}>
             <Plus className="w-3.5 h-3.5" /> Add Item
           </Button>
         )}
       </div>
 
-      <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit flex-shrink-0 mx-3 mt-2">
-        <button
-          type="button"
-          onClick={() => setTab("items")}
-          className={cn(
-            "px-3 py-1 text-xs font-medium rounded-md transition-colors",
-            tab === "items" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-          )}
-        >
-          Items ({unified.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("photos")}
-          className={cn(
-            "px-3 py-1 text-xs font-medium rounded-md transition-colors",
-            tab === "photos" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-          )}
-        >
-          Photos &amp; Notes
-        </button>
-      </div>
+      {showPhotosTab && (
+        <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit flex-shrink-0 mx-3 mt-2">
+          <button
+            type="button"
+            onClick={() => setTab("items")}
+            className={cn(
+              "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+              activeTab === "items" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+            )}
+          >
+            Items ({unified.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("photos")}
+            className={cn(
+              "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+              activeTab === "photos" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+            )}
+          >
+            Photos &amp; Notes
+          </button>
+        </div>
+      )}
 
-      {tab === "photos" ? (
+      {activeTab === "photos" ? (
         <div className="flex-1 overflow-y-auto p-3">
           <RoomPhotosNotes project={project} roomName={roomName} />
         </div>
