@@ -221,6 +221,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
       {viewerImage && (
         <OnsiteImageViewer
           image={viewerImage}
+          project={project}
+          roomName={roomName}
           onClose={closeViewer}
           canDelete={canDelete(viewerImage)}
           onDelete={remove}

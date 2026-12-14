@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Layers, Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
 import { photoErrorMessage } from "@/lib/onsiteImage";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import OnsitePhotoAnnotator from "./OnsitePhotoAnnotator";
+import OnsitePhotoHotspots from "./OnsitePhotoHotspots";
+import OnsitePhotoLinksPanel from "./OnsitePhotoLinksPanel";
+import OnsitePickupLinkDialog from "./OnsitePickupLinkDialog";
+import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
 import {
   VIEWER_ROOT,
   VIEWER_HEADER,
@@ -30,6 +35,8 @@ import {
  */
 export default function OnsiteImageViewer({
   image,
+  project,
+  roomName = "",
   onClose,
   canDelete = false,
   onDelete,
@@ -39,6 +46,9 @@ export default function OnsiteImageViewer({
   currentUser,
   onChanged,
 }) {
+  const queryClient = useQueryClient();
+  const imgRef = useRef(null);
+  const stageRef = useRef(null);
   const { data: url, isLoading, isError, error, refetch, isFetching } = useOnsitePhotoBlob(
     image?.id,
     image?.file_name
@@ -48,13 +58,44 @@ export default function OnsiteImageViewer({
   // in markup mode, over the picture.
   const { data: overlayData, refetch: refetchOverlay } = useOnsitePhotoOverlay(image?.id);
   const markCount = overlayData?.overlay?.length || 0;
+  const overlay = overlayData?.overlay || [];
+  const overlayRev = overlayData?.rev || 0;
+  // The card hotspots on this photo, resolved live by the function. A link whose
+  // card has since gone reads as unavailable instead of breaking the markup.
+  const links = overlayData?.links || [];
+  const [openLink, setOpenLink] = useState(null);
+  const [showCards, setShowCards] = useState(false);
+  const [openCardId, setOpenCardId] = useState(null);
+
+  const openHotspot = (link) => {
+    if (!link?.exists) return;
+    // A pickup hotspot opens the real pickup record; a production hotspot uses the
+    // app's existing jump-to-card viewer.
+    if (link.kind === "production") setOpenCardId(link.id);
+    else setOpenLink(link);
+  };
+
+  // After a link, an unlink or an edit: re-read this photo's links and every list
+  // that shows the same records, so the Pickup list and its counts match.
+  const afterLinksChanged = () => {
+    refetchOverlay();
+    queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
+    queryClient.invalidateQueries({ queryKey: ["productionItems"] });
+    queryClient.invalidateQueries({ queryKey: ["roomLinkedCards"] });
+    onChanged?.();
+  };
   // Bumped by the header button so the note field is focused again on demand.
   const [focusRequest, setFocusRequest] = useState(focusNotes ? 1 : 0);
   // Markup is drawn over the picture in place of the plain image; the notes pane
   // beside it stays exactly where it was.
   const [annotating, setAnnotating] = useState(false);
 
-  useEffect(() => { setAnnotating(false); }, [image?.id]);
+  useEffect(() => {
+    setAnnotating(false);
+    setOpenLink(null);
+    setShowCards(false);
+    setOpenCardId(null);
+  }, [image?.id]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -91,6 +132,18 @@ export default function OnsiteImageViewer({
             <PenLine className="w-4 h-4" />
             <span className="hidden sm:inline">Annotate</span>
             {markCount > 0 && <span className="text-[10px] font-bold">{markCount}</span>}
+          </button>
+        )}
+        {links.length > 0 && !annotating && (
+          <button
+            type="button"
+            onClick={() => setShowCards(true)}
+            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            title="Cards linked to marked areas on this photo"
+          >
+            <Layers className="w-4 h-4" />
+            <span className="hidden sm:inline">Cards</span>
+            <span className="text-[10px] font-bold">{links.length}</span>
           </button>
         )}
         {showNotes && (
@@ -146,11 +199,13 @@ export default function OnsiteImageViewer({
               photoId={image.id}
               url={url}
               label={label}
+              projectName={project?.project_name || ""}
+              roomName={roomName}
               onExit={() => setAnnotating(false)}
-              onSaved={() => refetchOverlay()}
+              onSaved={() => afterLinksChanged()}
             />
           ) : (
-          <div className={PHOTO_STAGE}>
+          <div className={`${PHOTO_STAGE} relative`} ref={stageRef}>
             {isLoading ? (
               <Loader2 className="w-6 h-6 animate-spin text-white/70" />
             ) : isError || !url ? (
@@ -166,7 +221,16 @@ export default function OnsiteImageViewer({
                 </button>
               </div>
             ) : (
-              <img src={url} alt={label} className={PHOTO_IMG} />
+              <>
+                <img ref={imgRef} src={url} alt={label} className={PHOTO_IMG} />
+                <OnsitePhotoHotspots
+                  imgRef={imgRef}
+                  stageRef={stageRef}
+                  overlay={overlay}
+                  links={links}
+                  onOpen={openHotspot}
+                />
+              </>
             )}
           </div>
           )}
@@ -187,6 +251,43 @@ export default function OnsiteImageViewer({
           </aside>
         )}
       </div>
+
+      {/* A hotspot opens the real record behind it: the pickup item itself, or the
+          app's existing jump-to-card viewer for a production card. */}
+      {openLink && (
+        <OnsitePickupLinkDialog
+          link={openLink}
+          overlay={overlay}
+          rev={overlayRev}
+          photoId={image.id}
+          onClose={() => setOpenLink(null)}
+          onChanged={() => {
+            afterLinksChanged();
+            setOpenLink(null);
+          }}
+          onOpenCard={(cardId) => {
+            setOpenLink(null);
+            setOpenCardId(cardId);
+          }}
+        />
+      )}
+
+      <OnsitePhotoLinksPanel
+        open={showCards}
+        links={links}
+        onOpen={(link) => {
+          setShowCards(false);
+          openHotspot(link);
+        }}
+        onClose={() => setShowCards(false)}
+      />
+
+      <MissingItemCardViewerDialog
+        cardId={openCardId}
+        onClose={() => setOpenCardId(null)}
+        // The viewer itself sits at z-120, so the card opens above it.
+        contentClassName="z-[150]"
+      />
     </div>,
     document.body
   );

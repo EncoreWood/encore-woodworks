@@ -5,7 +5,7 @@
 // counting and who may remove an entry; the roomOnsiteImages function does the
 // reading and writing after it has verified the caller is shop staff.
 
-import { normalizeEmail } from "./roomOnsiteAccess.js";
+import { normalizeEmail, normalizeRoom } from "./roomOnsiteAccess.js";
 
 export const MAX_NOTE_LENGTH = 1000;
 export const MAX_TASK_LENGTH = 300;
@@ -15,6 +15,11 @@ export const MAX_TASK_NOTES = 1000;
 export const MAX_OVERLAY_MARKS = 60;
 export const MAX_MARK_POINTS = 400;
 export const MAX_ASSIGNEE_ID = 80;
+// A mark may carry a link to one real record: a Pickup item or a Production card.
+// Only the kind and the record id are ever stored — never a title, a person, a
+// file link or anything else copied from the record.
+export const TARGET_KINDS = ["pickup", "production"];
+export const MAX_TARGET_ID = 80;
 
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
 
@@ -95,6 +100,79 @@ export function mayRemoveAnnotation(annotation, { email, isAdmin } = {}) {
 
 const round4 = (value) => Math.round(value * 10000) / 10000;
 
+const TARGET_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
+/**
+ * What is wrong with a mark's card link, or null when it is fine. The link is an
+ * additive, typed reference: { kind: "pickup" | "production", id }. Anything else
+ * — a pasted title, a URL, an object with extra keys — is refused, so a browser
+ * can never smuggle other data onto the photo through a link.
+ */
+export function markTargetProblem(target) {
+  if (target === null || target === undefined) return null;
+  if (typeof target !== "object" || Array.isArray(target)) return "That card link is not valid.";
+  if (!TARGET_KINDS.includes(target.kind)) return "That card link is not a supported type.";
+  if (typeof target.id !== "string" || !TARGET_ID.test(target.id.trim())) {
+    return "That card link is not valid.";
+  }
+  return null;
+}
+
+/** The stored form of a link: kind + id, nothing else. */
+export function normalizeTarget(target) {
+  if (!target || typeof target !== "object" || Array.isArray(target)) return null;
+  if (!TARGET_KINDS.includes(target.kind)) return null;
+  const id = typeof target.id === "string" ? target.id.trim() : "";
+  if (!TARGET_ID.test(id)) return null;
+  return { kind: target.kind, id };
+}
+
+/** Stable key for comparing two links. */
+export function targetKey(target) {
+  const clean = normalizeTarget(target);
+  return clean ? `${clean.kind}:${clean.id}` : "";
+}
+
+/** Every card link on an overlay, with the mark index it sits on. */
+export function overlayTargets(overlay = []) {
+  return (Array.isArray(overlay) ? overlay : [])
+    .map((mark, index) => {
+      const target = normalizeTarget(mark?.target);
+      return target ? { index, kind: target.kind, id: target.id } : null;
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Why a link may not be saved, or null. The record is the one the id resolved to
+ * on the server — never anything the browser sent — and it has to be a card of the
+ * photo's own project and room. A merged or missing-items production card is not
+ * something a hotspot can point at.
+ */
+export function linkAccessProblem({ kind, record, projectId, roomName } = {}) {
+  if (!record) return "That card no longer exists.";
+  if ((record.project_id || "") !== (projectId || "")) {
+    return "That card belongs to a different job.";
+  }
+  if (normalizeRoom(record.room_name) !== normalizeRoom(roomName)) {
+    return "That card belongs to a different room.";
+  }
+  if (kind === "production" && (record.is_merged || record.stage === "missing")) {
+    return "That production card can't be linked.";
+  }
+  return null;
+}
+
+/**
+ * Links that were in the request but are missing from what the record actually
+ * stored. Used to prove a save really kept its links instead of reporting a
+ * hotspot that would read as gone on the next open.
+ */
+export function lostTargets(incoming, saved) {
+  const kept = new Set(overlayTargets(saved).map((target) => targetKey(target)));
+  return overlayTargets(incoming).filter((target) => !kept.has(targetKey(target)));
+}
+
 /**
  * What is wrong with the markup being saved, or null when it is fine. Every mark
  * is checked for tool, point count and 0-1 coordinates, so nothing but normalized
@@ -108,6 +186,8 @@ export function overlayProblem(raw) {
   for (const mark of raw) {
     if (!mark || typeof mark !== "object" || Array.isArray(mark)) return "That markup is not valid.";
     if (!["pen", "arrow", "box"].includes(mark.tool)) return "That markup tool is not supported.";
+    const targetProblem = markTargetProblem(mark.target);
+    if (targetProblem) return targetProblem;
     const points = mark.points;
     if (!Array.isArray(points) || points.length < 2) return "That mark has too few points.";
     if (points.length > MAX_MARK_POINTS) return "That mark has too many points.";
@@ -123,13 +203,22 @@ export function overlayProblem(raw) {
   return null;
 }
 
-/** The stored form: tool + rounded 0-1 points, nothing else from the request. */
+/**
+ * The stored form: tool + rounded 0-1 points + an optional card link, nothing
+ * else from the request. A link survives every save, so editing a pen stroke can
+ * never silently drop the card a hotspot points at.
+ */
 export function normalizeOverlay(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.map((mark) => ({
-    tool: mark.tool,
-    points: mark.points.map((point) => ({ x: round4(point.x), y: round4(point.y) })),
-  }));
+  return raw.map((mark) => {
+    const stored = {
+      tool: mark.tool,
+      points: mark.points.map((point) => ({ x: round4(point.x), y: round4(point.y) })),
+    };
+    const target = normalizeTarget(mark.target);
+    if (target) stored.target = target;
+    return stored;
+  });
 }
 
 /** A task's own notes, or a problem to show. Empty clears them. */

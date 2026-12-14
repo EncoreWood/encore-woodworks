@@ -4,8 +4,9 @@ import { base44 } from "@/api/base44Client";
 /**
  * The saved markup for one onsite photo, read through the roomOnsiteImages
  * function. The function re-checks that the caller is shop staff and that the
- * photo still belongs to a real project room, and returns only the marks and the
- * revision they were saved at — never the private file reference.
+ * photo still belongs to a real project room, and returns the marks, the revision
+ * they were saved at and the resolved card links — never the private file
+ * reference.
  */
 export default function useOnsitePhotoOverlay(photoId) {
   return useQuery({
@@ -18,6 +19,10 @@ export default function useOnsitePhotoOverlay(photoId) {
       return {
         overlay: Array.isArray(data?.overlay) ? data.overlay : [],
         rev: Number(data?.rev) || 0,
+        // Live title/type/status for the card each hotspot points at, resolved by
+        // the function from the records themselves. Only these three values come
+        // back — never a person, a contact or a file link.
+        links: Array.isArray(data?.links) ? data.links : [],
       };
     },
     enabled: !!photoId,
