@@ -8,19 +8,28 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Trash2, FileText, BarChart3, Edit2, Eye } from "lucide-react";
-import { format } from "date-fns";
+import { Plus, FileText, BarChart3, Edit2 } from "lucide-react";
+import FormBuilder from "@/components/forms/FormBuilder";
+import FormFillView from "@/components/forms/FormFillView";
+import FormResponsesTable from "@/components/forms/FormResponsesTable";
+import { isAnswered } from "@/components/forms/formDraft";
+import EvaluationManager from "@/components/evaluation/EvaluationManager";
+import EvaluationTemplatePreview from "@/components/evaluation/EvaluationTemplatePreview";
+import EvaluationTemplateEditor from "@/components/evaluation/EvaluationTemplateEditor";
+import EvaluationTemplateActions from "@/components/evaluation/EvaluationTemplateActions";
+
+// The Employee Evaluation template runs through its own workflow — assignments,
+// identity-validated links and confidential answers — instead of generic fields.
+const isEvaluationForm = (form) => (form?.name || "").trim().toLowerCase() === "employee evaluation";
 
 export default function Forms() {
   const [selectedForm, setSelectedForm] = useState(null);
-  const [viewMode, setViewMode] = useState("list"); // list, edit, fill, responses
+  const [viewMode, setViewMode] = useState("list"); // list, builder, fill, responses
+  const [fillError, setFillError] = useState("");
   const [showNewFormDialog, setShowNewFormDialog] = useState(false);
   const [newFormName, setNewFormName] = useState("");
   const [newFormDescription, setNewFormDescription] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState("");
-  const [editingFields, setEditingFields] = useState([]);
   const [formData, setFormData] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -50,12 +59,17 @@ export default function Forms() {
 
   const createFormMutation = useMutation({
     mutationFn: (data) => base44.entities.Form.create(data),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ["forms"] });
       setShowNewFormDialog(false);
       setNewFormName("");
       setNewFormDescription("");
       setSelectedTemplate("");
+      // A new form opens straight in the builder, the way Google Forms does.
+      if (created?.id) {
+        setSelectedForm(created);
+        setViewMode("builder");
+      }
     }
   });
 
@@ -107,55 +121,29 @@ export default function Forms() {
 
   const handleEditForm = (form) => {
     setSelectedForm(form);
-    setEditingFields(form.fields || []);
-    setViewMode("edit");
-  };
-
-  const handleSaveForm = () => {
-    updateFormMutation.mutate({
-      id: selectedForm.id,
-      data: { ...selectedForm, fields: editingFields }
-    });
-  };
-
-  const addField = () => {
-    setEditingFields([
-      ...editingFields,
-      {
-        id: Date.now().toString(),
-        label: "",
-        type: "text",
-        required: false,
-        options: []
-      }
-    ]);
-  };
-
-  const updateField = (index, updates) => {
-    const newFields = [...editingFields];
-    newFields[index] = { ...newFields[index], ...updates };
-    setEditingFields(newFields);
-  };
-
-  const removeField = (index) => {
-    setEditingFields(editingFields.filter((_, i) => i !== index));
+    setViewMode("builder");
   };
 
   const handleFillForm = (form) => {
     setSelectedForm(form);
     setFormData({});
+    setFillError("");
     setViewMode("fill");
   };
 
   const handleSubmitForm = () => {
     const form = selectedForm;
-    const requiredFields = form.fields.filter(f => f.required);
-    const missingFields = requiredFields.filter(f => !formData[f.id]);
-    
+    const missingFields = (form.fields || []).filter(
+      (field) => field.required && !isAnswered(field, formData[field.id])
+    );
+
     if (missingFields.length > 0) {
-      alert(`Please fill in all required fields: ${missingFields.map(f => f.label).join(", ")}`);
+      setFillError(
+        `Please answer: ${missingFields.map((field) => field.label || "an untitled question").join(", ")}`
+      );
       return;
     }
+    setFillError("");
 
     submitResponseMutation.mutate({
       form_id: form.id,
@@ -204,37 +192,67 @@ export default function Forms() {
                       <p className="text-sm text-slate-600">{form.description}</p>
                     )}
                     <p className="text-xs text-slate-500">
-                      {form.fields?.length || 0} field{form.fields?.length !== 1 ? "s" : ""}
+                      {isEvaluationForm(form)
+                        ? "Managed template · confidential assignments"
+                        : `${form.fields?.length || 0} field${form.fields?.length !== 1 ? "s" : ""}`}
                     </p>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleEditForm(form)}
-                        className="flex-1"
-                      >
-                        <Edit2 className="w-3 h-3 mr-1" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleFillForm(form)}
-                        className="flex-1"
-                      >
-                        <FileText className="w-3 h-3 mr-1" />
-                        Fill
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleViewResponses(form)}
-                        className="flex-1"
-                      >
-                        <BarChart3 className="w-3 h-3 mr-1" />
-                        Responses
-                      </Button>
-                    </div>
+                    {isEvaluationForm(form) ? (
+                      <div className="space-y-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedForm(form);
+                            setViewMode("evaluations");
+                          }}
+                          className="w-full border-amber-300 text-amber-700 hover:bg-amber-50"
+                        >
+                          <FileText className="w-3 h-3 mr-1" />
+                          Open evaluations
+                        </Button>
+                        <EvaluationTemplateActions
+                          canManage={currentUser?.role === "admin"}
+                          onPreview={() => {
+                            setSelectedForm(form);
+                            setViewMode("template_preview");
+                          }}
+                          onEdit={() => {
+                            setSelectedForm(form);
+                            setViewMode("template_edit");
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEditForm(form)}
+                          className="flex-1"
+                        >
+                          <Edit2 className="w-3 h-3 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleFillForm(form)}
+                          className="flex-1"
+                        >
+                          <FileText className="w-3 h-3 mr-1" />
+                          Fill
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleViewResponses(form)}
+                          className="flex-1"
+                        >
+                          <BarChart3 className="w-3 h-3 mr-1" />
+                          Responses
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               ))}
@@ -242,275 +260,73 @@ export default function Forms() {
           </>
         )}
 
-        {viewMode === "edit" && selectedForm && (
-          <div className="max-w-4xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900">{selectedForm.name}</h2>
-                <p className="text-slate-600">Edit form fields</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setViewMode("list")}>
-                  Cancel
-                </Button>
-                <Button onClick={handleSaveForm} className="bg-amber-600 hover:bg-amber-700">
-                  Save Changes
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    if (confirm("Delete this form?")) {
-                      deleteFormMutation.mutate(selectedForm.id);
-                    }
-                  }}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+        {viewMode === "evaluations" && (
+          <EvaluationManager
+            canManage={currentUser?.role === "admin"}
+            onBack={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
+        )}
 
-            <Card className="mb-6">
-              <CardContent className="pt-6 space-y-4">
-                {editingFields.map((field, index) => (
-                  <div key={field.id} className="p-4 border rounded-lg space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-slate-900">Field {index + 1}</h3>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeField(index)}
-                        className="text-red-600"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Label</Label>
-                        <Input
-                          value={field.label}
-                          onChange={(e) => updateField(index, { label: e.target.value })}
-                          placeholder="Field label"
-                        />
-                      </div>
-                      <div>
-                        <Label>Type</Label>
-                        <Select
-                          value={field.type}
-                          onValueChange={(value) => updateField(index, { type: value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="text">Text</SelectItem>
-                            <SelectItem value="textarea">Text Area</SelectItem>
-                            <SelectItem value="number">Number</SelectItem>
-                            <SelectItem value="email">Email</SelectItem>
-                            <SelectItem value="date">Date</SelectItem>
-                            <SelectItem value="select">Select</SelectItem>
-                            <SelectItem value="checkbox">Checkbox</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    {field.type === "select" && (
-                      <div>
-                        <Label>Options (comma separated)</Label>
-                        <Input
-                          value={(field.options || []).join(", ")}
-                          onChange={(e) =>
-                            updateField(index, {
-                              options: e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
-                            })
-                          }
-                          placeholder="Option 1, Option 2, Option 3"
-                        />
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id={`required-${field.id}`}
-                        checked={field.required}
-                        onCheckedChange={(checked) => updateField(index, { required: checked })}
-                      />
-                      <Label htmlFor={`required-${field.id}`} className="cursor-pointer font-normal">
-                        Required field
-                      </Label>
-                    </div>
-                  </div>
-                ))}
-                <Button onClick={addField} variant="outline" className="w-full">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Field
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
+        {viewMode === "template_preview" && (
+          <EvaluationTemplatePreview
+            onClose={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
+        )}
+
+        {viewMode === "template_edit" && (
+          <EvaluationTemplateEditor
+            onClose={() => {
+              setSelectedForm(null);
+              setViewMode("list");
+            }}
+          />
+        )}
+
+        {viewMode === "builder" && selectedForm && (
+          <FormBuilder
+            initialForm={selectedForm}
+            onSave={(draft) =>
+              updateFormMutation.mutateAsync({
+                id: selectedForm.id,
+                data: { ...selectedForm, ...draft }
+              })
+            }
+            onCancel={() => setViewMode("list")}
+            onDelete={() => {
+              if (confirm("Delete this form?")) {
+                deleteFormMutation.mutate(selectedForm.id);
+              }
+            }}
+          />
         )}
 
         {viewMode === "fill" && selectedForm && (
-          <div className="max-w-2xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900">{selectedForm.name}</h2>
-                {selectedForm.description && (
-                  <p className="text-slate-600">{selectedForm.description}</p>
-                )}
-              </div>
-              <Button variant="outline" onClick={() => setViewMode("list")}>
-                Cancel
-              </Button>
-            </div>
-
-            <Card>
-              <CardContent className="pt-6 space-y-4">
-                {selectedForm.fields?.map((field) => (
-                  <div key={field.id}>
-                    <Label>
-                      {field.label} {field.required && <span className="text-red-600">*</span>}
-                    </Label>
-                    {field.type === "text" && (
-                      <Input
-                        value={formData[field.id] || ""}
-                        onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                        className="mt-1"
-                      />
-                    )}
-                    {field.type === "textarea" && (
-                      <Textarea
-                        value={formData[field.id] || ""}
-                        onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                        className="mt-1"
-                        rows={4}
-                      />
-                    )}
-                    {field.type === "number" && (
-                      <Input
-                        type="number"
-                        value={formData[field.id] || ""}
-                        onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                        className="mt-1"
-                      />
-                    )}
-                    {field.type === "email" && (
-                      <Input
-                        type="email"
-                        value={formData[field.id] || ""}
-                        onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                        className="mt-1"
-                      />
-                    )}
-                    {field.type === "date" && (
-                      <Input
-                        type="date"
-                        value={formData[field.id] || ""}
-                        onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                        className="mt-1"
-                      />
-                    )}
-                    {field.type === "select" && (
-                      <Select
-                        value={formData[field.id] || ""}
-                        onValueChange={(value) => setFormData({ ...formData, [field.id]: value })}
-                      >
-                        <SelectTrigger className="mt-1">
-                          <SelectValue placeholder="Select option" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {field.options?.map((option) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                    {field.type === "checkbox" && (
-                      <div className="flex items-center gap-2 mt-1">
-                        <Checkbox
-                          id={field.id}
-                          checked={formData[field.id] || false}
-                          onCheckedChange={(checked) =>
-                            setFormData({ ...formData, [field.id]: checked })
-                          }
-                        />
-                        <Label htmlFor={field.id} className="cursor-pointer font-normal">
-                          Yes
-                        </Label>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <Button
-                  onClick={handleSubmitForm}
-                  className="w-full bg-amber-600 hover:bg-amber-700"
-                  disabled={submitResponseMutation.isPending}
-                >
-                  Submit Form
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
+          <FormFillView
+            title={selectedForm.name}
+            description={selectedForm.description}
+            fields={selectedForm.fields || []}
+            values={formData}
+            onChange={(fieldId, value) => setFormData((prev) => ({ ...prev, [fieldId]: value }))}
+            onSubmit={handleSubmitForm}
+            onCancel={() => setViewMode("list")}
+            submitting={submitResponseMutation.isPending}
+            submitLabel="Submit form"
+            error={fillError}
+          />
         )}
 
         {viewMode === "responses" && selectedForm && (
-          <div>
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900">{selectedForm.name} - Responses</h2>
-                <p className="text-slate-600">{responses.length} response{responses.length !== 1 ? "s" : ""}</p>
-              </div>
-              <Button variant="outline" onClick={() => setViewMode("list")}>
-                Back to Forms
-              </Button>
-            </div>
-
-            {responses.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <p className="text-slate-500">No responses yet</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="overflow-x-auto">
-                <Card>
-                  <CardContent className="p-0">
-                    <table className="w-full">
-                      <thead className="bg-slate-50 border-b">
-                        <tr>
-                          <th className="text-left p-4 font-semibold text-slate-900">Submitted By</th>
-                          <th className="text-left p-4 font-semibold text-slate-900">Date</th>
-                          {selectedForm.fields?.map((field) => (
-                            <th key={field.id} className="text-left p-4 font-semibold text-slate-900">
-                              {field.label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {responses.map((response) => (
-                          <tr key={response.id} className="border-b hover:bg-slate-50">
-                            <td className="p-4 text-slate-900">{response.submitted_by}</td>
-                            <td className="p-4 text-slate-600 text-sm">
-                              {format(new Date(response.created_date), "MMM d, yyyy HH:mm")}
-                            </td>
-                            {selectedForm.fields?.map((field) => (
-                              <td key={field.id} className="p-4 text-slate-700">
-                                {typeof response.responses[field.id] === "boolean"
-                                  ? response.responses[field.id] ? "Yes" : "No"
-                                  : response.responses[field.id] || "-"}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-          </div>
+          <FormResponsesTable
+            form={selectedForm}
+            responses={responses}
+            onBack={() => setViewMode("list")}
+          />
         )}
 
         {/* New Form Dialog */}

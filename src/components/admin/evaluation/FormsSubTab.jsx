@@ -3,150 +3,132 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Edit2 } from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
+import { Plus } from "lucide-react";
+import ReviewQuestionCard from "./ReviewQuestionCard";
+import { draftFromQuestion, emptyReviewQuestion, reviewQuestionPayload } from "./reviewQuestionDraft";
 
-const QUESTION_TYPES = ["Rating 1-5", "Rating 1-10", "Yes/No", "Text", "Multiple Choice"];
-const QUESTION_CATEGORIES = ["Performance", "Communication", "Teamwork", "Reliability", "Growth", "Other"];
-
+/**
+ * Admin > Evaluation > Questions. The designer for the questions a review asks,
+ * grouped by category exactly as they are stored. Creating and editing use the
+ * same card, and every save sends only the four fields ReviewQuestion declares.
+ */
 export default function FormsSubTab() {
   const queryClient = useQueryClient();
-  const [showNewQuestion, setShowNewQuestion] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [newQuestion, setNewQuestion] = useState({
-    question_text: "",
-    question_type: "Rating 1-5",
-    category: "Performance",
-    is_active: true,
-  });
+  const { toast } = useToast();
+  const [draft, setDraft] = useState(null);
 
   const { data: questions = [] } = useQuery({
     queryKey: ["reviewQuestions"],
     queryFn: () => base44.entities.ReviewQuestion.list(),
   });
 
+  const close = () => setDraft(null);
+
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.ReviewQuestion.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reviewQuestions"] });
-      setNewQuestion({ question_text: "", question_type: "Rating 1-5", category: "Performance", is_active: true });
-      setShowNewQuestion(false);
+      close();
     },
+    onError: () =>
+      toast({
+        title: "Could not save the question",
+        description: "Nothing was changed. Try again.",
+        variant: "destructive",
+      }),
   });
 
   const updateMutation = useMutation({
     mutationFn: (data) => base44.entities.ReviewQuestion.update(data.id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reviewQuestions"] });
-      setEditingId(null);
+      close();
     },
+    onError: () =>
+      toast({
+        title: "Could not save the question",
+        description: "Nothing was changed. Try again.",
+        variant: "destructive",
+      }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.ReviewQuestion.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["reviewQuestions"] }),
+    onError: () =>
+      toast({ title: "Could not delete the question", description: "Try again.", variant: "destructive" }),
   });
 
   const handleSave = () => {
-    if (newQuestion.question_text.trim()) {
-      if (editingId) {
-        updateMutation.mutate({ id: editingId, ...newQuestion });
-      } else {
-        createMutation.mutate(newQuestion);
-      }
-    }
+    if (!draft || !String(draft.question_text || "").trim()) return;
+    const payload = reviewQuestionPayload(draft);
+    if (draft.id) updateMutation.mutate({ id: draft.id, ...payload });
+    else createMutation.mutate(payload);
   };
 
-  const handleEdit = (q) => {
-    setEditingId(q.id);
-    setNewQuestion({
-      question_text: q.question_text,
-      question_type: q.question_type,
-      category: q.category,
-      is_active: q.is_active,
-    });
-    setShowNewQuestion(true);
+  const handleDelete = (question) => {
+    if (confirm("Delete this question?")) deleteMutation.mutate(question.id);
   };
 
-  // Group by category
+  // Grouped by category, in the order the questions come back.
   const grouped = {};
-  questions.forEach(q => {
-    if (!grouped[q.category]) grouped[q.category] = [];
-    grouped[q.category].push(q);
+  questions.forEach((question) => {
+    if (!grouped[question.category]) grouped[question.category] = [];
+    grouped[question.category].push(question);
   });
 
   return (
     <div className="space-y-6">
-      {!showNewQuestion && (
-        <Button onClick={() => setShowNewQuestion(true)} className="gap-1">
-          <Plus className="w-4 h-4" /> Add Question
-        </Button>
-      )}
-
-      {showNewQuestion && (
-        <Card className="bg-blue-50 border-blue-200">
-          <CardHeader>
-            <CardTitle>{editingId ? "Edit Question" : "Add New Question"}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Input
-              placeholder="Question text"
-              value={newQuestion.question_text}
-              onChange={(e) => setNewQuestion({ ...newQuestion, question_text: e.target.value })}
-              autoFocus
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <Select value={newQuestion.question_type} onValueChange={(val) => setNewQuestion({ ...newQuestion, question_type: val })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {QUESTION_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={newQuestion.category} onValueChange={(val) => setNewQuestion({ ...newQuestion, category: val })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {QUESTION_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleSave} className="bg-green-600 hover:bg-green-700">Save</Button>
-              <Button variant="outline" onClick={() => { setShowNewQuestion(false); setEditingId(null); }}>Cancel</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {Object.entries(grouped).map(([category, cats]) => (
+      {Object.entries(grouped).map(([category, groupQuestions]) => (
         <Card key={category}>
           <CardHeader>
             <CardTitle className="text-lg">{category}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {cats.map(q => (
-              <div key={q.id} className="flex items-start justify-between p-3 border border-slate-200 rounded-lg">
-                <div className="flex-1">
-                  <p className="font-medium text-slate-900">{q.question_text}</p>
-                  <p className="text-xs text-slate-500 mt-1">{q.question_type}</p>
-                </div>
-                <div className="flex gap-1 ml-3">
-                  <Button size="sm" variant="ghost" onClick={() => handleEdit(q)}>
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(q.id)} className="text-red-600">
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+            {groupQuestions.map((question) => {
+              const isEditing = draft?.id === question.id;
+              return (
+                <ReviewQuestionCard
+                  key={question.id}
+                  cardId={question.id}
+                  question={question}
+                  draft={isEditing ? draft : undefined}
+                  editing={isEditing}
+                  onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+                  onStartEdit={() => setDraft({ id: question.id, ...draftFromQuestion(question) })}
+                  onCancel={close}
+                  onSave={handleSave}
+                  onDelete={() => handleDelete(question)}
+                  saving={updateMutation.isPending}
+                />
+              );
+            })}
           </CardContent>
         </Card>
       ))}
+
+      {draft ? (
+        draft.id ? null : (
+          <ReviewQuestionCard
+            cardId="new"
+            draft={draft}
+            editing
+            onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+            onCancel={close}
+            onSave={handleSave}
+            saving={createMutation.isPending}
+          />
+        )
+      ) : (
+        <Button
+          variant="outline"
+          className="w-full gap-1"
+          onClick={() => setDraft(emptyReviewQuestion())}
+        >
+          <Plus className="w-4 h-4" /> Add question
+        </Button>
+      )}
     </div>
   );
 }

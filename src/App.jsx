@@ -46,6 +46,7 @@ import ShopAreas from './pages/ShopAreas';
 import ShopAreaDetail from './pages/ShopAreaDetail';
 import MyProfile from './pages/MyProfile';
 import PdfViewer from './pages/PdfViewer';
+import EmployeeEvaluation from './pages/EmployeeEvaluation';
 import CalendarTester from './pages/CalendarTester';
 import TabShell from './components/tabs/TabShell';
 import AppUpdateWatcher from '@/components/AppUpdateWatcher';
@@ -80,6 +81,7 @@ const TabRouteView = ({ location }) => (
     <Route path="/ClientPortal" element={<ClientPortal />} />
     <Route path="/MyProfile" element={<MyProfile />} />
     <Route path="/PdfViewer" element={<PdfViewer />} />
+    <Route path="/EmployeeEvaluation" element={<EmployeeEvaluation />} />
     <Route path="/CalendarTester" element={<CalendarTester />} />
     <Route path="/MyAssignments" element={<MyAssignments />} />
     <Route path="/Trainings" element={<Trainings />} />

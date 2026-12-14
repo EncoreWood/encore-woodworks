@@ -100,6 +100,9 @@ export default function AppUpdateWatcher() {
   useEffect(() => {
     if (!pending) return;
     const tryApply = () => {
+      // One automatic reload per stamp, ever. A stamp that can never match (a branch
+      // preview, a stale shell) then just leaves the banner up instead of looping.
+      if (alreadyReloadedFor(pending)) return;
       if (isSafeToReload()) applyUpdate(pending);
     };
     const timer = setInterval(tryApply, RETRY_PENDING_MS);

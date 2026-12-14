@@ -14,6 +14,7 @@ import {
   Upload, Trash2, DollarSign, CalendarX, Award, Clock, Timer, Loader2
 } from "lucide-react";
 import EmployeeReviewViewer from "./EmployeeReviewViewer";
+import EmployeeEvaluationsSection from "@/components/evaluation/EmployeeEvaluationsSection";
 import EmployeePtoDialog from "./EmployeePtoDialog";
 import EmployeeBreakdown from "./EmployeeBreakdown";
 import TrainingResultDetailDialog from "@/components/trainings/TrainingResultDetailDialog";
@@ -464,14 +465,15 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
               )}
             </div>
 
-            {/* Evaluations */}
-            <div className="border-t pt-4">
-              <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
-                <Timer className="w-4 h-4 text-slate-400" /> Employee Evaluations
-              </h4>
-              {submittedReviews.length === 0 ? (
-                <p className="text-sm text-slate-400">No submitted evaluations yet.</p>
-              ) : (
+            {/* Evaluations — send, status and confidential answers */}
+            <EmployeeEvaluationsSection employee={employee} />
+
+            {/* Historic H1/H2 reviews recorded before this workflow */}
+            {submittedReviews.length > 0 && (
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                  <Timer className="w-4 h-4 text-slate-400" /> Earlier Reviews
+                </h4>
                 <div className="space-y-2">
                   {submittedReviews.map(review => (
                     <button
@@ -491,8 +493,8 @@ export default function EmployeeDetailsDialog({ open, onOpenChange, employee, ta
                     </button>
                   ))}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Training Quiz Results */}
             <div className="border-t pt-4">
