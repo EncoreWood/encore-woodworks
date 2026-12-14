@@ -91,6 +91,10 @@ check("shows template v1 and 12 questions", /v1 · 12 questions/.test(text(m)));
 check("lists an active employee", text(m).includes("Dana Fields"));
 check("hides archived employees", !text(m).includes("Retired Person"));
 check("shows the empty recent list", text(m).includes("No evaluations have been sent yet."));
+check(
+  "Evaluation Desk exposes Preview and Edit template",
+  text(m).includes("Preview template") && text(m).includes("Edit template")
+);
 check("employee card section renders", text(s).includes("Employee Evaluations"));
 check("employee card has Send Evaluation", text(s).includes("Send Evaluation"));
 check("employee card shows no sent evaluations", text(s).includes("No evaluations sent yet."));
