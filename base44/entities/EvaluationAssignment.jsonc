@@ -1,0 +1,109 @@
+{
+  "name": "EvaluationAssignment",
+  "type": "object",
+  "properties": {
+    "employee_id": {
+      "type": "string",
+      "description": "Stable Employee record id this evaluation is assigned to. The only identity a submission is ever linked by."
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Full name at the time of sending, kept so a renamed or archived employee's history still reads correctly"
+    },
+    "employee_email": {
+      "type": "string",
+      "description": "Work email at the time of sending"
+    },
+    "account_email": {
+      "type": "string",
+      "description": "Verified app account email the private deep link is delivered to"
+    },
+    "template_key": {
+      "type": "string",
+      "description": "Evaluation template this assignment belongs to"
+    },
+    "template_version": {
+      "type": "number",
+      "description": "Template version captured when the evaluation was sent"
+    },
+    "cycle_label": {
+      "type": "string",
+      "description": "Editable evaluation cycle, e.g. 2026. A new cycle is a new assignment."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "sent",
+        "submitted",
+        "delivery_failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "pending",
+      "description": "pending = being delivered, sent = delivered and waiting on the employee, submitted = answers received, delivery_failed = the notification could not be created"
+    },
+    "delivered_at": {
+      "type": "string",
+      "description": "ISO timestamp of the confirmed delivery to the employee's in-app notifications"
+    },
+    "submitted_at": {
+      "type": "string",
+      "description": "ISO timestamp of the accepted submission"
+    },
+    "notification_id": {
+      "type": "string",
+      "description": "Notification record that confirmed delivery"
+    },
+    "delivery_error": {
+      "type": "string",
+      "description": "Why delivery failed, shown to the manager who sent it"
+    },
+    "sent_by": {
+      "type": "string",
+      "description": "Name or email of the manager who sent this evaluation"
+    },
+    "response_id": {
+      "type": "string",
+      "description": "Accepted submission for this assignment, once there is one"
+    },
+    "template_snapshot": {
+      "type": "object",
+      "description": "Frozen copy of the questions and cycle as they were when this evaluation was sent",
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "employee_id",
+    "template_key",
+    "template_version",
+    "cycle_label",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
