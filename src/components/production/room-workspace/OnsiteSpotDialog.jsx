@@ -129,7 +129,7 @@ export default function OnsiteSpotDialog({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {isProductionLink && (
             <div className="border-b border-slate-200 p-2">
-              <SpotProductionCard cardId={link.id} exists currentUser={currentUser} />
+              <SpotProductionCard key={link.id} cardId={link.id} exists currentUser={currentUser} />
             </div>
           )}
 

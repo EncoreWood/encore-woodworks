@@ -251,6 +251,36 @@ export function buildRoomItems({ pickupItems = [], missingItems = [], project, r
   return [...missing, ...pickup];
 }
 
+// A record belongs to the card's own job: its project id decides it, and a legacy
+// record saved without a project id falls back to its exact project name. A card id
+// is globally unique, but the project is still checked so a row that points at the
+// same id from another job can never appear.
+const inCardProject = (record, card) => {
+  const projectId = card?.project_id || "";
+  if (!projectId) return true;
+  if (record.project_id) return record.project_id === projectId;
+  return !!record.project_name && record.project_name === card.project_name;
+};
+
+/**
+ * Records explicitly associated with ONE production card, by the app's own link
+ * fields: a missing item reported against the card (production_item_id), a missing
+ * item the card was generated for (missing_card_id), and a legacy pickup item
+ * created from the card (production_item_id). Nothing is matched by title, room or
+ * cabinet name, so another card in the same room can never appear here.
+ */
+export function buildCardItems({ pickupItems = [], missingItems = [], card }) {
+  const cardId = card?.id;
+  if (!cardId) return [];
+  const missing = (missingItems || [])
+    .filter((r) => !r.archived && inCardProject(r, card) && (r.production_item_id === cardId || r.missing_card_id === cardId))
+    .map(adaptMissingItem);
+  const pickup = (pickupItems || [])
+    .filter((r) => !r.archived && inCardProject(r, card) && r.production_item_id === cardId)
+    .map(adaptPickupItem);
+  return [...missing, ...pickup];
+}
+
 /** Every project's items, adapted — the shop-wide Missing list. */
 export function buildAllItems({ pickupItems = [], missingItems = [] }) {
   return [

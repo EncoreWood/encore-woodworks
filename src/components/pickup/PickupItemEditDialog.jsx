@@ -20,7 +20,7 @@ const PRIORITIES = [
  * and archive state stay exactly as they are, and the linked production card's
  * stage is never touched.
  */
-export default function PickupItemEditDialog({ item, open, onClose, onSave, saving }) {
+export default function PickupItemEditDialog({ item, open, onClose, onSave, saving, contentClassName = "" }) {
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
 
@@ -51,7 +51,7 @@ export default function PickupItemEditDialog({ item, open, onClose, onSave, savi
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="flex max-w-md flex-col overflow-hidden">
+      <DialogContent className={`flex max-w-md flex-col overflow-hidden ${contentClassName}`}>
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Edit pickup item</DialogTitle>
           <p className="mt-1 text-xs text-slate-500">

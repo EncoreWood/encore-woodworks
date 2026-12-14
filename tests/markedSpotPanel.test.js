@@ -149,7 +149,7 @@ test("focus returns to the hotspot that opened the panel", () => {
 
 test("a production spot shows the real Shop Production card, not a replica", () => {
   assert.match(panel, /import SpotProductionCard from "@\/components\/production\/spot\/SpotProductionCard"/);
-  assert.match(panel, /<SpotProductionCard cardId=\{link\.id\}/);
+  assert.match(panel, /<SpotProductionCard key=\{link\.id\} cardId=\{link\.id\}/);
   assert.match(spotCard, /import SafeProductionCard from "@\/components\/production\/SafeProductionCard"/);
   // The same shared action modules and dialogs the board uses.
   assert.match(spotCard, /persistProductionMove, \{ productionMovePatch \}/);

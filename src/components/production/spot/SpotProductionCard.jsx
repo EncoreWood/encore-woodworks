@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import SafeProductionCard from "@/components/production/SafeProductionCard";
+import SpotPickupMissingSection from "@/components/production/spot/SpotPickupMissingSection";
 import QuickReportMissingDialog from "@/components/production/QuickReportMissingDialog";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
 import ProductionItemForm from "@/components/production/ProductionItemForm";
@@ -221,6 +222,10 @@ export default function SpotProductionCard({ cardId, exists = true, currentUser 
         cutChildrenByParent={cutChildrenByParent}
         dialogLayerClass={DIALOG_LAYER}
       />
+
+      {/* The rows actually associated with this card — under the card, above the
+          spot's notes and tasks. */}
+      <SpotPickupMissingSection key={card.id} card={card} />
 
       {error && (
         <p className="px-1 text-[11px] font-semibold text-red-600" role="alert">{error}</p>
