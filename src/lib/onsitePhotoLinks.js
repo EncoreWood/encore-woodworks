@@ -66,7 +66,11 @@ export function pinPoint(mark) {
 
 /** The overlay with one hotspot appended. */
 export function withLinkMark(overlay, mark) {
-  return [...(Array.isArray(overlay) ? overlay : []), mark];
+  const list = Array.isArray(overlay) ? overlay : [];
+  const key = spotKeyForMark(mark);
+  const index = key ? list.findIndex((entry) => spotKeyForMark(entry) === key &&
+    (!entry.target || (entry.target.kind === mark.target?.kind && entry.target.id === mark.target?.id))) : -1;
+  return index < 0 ? [...list, mark] : list.map((entry, i) => i === index ? mark : entry);
 }
 
 /** The overlay with one mark removed (unlinking leaves the card untouched). */
@@ -145,9 +149,23 @@ export async function createPickupForMark({ invoke, photoId, overlay, rev, point
 }
 
 /** Link an already-created pickup item to the marked area. Never creates. */
-export async function retryPickupLink({ invoke, photoId, overlay, rev, points, pickupId }) {
+export async function retryPickupLink({ invoke, photoId, overlay, points, pickupId }) {
+  // Retry starts from a new read, not the failed request's stale revision. Keep
+  // both other editors' saved marks and this editor's unsaved drawing draft.
+  const { data } = await invoke("roomOnsiteImages", { action: "photo_overlay", photo_id: photoId });
+  if (data?.error || !Array.isArray(data?.overlay) || !Number.isInteger(data?.rev)) {
+    throw new Error(data?.error || "Could not reread the photo. Your draft is unchanged.");
+  }
   const mark = linkMark({ points, target: { kind: LINK_PICKUP, id: pickupId } });
-  return saveOverlay(invoke, { photoId, overlay, rev, mark });
+  const identity = (entry) => JSON.stringify({ tool: entry.tool, points: entry.points, target: entry.target });
+  const merged = [...data.overlay];
+  for (const entry of overlay || []) {
+    if (!merged.some((kept) => identity(kept) === identity(entry))) merged.push(entry);
+  }
+  const next = withLinkMark(merged, mark);
+  // A lost response may hide a successful save. Reuse it, don't add another pin.
+  if (JSON.stringify(next) === JSON.stringify(data.overlay)) return { overlay: data.overlay, rev: data.rev };
+  return saveOverlay(invoke, { photoId, overlay: merged, rev: data.rev, mark });
 }
 
 /** Link an existing production card. Linking never moves or edits the card. */

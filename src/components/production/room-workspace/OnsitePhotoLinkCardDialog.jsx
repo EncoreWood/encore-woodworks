@@ -16,6 +16,7 @@ import {
 import OnsitePickupCreateForm from "./OnsitePickupCreateForm";
 import OnsiteProductionCardPicker from "./OnsiteProductionCardPicker";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
+import useOnsiteLinkDraft from "@/components/production/room-workspace/useOnsiteLinkDraft";
 import {
   createPickupForMark,
   linkErrorMessage,
@@ -25,8 +26,6 @@ import {
   spotKeyForMark,
   spotMark,
 } from "@/lib/onsitePhotoLinks";
-
-const EMPTY_FORM = { title: "", type: "missing", priority: "medium", notes: "" };
 
 /**
  * What a marked area on an onsite photo becomes: a new pickup item, or a link to
@@ -50,30 +49,37 @@ export default function OnsitePhotoLinkCardDialog({
   onLinked,
   onOverlaySaved,
 }) {
-  const [step, setStep] = useState("choose");
-  const [form, setForm] = useState(EMPTY_FORM);
+  const { step, setStep, form, setForm, created, setCreated, clearDraft } = useOnsiteLinkDraft(photoId, points);
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
-  const [created, setCreated] = useState(null);
   // The marked spot the notes and tasks belong to, once it exists on the photo.
   const [spot, setSpot] = useState(null);
   const [spotBusy, setSpotBusy] = useState(false);
 
-  // A fresh marked area always starts clean, and a cancelled area writes nothing.
+  // Never reset typed details or a created pickup id after a failed link.
   useEffect(() => {
     if (!open) return;
-    setStep("choose");
-    setForm(EMPTY_FORM);
     setBusy(false);
     setBusyId("");
     setError("");
-    setCreated(null);
-  }, [open, points]);
+    setSpot(null);
+  }, [open, photoId, points]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const keepDraft = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); }
+    };
+    window.addEventListener("keydown", keepDraft, true);
+    return () => window.removeEventListener("keydown", keepDraft, true);
+  }, [open]);
 
   if (!open || !points) return null;
 
+  const dismiss = () => { if (!busy && !busyId && !spotBusy) onClose?.(); };
   const finish = (saved) => {
+    clearDraft();
     onLinked?.(saved);
     onClose?.();
   };
@@ -181,7 +187,7 @@ export default function OnsitePhotoLinkCardDialog({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/80 p-3" onClick={onClose}>
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/80 p-3" onClick={dismiss}>
       <div
         className="flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -207,7 +213,7 @@ export default function OnsitePhotoLinkCardDialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
             aria-label="Close"
           >
@@ -333,7 +339,7 @@ export default function OnsitePhotoLinkCardDialog({
 
         {step === "create" && (
           <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-3 py-2">
-            <Button variant="outline" className="h-11" onClick={onClose} disabled={busy}>
+            <Button variant="outline" className="h-11" onClick={dismiss} disabled={busy}>
               Cancel
             </Button>
             {created ? (

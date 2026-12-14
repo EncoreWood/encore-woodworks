@@ -114,6 +114,7 @@ const TARGET_ID = /^[A-Za-z0-9_-]{1,80}$/;
 export function markTargetProblem(target) {
   if (target === null || target === undefined) return null;
   if (typeof target !== "object" || Array.isArray(target)) return "That card link is not valid.";
+  if (Object.keys(target).some((key) => key !== "kind" && key !== "id")) return "That card link is not valid.";
   if (!TARGET_KINDS.includes(target.kind)) return "That card link is not a supported type.";
   if (typeof target.id !== "string" || !TARGET_ID.test(target.id.trim())) {
     return "That card link is not valid.";

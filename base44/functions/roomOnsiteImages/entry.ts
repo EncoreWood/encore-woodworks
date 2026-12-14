@@ -493,23 +493,29 @@ export default async function (req) {
 
       // Only the markup fields are written: the private file reference, the links
       // and every other field on the photo stay exactly as they were.
-      const updated = await entities.RoomOnsiteImage.update(found.photo.id, {
+      await entities.RoomOnsiteImage.update(found.photo.id, {
         overlay,
         overlay_rev: current + 1,
       });
-      const saved = Array.isArray(updated?.overlay) ? updated.overlay : overlay;
+      // A write response may echo the request even when storage strips a field.
+      // Only a separate read can confirm what a later reopen will actually see.
+      const persisted = await photoById(found.photo.id);
+      const saved = Array.isArray(persisted?.overlay) ? persisted.overlay : [];
+      const savedRev = Number(persisted?.overlay_rev) || 0;
 
       // Prove the links actually persisted before telling anyone they did. If the
       // stored record cannot carry a link, say so plainly instead of reporting a
       // hotspot that would read as missing on the next open.
       const lost = lostTargets(overlay, saved);
-      if (lost.length) {
+      const markupChanged = overlayProblem(saved) ||
+        JSON.stringify(normalizeOverlay(saved)) !== JSON.stringify(overlay);
+      if (!persisted || savedRev !== current + 1 || lost.length || markupChanged) {
         return Response.json(
           {
             error:
-              "This photo's saved markup could not keep the card link, so nothing was linked. The marks were saved without it.",
-            overlay: normalizeOverlay(saved),
-            rev: current + 1,
+              "The photo save could not be verified. Your draft is still open; retry the link to check the saved photo before writing again.",
+            overlay: saved,
+            rev: savedRev,
             storage: "unsupported",
           },
           { status: 409 }
@@ -519,8 +525,8 @@ export default async function (req) {
       return Response.json({
         allowed: true,
         overlay: saved,
-        rev: current + 1,
-        links: await resolveLinks(found.photo, saved),
+        rev: savedRev,
+        links: await resolveLinks(persisted, saved),
       });
     }
 
@@ -620,8 +626,8 @@ export default async function (req) {
       // of the photo's own saved box marks, identified by that mark's own geometry,
       // so a browser can never attach an entry to another photo's spot or to a spot
       // that is no longer on this photo.
+      const spotProblem = spotKeyProblem(body.spot_id, found.photo.overlay);
       const spotId = typeof body.spot_id === "string" ? body.spot_id.trim() : "";
-      const spotProblem = spotKeyProblem(spotId, found.photo.overlay);
       if (spotProblem) return Response.json({ error: spotProblem }, { status: 400 });
 
       const existing = await entities.RoomPhotoNoteTask.count({ photo_id: found.photo.id });
@@ -669,9 +675,9 @@ export default async function (req) {
       // Prove the spot reference was actually kept before reporting success. If the
       // stored record cannot carry it, the row is removed again, so an entry can
       // never come back as a whole-photo note that belongs somewhere else.
+      let kept = created;
       if (spotId) {
-        const rows = await entities.RoomPhotoNoteTask.filter({ id: created.id });
-        const kept = (Array.isArray(rows) ? rows : rows?.items || [])[0];
+        kept = await annotationById(created.id);
         if ((kept?.spot_id || "") !== spotId) {
           await entities.RoomPhotoNoteTask.delete(created.id);
           return Response.json(
@@ -684,7 +690,7 @@ export default async function (req) {
         }
       }
 
-      return Response.json({ allowed: true, annotation: publicAnnotation(created) });
+      return Response.json({ allowed: true, annotation: publicAnnotation(kept) });
     }
 
     if (action === "toggle_photo_task") {

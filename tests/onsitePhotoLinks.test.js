@@ -205,6 +205,7 @@ test("a failed link keeps the created card and never creates a second one", asyn
       creates += 1;
       return { pickup: { id: "pick_7", title: "Door front" } };
     },
+    photo_overlay: () => ({ overlay: [PEN], rev: 5 }),
     save_photo_overlay: (payload) => {
       saves += 1;
       if (saves === 1) {
@@ -246,6 +247,7 @@ test("a failed link keeps the created card and never creates a second one", asyn
   assert.deepEqual(calls.map((c) => c.action), [
     "create_pickup_from_photo",
     "save_photo_overlay",
+    "photo_overlay",
     "save_photo_overlay",
   ]);
 });
