@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isPinMark, markRegion, pinPoint, spotKeyForMark } from "@/lib/onsitePhotoLinks";
+import SpotCardLabel from "./SpotCardLabel";
 
 // The app's own tap scale, so a hotspot is comfortable on a shop-floor iPad and
 // on a phone without depending on hover or a wide viewport.
@@ -35,6 +36,11 @@ export const linkKindLabel = (kind) => (kind === "production" ? "Production card
  * openable because its own notes and tasks hang on it. A link whose card has
  * since been deleted or moved reads as a neutral, non-interactive marker — the
  * markup itself is never rewritten.
+ *
+ * A pin pointing at a real card also shows that card's live name above it before
+ * anyone taps — read from the same resolved links, never stored on the photo and
+ * never shown for an unavailable one. The name is painted by the pin, never by a
+ * second control, so the pin stays the one tap target.
  */
 export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], links = [], onOpen }) {
   const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -102,52 +108,65 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
             ? `${linkKindLabel(link.kind)}: ${link.title || "Untitled"} · ${linkStatusLabel(link.status)}`
             : `${linkKindLabel(link.kind)}: card no longer available`
           : `Marked spot ${position + 1}`;
+        // Only a pin that resolves to a real, scoped card shows its live name.
+        // Nothing is stored for it, and an unavailable card keeps a plain pin.
+        const pinLabel = pin && link?.exists && link.title ? link.title : "";
 
         return (
-          <button
-            key={`${key}-${index}`}
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpen?.({ link, mark, index, key });
-            }}
-            className={cn(
-              "pointer-events-auto absolute flex items-center justify-center rounded-lg outline-none",
-              "border-2 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900",
-              link
-                ? "border-sky-400/90 bg-sky-400/10 hover:bg-sky-400/25"
-                : "border-amber-300/90 bg-amber-300/10 hover:bg-amber-300/25"
+          <Fragment key={`${key}-${index}`}>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen?.({ link, mark, index, key });
+              }}
+              className={cn(
+                "pointer-events-auto absolute flex items-center justify-center rounded-lg outline-none",
+                "border-2 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900",
+                link
+                  ? "border-sky-400/90 bg-sky-400/10 hover:bg-sky-400/25"
+                  : "border-amber-300/90 bg-amber-300/10 hover:bg-amber-300/25"
+              )}
+              style={{
+                left: `${center.x * 100}%`,
+                top: `${center.y * 100}%`,
+                width: hitWidth,
+                height: hitHeight,
+                transform: "translate(-50%, -50%)",
+              }}
+              title={label}
+              aria-label={label}
+            >
+              {pin ? (
+                <span
+                  className={cn(
+                    "flex h-7 w-7 items-center justify-center rounded-full text-white shadow-md",
+                    link ? "bg-sky-500" : "bg-amber-500"
+                  )}
+                >
+                  <MapPin className="h-4 w-4" />
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white shadow",
+                    link ? "bg-sky-500" : "bg-amber-500"
+                  )}
+                >
+                  {spots.length > 1 ? position + 1 : <MapPin className="h-3.5 w-3.5" />}
+                </span>
+              )}
+            </button>
+            {pinLabel && (
+              <SpotCardLabel
+                text={pinLabel}
+                cx={center.x * box.width}
+                cy={center.y * box.height}
+                width={box.width}
+                height={box.height}
+              />
             )}
-            style={{
-              left: `${center.x * 100}%`,
-              top: `${center.y * 100}%`,
-              width: hitWidth,
-              height: hitHeight,
-              transform: "translate(-50%, -50%)",
-            }}
-            title={label}
-            aria-label={label}
-          >
-            {pin ? (
-              <span
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-full text-white shadow-md",
-                  link ? "bg-sky-500" : "bg-amber-500"
-                )}
-              >
-                <MapPin className="h-4 w-4" />
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white shadow",
-                  link ? "bg-sky-500" : "bg-amber-500"
-                )}
-              >
-                {spots.length > 1 ? position + 1 : <MapPin className="h-3.5 w-3.5" />}
-              </span>
-            )}
-          </button>
+          </Fragment>
         );
       })}
     </div>
