@@ -14,7 +14,7 @@ import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelec
 import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
 import { cardActions } from "@/lib/pickupItemActions";
 
-const DIALOG_LAYER = "z-[170]";
+const DIALOG_LAYER = "z-[300]";
 
 // Qty + size for a missing item, the pickup type for a pickup item. Read only from
 // the record's own fields.
