@@ -166,6 +166,46 @@ export async function fetchProductionCards({ invoke, photoId, search = "" }) {
   return Array.isArray(data?.cards) ? data.cards : [];
 }
 
+// ---- Marked spots -------------------------------------------------------
+// Every box mark on a photo is a spot the shop can hang notes and tasks on,
+// whether or not it points at a card. Its key comes from the mark's own saved
+// geometry, so the same spot keeps the same key across saves and no extra field
+// has to be stored on the photo to identify it.
+
+/** The stable key for one saved spot, or "" when the mark is not a spot. */
+export function spotKeyForMark(mark) {
+  if (!mark || mark.tool !== "box") return "";
+  const points = Array.isArray(mark.points) ? mark.points : [];
+  if (points.length < 2) return "";
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (![first?.x, first?.y, last?.x, last?.y].every((n) => typeof n === "number" && Number.isFinite(n))) {
+    return "";
+  }
+  return `b:${round4(first.x)},${round4(first.y)},${round4(last.x)},${round4(last.y)}`;
+}
+
+/** The mark a brand-new spot is saved as: a tap is a pin, a drag an area. */
+export function spotMark({ points }) {
+  const [first, second] = points || [];
+  if (!first) return null;
+  const from = { x: round4(first.x), y: round4(first.y) };
+  const to = second ? { x: round4(second.x), y: round4(second.y) } : { ...from };
+  const isTap = Math.abs(to.x - from.x) <= PIN_TOLERANCE && Math.abs(to.y - from.y) <= PIN_TOLERANCE;
+  return { tool: "box", points: isTap ? [from, { ...from }] : [from, to] };
+}
+
+/**
+ * Save a marked spot on its own so notes and tasks can hang on it. This is the
+ * same overlay write the markup editor uses, so the spot is visible in the
+ * photo's markup and a later save cannot drop it.
+ */
+export async function saveSpotMark({ invoke, photoId, overlay, rev, points }) {
+  const mark = spotMark({ points });
+  if (!mark) throw new Error("Mark an area on the photo first.");
+  return saveOverlay(invoke, { photoId, overlay, rev, mark });
+}
+
 /** Remove one hotspot from the photo. The card itself is never deleted. */
 export async function unlinkMark({ invoke, photoId, overlay, rev, index }) {
   const next = withoutMark(overlay, index);

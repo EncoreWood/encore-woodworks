@@ -24,6 +24,9 @@ export default function OnsitePhotoNotesTasksPanel({
   onChanged,
   onClose,
   focusRequest = 0,
+  // When set, this panel is showing one marked spot's own notes and tasks. The
+  // whole-photo list stays separate and never shows a spot's entries.
+  spotKey = "",
 }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useOnsitePhotoNotesTasks(image?.id);
@@ -33,8 +36,11 @@ export default function OnsitePhotoNotesTasksPanel({
   if (!image) return null;
 
   const annotations = data?.annotations || [];
-  const notes = annotations.filter((a) => a.kind === "note");
-  const tasks = annotations.filter((a) => a.kind === "task");
+  // Two separate places: the whole photo (spot_id empty) and each marked spot.
+  // Neither list ever shows the other's entries.
+  const scoped = annotations.filter((a) => (a.spot_id || "") === spotKey);
+  const notes = scoped.filter((a) => a.kind === "note");
+  const tasks = scoped.filter((a) => a.kind === "task");
   const openTasks = tasks.filter((t) => !t.done).length;
   // The active staff a task may be assigned to, as returned by the server.
   const staff = data?.staff || [];
@@ -99,7 +105,7 @@ export default function OnsitePhotoNotesTasksPanel({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-slate-900 flex items-center gap-1">
             <StickyNote className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-            Notes &amp; Tasks
+            {spotKey ? "Spot notes & tasks" : "Notes & Tasks"}
           </p>
           <p className="text-[11px] text-slate-500 truncate">
             {image.caption || image.file_name || "Onsite photo"}
@@ -134,7 +140,7 @@ export default function OnsitePhotoNotesTasksPanel({
               notes={notes}
               busy={busy}
               canRemove={canRemove}
-              onAdd={(text) => run("note", "add_photo_note", { text })}
+              onAdd={(text) => run("note", "add_photo_note", { text, ...(spotKey ? { spot_id: spotKey } : {}) })}
               onRemove={remove}
               focusRequest={focusRequest}
             />
@@ -144,7 +150,9 @@ export default function OnsitePhotoNotesTasksPanel({
               busy={busy}
               staff={staff}
               canRemove={canRemove}
-              onAdd={(text, extra) => run("task", "add_photo_task", { text, ...extra })}
+              onAdd={(text, extra) =>
+                run("task", "add_photo_task", { text, ...extra, ...(spotKey ? { spot_id: spotKey } : {}) })
+              }
               onToggle={toggleTask}
               onRemove={remove}
               onUpdate={updateTask}

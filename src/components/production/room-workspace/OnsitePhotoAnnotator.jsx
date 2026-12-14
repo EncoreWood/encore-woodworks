@@ -369,6 +369,12 @@ export default function OnsitePhotoAnnotator({
         }}
         photoId={photoId}
         points={pendingLink?.points || null}
+        onOverlaySaved={(saved) => {
+          // A spot saved from the dialog is now part of this photo's markup, so the
+          // editor's own copy follows it and a later save cannot drop it.
+          if (Array.isArray(saved?.overlay)) setMarks(saved.overlay);
+          if (Number.isFinite(saved?.rev)) setRev(saved.rev);
+        }}
         overlay={marks}
         rev={rev}
         projectName={projectName}

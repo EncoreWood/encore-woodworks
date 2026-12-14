@@ -56,6 +56,9 @@ export function publicAnnotation(row) {
     notes: row.kind === "task" ? row.notes || "" : "",
     assignee_id: row.kind === "task" ? row.assignee_id || "" : "",
     assignee_name: row.kind === "task" ? row.assignee_name || "" : "",
+    // The marked spot this entry belongs to, when it belongs to one. Empty for a
+    // whole-photo note or task.
+    spot_id: row.spot_id || "",
   };
 }
 
@@ -171,6 +174,46 @@ export function linkAccessProblem({ kind, record, projectId, roomName } = {}) {
 export function lostTargets(incoming, saved) {
   const kept = new Set(overlayTargets(saved).map((target) => targetKey(target)));
   return overlayTargets(incoming).filter((target) => !kept.has(targetKey(target)));
+}
+
+// ---- The marked spot a note or task can belong to ------------------------
+// A spot is one of the photo's own saved box marks: a tap (two identical corner
+// points) or a drawn area. Its key is derived from that mark's declared geometry,
+// so it needs no extra stored field on the photo and cannot drift — the same mark
+// always produces the same key. The function checks a supplied key against the
+// photo's own marks, so an entry can never attach to another photo's spot or to a
+// spot that is no longer on this photo.
+export const MAX_SPOT_KEY = 80;
+
+/** The stable key for one saved spot mark, or "" when it is not a spot. */
+export function spotKeyForMark(mark) {
+  if (!mark || mark.tool !== "box") return "";
+  const points = Array.isArray(mark.points) ? mark.points : [];
+  if (points.length < 2) return "";
+  const first = points[0];
+  const last = points[points.length - 1];
+  const numbers = [first?.x, first?.y, last?.x, last?.y];
+  if (!numbers.every((value) => typeof value === "number" && Number.isFinite(value))) return "";
+  const round = (value) => Math.round(value * 10000) / 10000;
+  return `b:${round(first.x)},${round(first.y)},${round(last.x)},${round(last.y)}`;
+}
+
+/** Every spot key on an overlay, in mark order. */
+export function spotKeysOnOverlay(overlay = []) {
+  return (Array.isArray(overlay) ? overlay : []).map(spotKeyForMark).filter(Boolean);
+}
+
+/**
+ * Why a spot reference may not be used, or null. Empty means the entry belongs to
+ * the photo as a whole, which is always allowed.
+ */
+export function spotKeyProblem(raw, overlay = []) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw !== "string") return "That spot is not valid.";
+  const key = raw.trim();
+  if (!key || key.length > MAX_SPOT_KEY) return "That spot is not valid.";
+  if (!spotKeysOnOverlay(overlay).includes(key)) return "That spot is no longer on the photo.";
+  return null;
 }
 
 /**

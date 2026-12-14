@@ -29,6 +29,7 @@ import {
   targetKey,
   taskNotesProblem,
 } from "../../shared/roomPhotoNotes.js";
+import { spotKeyProblem } from "../../shared/roomPhotoNotes.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
 // this function: the caller is checked against the app's own staff roster and
@@ -615,6 +616,14 @@ export default async function (req) {
       const found = await annotationPhoto(body);
       if (found.error) return Response.json({ error: found.error }, { status: found.status });
 
+      // A note or task may belong to one marked spot on this photo. The spot is one
+      // of the photo's own saved box marks, identified by that mark's own geometry,
+      // so a browser can never attach an entry to another photo's spot or to a spot
+      // that is no longer on this photo.
+      const spotId = typeof body.spot_id === "string" ? body.spot_id.trim() : "";
+      const spotProblem = spotKeyProblem(spotId, found.photo.overlay);
+      if (spotProblem) return Response.json({ error: spotProblem }, { status: 400 });
+
       const existing = await entities.RoomPhotoNoteTask.count({ photo_id: found.photo.id });
       if ((existing || 0) >= MAX_ANNOTATIONS_PER_PHOTO) {
         return Response.json(
@@ -654,7 +663,27 @@ export default async function (req) {
         notes: taskNotes,
         assignee_id: assignee?.id || "",
         assignee_name: assignee?.name || "",
+        ...(spotId ? { spot_id: spotId } : {}),
       });
+
+      // Prove the spot reference was actually kept before reporting success. If the
+      // stored record cannot carry it, the row is removed again, so an entry can
+      // never come back as a whole-photo note that belongs somewhere else.
+      if (spotId) {
+        const rows = await entities.RoomPhotoNoteTask.filter({ id: created.id });
+        const kept = (Array.isArray(rows) ? rows : rows?.items || [])[0];
+        if ((kept?.spot_id || "") !== spotId) {
+          await entities.RoomPhotoNoteTask.delete(created.id);
+          return Response.json(
+            {
+              error:
+                "This photo's notes cannot keep a marked spot yet, so nothing was saved. Nothing else changed.",
+            },
+            { status: 409 }
+          );
+        }
+      }
+
       return Response.json({ allowed: true, annotation: publicAnnotation(created) });
     }
 

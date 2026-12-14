@@ -8,6 +8,8 @@ import { photoErrorMessage } from "@/lib/onsiteImage";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import OnsitePhotoAnnotator from "./OnsitePhotoAnnotator";
 import OnsitePhotoHotspots from "./OnsitePhotoHotspots";
+import OnsiteSpotDialog from "./OnsiteSpotDialog";
+import { spotKeyForMark } from "@/lib/onsitePhotoLinks";
 import OnsitePhotoLinksPanel from "./OnsitePhotoLinksPanel";
 import OnsitePickupLinkDialog from "./OnsitePickupLinkDialog";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
@@ -67,7 +69,20 @@ export default function OnsiteImageViewer({
   const [showCards, setShowCards] = useState(false);
   const [openCardId, setOpenCardId] = useState(null);
 
-  const openHotspot = (link) => {
+  const [spotView, setSpotView] = useState(null);
+
+  // A saved spot always opens its own notes and tasks, whether or not it points at
+  // a card. The card itself is one tap further in, through the same viewers.
+  const openHotspot = ({ link, index } = {}) => {
+    const key = spotKeyForMark(overlay[index]);
+    if (key) {
+      setSpotView({ link: link || null, key });
+      return;
+    }
+    openLinkedRecord(link);
+  };
+
+  const openLinkedRecord = (link) => {
     if (!link?.exists) return;
     // A pickup hotspot opens the real pickup record; a production hotspot uses the
     // app's existing jump-to-card viewer.
@@ -95,6 +110,7 @@ export default function OnsiteImageViewer({
     setOpenLink(null);
     setShowCards(false);
     setOpenCardId(null);
+    setSpotView(null);
   }, [image?.id]);
 
   useEffect(() => {
@@ -272,12 +288,30 @@ export default function OnsiteImageViewer({
         />
       )}
 
+      {/* A marked spot opens its own notes and tasks. Its card, when it has one,
+          opens from inside this dialog. */}
+      {spotView && (
+        <OnsiteSpotDialog
+          spotKey={spotView.key}
+          link={spotView.link}
+          photoId={image.id}
+          photoName={image.file_name}
+          currentUser={currentUser}
+          onOpenLink={(link) => {
+            setSpotView(null);
+            openLinkedRecord(link);
+          }}
+          onClose={() => setSpotView(null)}
+          onChanged={afterLinksChanged}
+        />
+      )}
+
       <OnsitePhotoLinksPanel
         open={showCards}
         links={links}
         onOpen={(link) => {
           setShowCards(false);
-          openHotspot(link);
+          openHotspot({ link, index: link.index });
         }}
         onClose={() => setShowCards(false)}
       />

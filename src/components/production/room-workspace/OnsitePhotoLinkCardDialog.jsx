@@ -2,14 +2,28 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, ArrowLeft, Check, Link2, Loader2, PackagePlus, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Link2,
+  ListTodo,
+  Loader2,
+  PackagePlus,
+  StickyNote,
+  X,
+} from "lucide-react";
 import OnsitePickupCreateForm from "./OnsitePickupCreateForm";
 import OnsiteProductionCardPicker from "./OnsiteProductionCardPicker";
+import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import {
   createPickupForMark,
   linkErrorMessage,
   linkProductionCard,
   retryPickupLink,
+  saveSpotMark,
+  spotKeyForMark,
+  spotMark,
 } from "@/lib/onsitePhotoLinks";
 
 const EMPTY_FORM = { title: "", type: "missing", priority: "medium", notes: "" };
@@ -34,6 +48,7 @@ export default function OnsitePhotoLinkCardDialog({
   roomName,
   photoName,
   onLinked,
+  onOverlaySaved,
 }) {
   const [step, setStep] = useState("choose");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -41,6 +56,9 @@ export default function OnsitePhotoLinkCardDialog({
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [created, setCreated] = useState(null);
+  // The marked spot the notes and tasks belong to, once it exists on the photo.
+  const [spot, setSpot] = useState(null);
+  const [spotBusy, setSpotBusy] = useState(false);
 
   // A fresh marked area always starts clean, and a cancelled area writes nothing.
   useEffect(() => {
@@ -58,6 +76,40 @@ export default function OnsitePhotoLinkCardDialog({
   const finish = (saved) => {
     onLinked?.(saved);
     onClose?.();
+  };
+
+  // Notes and tasks belong to a spot, so the spot has to exist first. A spot that
+  // is already on the photo is used as it is; a brand-new mark is saved once here,
+  // and the markup editor is told about it so a later save cannot drop it.
+  const openSpotNotes = async () => {
+    if (spotBusy) return;
+    setError("");
+    const mark = spotMark({ points });
+    const key = spotKeyForMark(mark);
+    if (!key) {
+      setError("Mark an area on the photo first.");
+      return;
+    }
+    setSpotBusy(true);
+    try {
+      const already = (Array.isArray(overlay) ? overlay : []).some((m) => spotKeyForMark(m) === key);
+      if (!already) {
+        const saved = await saveSpotMark({
+          invoke: base44.functions.invoke,
+          photoId,
+          overlay,
+          rev,
+          points,
+        });
+        onOverlaySaved?.(saved);
+      }
+      setSpot({ key });
+      setStep("spot");
+    } catch (err) {
+      setError(linkErrorMessage(err, "The marked spot did not save. Nothing else was written."));
+    } finally {
+      setSpotBusy(false);
+    }
   };
 
   const createPickup = async () => {
@@ -192,6 +244,37 @@ export default function OnsitePhotoLinkCardDialog({
                   </p>
                 </div>
               </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={openSpotNotes}
+                  disabled={spotBusy}
+                  className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 hover:border-amber-300 hover:bg-amber-50 disabled:opacity-50"
+                >
+                  {spotBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <StickyNote className="w-4 h-4 text-amber-600" />
+                  )}
+                  Add Note
+                </button>
+                <button
+                  type="button"
+                  onClick={openSpotNotes}
+                  disabled={spotBusy}
+                  className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
+                >
+                  {spotBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ListTodo className="w-4 h-4 text-blue-600" />
+                  )}
+                  Add Task
+                </button>
+              </div>
+              <p className="px-1 text-[10px] text-slate-400">
+                Notes and tasks stay with this marked spot only, separate from the photo&apos;s own.
+              </p>
             </div>
           )}
 
@@ -212,6 +295,15 @@ export default function OnsitePhotoLinkCardDialog({
                 onPick={pickCard}
                 busyId={busyId}
                 disabled={busy}
+              />
+            </div>
+          )}
+
+          {step === "spot" && spot && (
+            <div className="flex h-[52vh] min-h-[260px] flex-col overflow-hidden rounded-lg border border-slate-200">
+              <OnsitePhotoNotesTasksPanel
+                image={{ id: photoId, file_name: photoName }}
+                spotKey={spot.key}
               />
             </div>
           )}
