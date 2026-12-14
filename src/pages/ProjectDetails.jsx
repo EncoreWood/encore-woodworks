@@ -570,7 +570,9 @@ export default function ProjectDetails() {
                     return (
                     <div
                       key={idx}
-                      className={cn("p-4 rounded-lg border transition-all hover:border-amber-300",
+                      onClick={() => setWorkspaceRoomIdx(idx)}
+                      title="Open room"
+                      className={cn("p-4 rounded-lg border transition-all hover:border-amber-300 cursor-pointer",
                         room.completed ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-100"
                       )}
                     >
@@ -585,7 +587,7 @@ export default function ProjectDetails() {
                           onClick={(e) => e.stopPropagation()}
                           className="mt-0.5 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
                         />
-                        <button type="button" onClick={toggleRoom} className="mt-0.5 flex-shrink-0 text-slate-400 hover:text-amber-600" aria-label={isExpanded ? "Collapse room" : "Expand room"}>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); toggleRoom(); }} className="mt-0.5 flex-shrink-0 text-slate-400 hover:text-amber-600" aria-label={isExpanded ? "Collapse room" : "Expand room"}>
                           {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                         </button>
                         <DoorOpen className={cn("w-5 h-5 mt-0.5", room.completed ? "text-emerald-600" : "text-amber-500")} />
@@ -672,7 +674,7 @@ export default function ProjectDetails() {
                             </div>
                           </div>
                           {isExpanded && (
-                          <>
+                          <div onClick={(e) => e.stopPropagation()}>
                           <div className="grid grid-cols-2 gap-2 text-sm">
                             {room.style && <div><span className="text-slate-500">Style:</span> <span className="text-slate-700">{room.style}</span></div>}
                             {room.finish && <div><span className="text-slate-500">Finish:</span> <span className="text-slate-700">{room.finish}</span></div>}
@@ -709,7 +711,7 @@ export default function ProjectDetails() {
                           <RoomNotesSection project={project} roomIndex={idx} />
                           <RoomClientNotes project={project} roomName={room.room_name || `Room ${idx + 1}`} />
                           <RoomModelFiles project={project} roomName={room.room_name || `Room ${idx + 1}`} roomId={String(idx)} />
-                          </>
+                          </div>
                           )}
                         </div>
                       </div>
