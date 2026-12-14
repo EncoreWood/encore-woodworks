@@ -1,0 +1,148 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Loader2, StickyNote, X } from "lucide-react";
+import useOnsitePhotoNotesTasks from "./useOnsitePhotoNotesTasks";
+import OnsitePhoto from "./OnsitePhoto";
+import OnsitePhotoNotesSection from "./OnsitePhotoNotesSection";
+import OnsitePhotoTasksSection from "./OnsitePhotoTasksSection";
+import { NOTES_SCROLL } from "./onsiteViewerLayout";
+
+/**
+ * Notes and tasks for one onsite photo — the single mounted copy of this content.
+ * The full-size viewer puts it in its own pane beside the photo; the modal wrapper
+ * puts the same panel on its own. Everything is tied to that photo's id, project
+ * and room, and is separate from the photo's caption and every other photo.
+ *
+ * All reads and writes go through the roomOnsiteImages function, which only serves
+ * shop staff. Rendering the panel never writes: `focusRequest` only moves the
+ * cursor into the note field.
+ */
+export default function OnsitePhotoNotesTasksPanel({
+  image,
+  currentUser,
+  onChanged,
+  onClose,
+  focusRequest = 0,
+}) {
+  const queryClient = useQueryClient();
+  const { data, isLoading, isError } = useOnsitePhotoNotesTasks(image?.id);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  if (!image) return null;
+
+  const annotations = data?.annotations || [];
+  const notes = annotations.filter((a) => a.kind === "note");
+  const tasks = annotations.filter((a) => a.kind === "task");
+  const openTasks = tasks.filter((t) => !t.done).length;
+
+  const run = async (key, action, payload) => {
+    setBusy(key);
+    setError("");
+    try {
+      const { data: result } = await base44.functions.invoke("roomOnsiteImages", {
+        action,
+        photo_id: image.id,
+        ...payload,
+      });
+      if (result?.error) {
+        setError(result.error);
+        return false;
+      }
+      queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", image.id] });
+      onChanged?.();
+      return true;
+    } catch (err) {
+      setError(err?.response?.data?.error || "Could not save that. Try again.");
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
+
+  // Mirrors the server rule: the author or an admin may remove an entry.
+  const canRemove = (entry) =>
+    currentUser?.role === "admin" ||
+    (!!entry?.author_email &&
+      entry.author_email.trim().toLowerCase() === (currentUser?.email || "").trim().toLowerCase());
+
+  const toggleTask = (task) => {
+    if (busy) return;
+    run(task.id, "toggle_photo_task", { annotation_id: task.id, done: !task.done });
+  };
+
+  const remove = (entry) => {
+    if (busy) return;
+    const label = entry.kind === "task" ? "task" : "note";
+    if (!window.confirm(`Remove this ${label}?`)) return;
+    run(entry.id, "delete_photo_annotation", { annotation_id: entry.id });
+  };
+
+  return (
+    <div className="flex flex-col h-full min-h-0 bg-white">
+      {/* Header — the photo stays identifiable while the panel is open */}
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 flex-shrink-0">
+        <OnsitePhoto
+          photoId={image.id}
+          fileName={image.file_name}
+          alt={image.caption || image.file_name || "Onsite photo"}
+          className="w-9 h-9 rounded-md object-cover border border-slate-200 bg-slate-100 flex-shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-900 flex items-center gap-1">
+            <StickyNote className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+            Notes &amp; Tasks
+          </p>
+          <p className="text-[11px] text-slate-500 truncate">
+            {image.caption || image.file_name || "Onsite photo"}
+            {image.uploaded_by_name ? ` · ${image.uploaded_by_name}` : ""}
+          </p>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex-shrink-0"
+            title="Close"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className={NOTES_SCROLL}>
+        {error && <p className="text-[11px] text-red-600">{error}</p>}
+
+        {isLoading ? (
+          <div className="py-6 flex items-center justify-center text-slate-400">
+            <Loader2 className="w-4 h-4 animate-spin" />
+          </div>
+        ) : isError ? (
+          <p className="text-xs text-slate-500">Could not load this photo&apos;s notes and tasks.</p>
+        ) : (
+          <>
+            <OnsitePhotoNotesSection
+              notes={notes}
+              busy={busy}
+              canRemove={canRemove}
+              onAdd={(text) => run("note", "add_photo_note", { text })}
+              onRemove={remove}
+              focusRequest={focusRequest}
+            />
+            <OnsitePhotoTasksSection
+              tasks={tasks}
+              openCount={openTasks}
+              busy={busy}
+              canRemove={canRemove}
+              onAdd={(text) => run("task", "add_photo_task", { text })}
+              onToggle={toggleTask}
+              onRemove={remove}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -7,7 +7,6 @@ import useRoomOnsiteImages from "./useRoomOnsiteImages";
 import OnsitePhoto from "./OnsitePhoto";
 import OnsiteImageViewer from "./OnsiteImageViewer";
 import OnsiteLinkDialog from "./OnsiteLinkDialog";
-import OnsitePhotoNotesTasksDialog from "./OnsitePhotoNotesTasksDialog";
 import OnsiteUploadQueueDialog from "./OnsiteUploadQueueDialog";
 
 const sameEmail = (a, b) =>
@@ -31,10 +30,21 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const [uploadRoom, setUploadRoom] = useState(null);
   const [error, setError] = useState("");
   const [viewer, setViewer] = useState(null);
+  const [viewerNotesFocus, setViewerNotesFocus] = useState(false);
   const [linkTarget, setLinkTarget] = useState(null);
-  const [notesTarget, setNotesTarget] = useState(null);
 
   const queueOpen = uploadFiles.length > 0;
+
+  // Both ways in open this same viewer: tapping the photo, or the gallery's
+  // Notes & Tasks button, which also puts the cursor in the note field.
+  const openViewer = (img, notes = false) => {
+    setViewer(img);
+    setViewerNotesFocus(notes);
+  };
+  const closeViewer = () => {
+    setViewer(null);
+    setViewerNotesFocus(false);
+  };
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages"] });
@@ -64,6 +74,10 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
 
   const canDelete = (image) =>
     currentUser?.role === "admin" || sameEmail(image?.uploaded_by_email, currentUser?.email);
+
+  // Keep the open photo in step with the refreshed list, so its note/task count
+  // stays right while the panel is open.
+  const viewerImage = viewer ? images.find((img) => img.id === viewer.id) || viewer : null;
 
   const remove = async (image) => {
     if (!window.confirm("Delete this onsite photo?")) return;
@@ -141,7 +155,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
             const noteCount = (img.note_count || 0) + (img.task_count || 0);
             return (
               <div key={img.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
-                <button type="button" onClick={() => setViewer(img)} className="block w-full" title="Open full size">
+                <button type="button" onClick={() => openViewer(img)} className="block w-full" title="Open full size">
                   <OnsitePhoto
                     photoId={img.id}
                     fileName={img.file_name}
@@ -181,7 +195,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setNotesTarget(img)}
+                    onClick={() => openViewer(img, true)}
                     className="mt-1 w-full min-h-[30px] flex items-center justify-center gap-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
                     title="Notes and tasks for this photo"
                   >
@@ -204,23 +218,17 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
         />
       )}
 
-      {viewer && (
+      {viewerImage && (
         <OnsiteImageViewer
-          image={viewer}
-          onClose={() => setViewer(null)}
-          canDelete={canDelete(viewer)}
+          image={viewerImage}
+          onClose={closeViewer}
+          canDelete={canDelete(viewerImage)}
           onDelete={remove}
-          onLink={(img) => { setViewer(null); setLinkTarget(img); }}
-          onNotes={(img) => { setViewer(null); setNotesTarget(img); }}
-        />
-      )}
-
-      {notesTarget && (
-        <OnsitePhotoNotesTasksDialog
-          image={notesTarget}
-          onClose={() => setNotesTarget(null)}
-          onChanged={refresh}
+          onLink={(img) => { closeViewer(); setLinkTarget(img); }}
+          showNotes
+          focusNotes={viewerNotesFocus}
           currentUser={currentUser}
+          onChanged={refresh}
         />
       )}
 
