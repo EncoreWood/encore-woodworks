@@ -13,7 +13,8 @@ import useRoomOnsiteImages from "./useRoomOnsiteImages";
  */
 export default function RoomImagesSection({ project, roomName, room, images = [], isLoading, currentUser }) {
   const [tab, setTab] = useState("production");
-  const { data: onsite = [] } = useRoomOnsiteImages(project?.id, roomName);
+  const { data: onsite } = useRoomOnsiteImages(project?.id, roomName);
+  const onsiteCount = onsite?.photos?.length || 0;
 
   const tabButton = (key, label, count) => (
     <button
@@ -32,7 +33,7 @@ export default function RoomImagesSection({ project, roomName, room, images = []
     <div>
       <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit mb-2">
         {tabButton("production", "Production Images", images.length)}
-        {tabButton("onsite", "Onsite Images", onsite.length)}
+        {tabButton("onsite", "Onsite Images", onsiteCount)}
       </div>
 
       {tab === "production" ? (

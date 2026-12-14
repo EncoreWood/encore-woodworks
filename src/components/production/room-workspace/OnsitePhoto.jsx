@@ -1,11 +1,12 @@
 import { ImageOff, Loader2 } from "lucide-react";
-import useSignedFileUrl from "./useSignedFileUrl";
+import useOnsitePhotoUrl from "./useOnsitePhotoUrl";
 
 /**
- * Renders a privately stored photo (file_uri) through a short-lived signed URL.
+ * Renders a privately stored onsite photo by record id. The signed link is
+ * minted by the roomOnsiteImages function, which re-checks staff access.
  */
-export default function PrivateImage({ fileUri, alt = "", className = "" }) {
-  const { data: url, isLoading, isError } = useSignedFileUrl(fileUri);
+export default function OnsitePhoto({ photoId, alt = "", className = "" }) {
+  const { data: url, isLoading, isError } = useOnsitePhotoUrl(photoId);
 
   if (isLoading) {
     return (

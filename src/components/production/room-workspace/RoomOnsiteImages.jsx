@@ -4,34 +4,47 @@ import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Camera, ImagePlus, Link2, Loader2, Trash2, X } from "lucide-react";
+import { Camera, ImagePlus, Link2, Loader2, Lock, Trash2, X } from "lucide-react";
 import useRoomOnsiteImages from "./useRoomOnsiteImages";
-import PrivateImage from "./PrivateImage";
+import OnsitePhoto from "./OnsitePhoto";
 import OnsiteImageViewer from "./OnsiteImageViewer";
 import OnsiteLinkDialog from "./OnsiteLinkDialog";
 
+const sameEmail = (a, b) =>
+  (a || "").trim().toLowerCase() !== "" && (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+
 /**
- * Onsite (jobsite) photos for one room. New uploads go to private storage and are
- * always shown through short-lived signed URLs; only this room's photos load here.
+ * Onsite (jobsite) photos for one room. Every read, upload, link, delete and
+ * signed link is authorised server-side by the roomOnsiteImages function, which
+ * only allows shop staff and re-verifies the project and room. When that check
+ * refuses, the tab stays visible with a clear message and its actions are off.
  */
 export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const queryClient = useQueryClient();
-  const { data: images = [], isLoading } = useRoomOnsiteImages(project?.id, roomName);
+  const { data, isLoading } = useRoomOnsiteImages(project?.id, roomName);
+  const images = data?.photos || [];
+  const allowed = data?.allowed !== false;
+  const deniedReason = data?.reason || "";
   const cameraRef = useRef(null);
   const galleryRef = useRef(null);
   const [pending, setPending] = useState(null); // { file, previewUrl }
   const [caption, setCaption] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [viewer, setViewer] = useState(null);
   const [linkTarget, setLinkTarget] = useState(null);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages"] });
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages"] });
+    queryClient.invalidateQueries({ queryKey: ["onsitePhotoUrl"] });
+  };
 
   const pick = (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setCaption("");
+    setError("");
     setPending({ file, previewUrl: URL.createObjectURL(file) });
   };
 
@@ -43,35 +56,65 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const save = async () => {
     if (!pending) return;
     setSaving(true);
+    setError("");
     try {
-      const me = await base44.auth.me();
       const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: pending.file });
-      await base44.entities.RoomOnsiteImage.create({
+      const { data: result } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "create",
         project_id: project.id,
-        project_name: project.project_name || "",
-        room_name: roomName || "",
+        room_name: roomName,
         file_uri,
         file_name: pending.file.name,
         caption: caption.trim(),
-        uploaded_by_name: me?.full_name || me?.email || "",
-        uploaded_by_email: me?.email || "",
       });
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
       cancelPending();
       refresh();
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.response?.data?.reason || "Could not save this photo.");
     } finally {
       setSaving(false);
     }
   };
 
   const canDelete = (image) =>
-    currentUser?.role === "admin" || (!!image?.created_by_id && image.created_by_id === currentUser?.id);
+    currentUser?.role === "admin" || sameEmail(image?.uploaded_by_email, currentUser?.email);
 
   const remove = async (image) => {
     if (!window.confirm("Delete this onsite photo?")) return;
-    await base44.entities.RoomOnsiteImage.delete(image.id);
-    setViewer(null);
-    refresh();
+    setError("");
+    try {
+      const { data: result } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "delete",
+        photo_id: image.id,
+      });
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setViewer(null);
+      refresh();
+    } catch (err) {
+      setError(err?.response?.data?.error || "Could not delete this photo.");
+    }
   };
+
+  if (!allowed) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex items-start gap-2">
+        <Lock className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-slate-700">Jobsite photos are restricted</p>
+          <p className="text-[11px] text-slate-500">
+            {deniedReason || "Only shop staff with Shop Production access can open homeowner photos."}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -103,8 +146,10 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
         )}
       </div>
       <p className="text-[10px] text-slate-400 mb-2">
-        Stored privately — each photo opens through a short-lived signed link.
+        Stored privately — shop staff only, each photo opens through a short-lived signed link.
       </p>
+
+      {error && <p className="text-[11px] text-red-600 mb-2">{error}</p>}
 
       {isLoading ? (
         <div className="py-4 flex items-center justify-center text-slate-400">
@@ -119,8 +164,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
             return (
               <div key={img.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
                 <button type="button" onClick={() => setViewer(img)} className="block w-full" title="Open full size">
-                  <PrivateImage
-                    fileUri={img.file_uri}
+                  <OnsitePhoto
+                    photoId={img.id}
                     alt={img.caption || img.file_name || "Onsite photo"}
                     className="w-full h-28 object-cover bg-slate-100"
                   />
@@ -190,6 +235,7 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
               placeholder="Caption (optional)"
               autoFocus
             />
+            {error && <p className="text-[11px] text-red-600">{error}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={cancelPending} disabled={saving}>Cancel</Button>
               <Button size="sm" className="bg-amber-600 hover:bg-amber-700" onClick={save} disabled={saving}>

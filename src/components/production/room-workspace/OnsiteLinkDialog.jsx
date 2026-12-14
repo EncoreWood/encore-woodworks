@@ -21,9 +21,15 @@ export default function OnsiteLinkDialog({ image, project, roomName, onClose }) 
       const exists = linked.some(l => l.item_id === item.id);
       const next = exists
         ? linked.filter(l => l.item_id !== item.id)
-        : [...linked, { source: item._source, item_id: item.id, item_title: item.title }];
-      await base44.entities.RoomOnsiteImage.update(image.id, { linked_items: next });
-      setLinked(next);
+        : [...linked, { source: item._source, item_id: item.id }];
+      // The function re-checks that the photo and the item share a project and
+      // room, and stores the item title from the record, never from here.
+      const { data } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "link",
+        photo_id: image.id,
+        links: next.map(({ source, item_id }) => ({ source, item_id })),
+      });
+      setLinked(data?.photo?.linked_items || []);
       queryClient.invalidateQueries({ queryKey: ["roomOnsiteImages"] });
     } finally {
       setBusyId(null);

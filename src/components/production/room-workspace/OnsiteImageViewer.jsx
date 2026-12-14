@@ -1,13 +1,14 @@
 import { createPortal } from "react-dom";
 import { Link2, Loader2, Trash2, X } from "lucide-react";
-import useSignedFileUrl from "./useSignedFileUrl";
+import useOnsitePhotoUrl from "./useOnsitePhotoUrl";
 
 /**
  * Full-size viewer for a privately stored onsite photo. The picture is fetched
- * through a fresh signed URL each time it is opened.
+ * through a fresh signed URL minted by the roomOnsiteImages function for this
+ * photo id, so staff access is re-checked on every open.
  */
 export default function OnsiteImageViewer({ image, onClose, canDelete = false, onDelete, onLink }) {
-  const { data: url, isLoading } = useSignedFileUrl(image?.file_uri);
+  const { data: url, isLoading } = useOnsitePhotoUrl(image?.id);
   if (!image) return null;
 
   return createPortal(

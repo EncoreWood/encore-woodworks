@@ -12,7 +12,7 @@ import useRoomPickupItems from "./useRoomPickupItems";
 import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER, stageToMissingStatus } from "./pickupStages";
 import { computeTotalPoints } from "@/lib/cardPoints";
 import useRoomOnsiteImages from "@/components/production/room-workspace/useRoomOnsiteImages";
-import PrivateImage from "@/components/production/room-workspace/PrivateImage";
+import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
 import OnsiteImageViewer from "@/components/production/room-workspace/OnsiteImageViewer";
 
 /**
@@ -22,7 +22,8 @@ import OnsiteImageViewer from "@/components/production/room-workspace/OnsiteImag
  */
 export default function RoomPickupMissingPanel({ project, roomName }) {
   const { unified, openCount, invalidate } = useRoomPickupItems(project, roomName);
-  const { data: onsiteImages = [] } = useRoomOnsiteImages(project?.id, roomName);
+  const { data: onsiteData } = useRoomOnsiteImages(project?.id, roomName);
+  const onsiteImages = onsiteData?.photos || [];
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState("items");
   const [viewer, setViewer] = useState(null);
@@ -161,8 +162,8 @@ export default function RoomPickupMissingPanel({ project, roomName }) {
                               className="flex-shrink-0"
                               title="Open onsite photo"
                             >
-                              <PrivateImage
-                                fileUri={photo.file_uri}
+                              <OnsitePhoto
+                                photoId={photo.id}
                                 alt={photo.caption || "Onsite photo"}
                                 className="w-9 h-9 rounded-md object-cover border border-slate-200 bg-slate-100"
                               />
