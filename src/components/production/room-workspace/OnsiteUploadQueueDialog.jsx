@@ -55,14 +55,21 @@ export default function OnsiteUploadQueueDialog({ files = [], room, onClose, onS
       index += 1;
       setEntries((queue) => updateEntry(queue, entry.key, { status: UPLOADING, error: "", progress: index }));
       try {
-        // HEIC is converted locally to a JPEG first; everything else is uploaded as picked.
-        const { file: uploadFile } = await prepareUpload(entry.file);
-        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: uploadFile });
+        // A retry reuses the reference already uploaded for this file, so it can
+        // never upload twice or leave a duplicate room row.
+        let fileUri = entry.fileUri;
+        if (!fileUri) {
+          // HEIC is converted locally to a JPEG first; everything else is uploaded as picked.
+          const { file: uploadFile } = await prepareUpload(entry.file);
+          const uploaded = await base44.integrations.Core.UploadPrivateFile({ file: uploadFile });
+          fileUri = uploaded.file_uri;
+          setEntries((queue) => updateEntry(queue, entry.key, { fileUri }));
+        }
         const { data } = await base44.functions.invoke("roomOnsiteImages", {
           action: "create",
           project_id: room.projectId,
           room_name: room.roomName,
-          file_uri,
+          file_uri: fileUri,
           file_name: entry.file.name,
           caption: (entry.caption || "").trim(),
         });

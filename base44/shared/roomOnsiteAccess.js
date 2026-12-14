@@ -54,6 +54,15 @@ export function staffDecision({ user, employees = [], portalEmails = [] } = {}) 
 // never hand the server a URI to sign. Creation still has to prove the reference
 // is a private upload of THIS app, so no public link, other app's file, or path
 // escape can be attached to a room.
+// The provider's private references are path-like, never URLs. Uploads made now
+// come back as mp/private/<app>/<folder>/<hash>/<file>; older ones are
+// mp/private/<app>/<hash>_<file>. Both are this app's own private files.
+const LEGACY_REST = /^[A-Za-z0-9]+_[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/;
+const FOLDER_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+const HASH_SEGMENT = /^[A-Za-z0-9]{8,64}$/;
+const FILE_LEAF = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/;
+const FILE_EXT = /\.[A-Za-z0-9]{2,5}$/;
+
 export function privateFileProblem(fileUri, appId) {
   if (typeof fileUri !== "string" || !fileUri.trim()) return "A photo file is required.";
   const uri = fileUri.trim();
@@ -65,11 +74,21 @@ export function privateFileProblem(fileUri, appId) {
   if (!id) return "Photo storage is not configured.";
   const prefix = `mp/private/${id}/`;
   if (!uri.startsWith(prefix)) return "That file is not a private upload of this app.";
+
   const rest = uri.slice(prefix.length);
-  if (rest.includes("..") || !/^[A-Za-z0-9]+_[^/\\]+$/.test(rest)) {
+  if (/[\u0000-\u001f\u007f\\]/.test(uri) || rest.includes("..")) {
     return "That file reference is not valid.";
   }
-  return null;
+  const parts = rest.split("/");
+  const leaf = parts[parts.length - 1];
+  if (!FILE_LEAF.test(leaf) || !FILE_EXT.test(leaf)) return "That file reference is not valid.";
+  if (parts.length === 1) {
+    return LEGACY_REST.test(rest) ? null : "That file reference is not valid.";
+  }
+  if (parts.length === 3 && FOLDER_SEGMENT.test(parts[0]) && HASH_SEGMENT.test(parts[1])) {
+    return null;
+  }
+  return "That file reference is not valid.";
 }
 
 // A photo always needs a real project and a named room.

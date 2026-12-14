@@ -89,8 +89,17 @@ test("archived employee and missing page permission are refused", () => {
   assert.equal(noPages.allowed, false);
 });
 
-test("a private upload of this app is accepted", () => {
-  assert.equal(privateFileProblem(`mp/private/${APP_ID}/6168b53fa_image.jpg`, APP_ID), null);
+// Exactly the structure the provider returns today: app / folder / hash / file.
+const CURRENT_URI = `mp/private/${APP_ID}/documents/6168b53fa1a2b3c4d5e6f708/6168b53fa1a2b3c4d5e6f7089a_Kitchen Island.jpg`;
+// Uploads stored before that layout used a single hash_name file.
+const LEGACY_URI = `mp/private/${APP_ID}/6168b53fa_image.jpg`;
+
+test("both real private upload layouts of this app are accepted", () => {
+  assert.equal(CURRENT_URI.split("/").length, 6);
+  assert.equal(privateFileProblem(CURRENT_URI, APP_ID), null);
+  assert.equal(privateFileProblem(LEGACY_URI, APP_ID), null);
+  // A leading/trailing space from a form field is trimmed, not rejected.
+  assert.equal(privateFileProblem(`  ${CURRENT_URI}  `, APP_ID), null);
 });
 
 test("public links, other apps, traversal and junk are refused", () => {
@@ -100,9 +109,18 @@ test("public links, other apps, traversal and junk are refused", () => {
     "//example.com/homeowner.jpg",
     "mp/private/000000000000000000000000/6168b53fa_image.jpg",
     `mp/private/${APP_ID}/../../secret.jpg`,
-    `mp/private/${APP_ID}/nounderscore.jpg`,
+    `mp/private/${APP_ID}/documents/../6168b53fa_image.jpg`,
     `mp/private/${APP_ID}/`,
-    `mp/private/${APP_ID}/hash_name/extra.jpg`,
+    `mp/private/${APP_ID}/documents`,
+    `mp/private/${APP_ID}/documents/`,
+    `mp/private/${APP_ID}/documents//file.jpg`,
+    `mp/private/${APP_ID}/documents/hash/file.jpg/extra`,
+    `mp/private/${APP_ID}/a/b/c/d/e.jpg`,
+    `mp/private/${APP_ID}/documents/6168b53fa/file`,
+    `mp/private/${APP_ID}/documents/6168b53fa/ file.jpg`,
+    `mp/private/${APP_ID}/documents/6168b53fa/file.jpg\\..\\x.jpg`,
+    `mp/private/${APP_ID}/documents/6168b53fa/file\u0000.jpg`,
+    `mp/private/${APP_ID}/${"a".repeat(420)}.jpg`,
     "",
     null,
   ];
@@ -110,7 +128,8 @@ test("public links, other apps, traversal and junk are refused", () => {
     assert.ok(privateFileProblem(uri, APP_ID), `expected refusal for ${uri}`);
   }
   // No app id means storage is not configured: fail closed.
-  assert.ok(privateFileProblem(`mp/private/${APP_ID}/6168b53fa_image.jpg`, ""));
+  assert.ok(privateFileProblem(CURRENT_URI, ""));
+  assert.ok(privateFileProblem(CURRENT_URI, "   "));
 });
 
 test("project and room must exist", () => {

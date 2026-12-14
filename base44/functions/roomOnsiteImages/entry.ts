@@ -108,12 +108,57 @@ export default async function (req) {
 
       const fileError = privateFileProblem(body.file_uri, secrets.get("BASE44_APP_ID"));
       if (fileError) return Response.json({ error: fileError }, { status: 400 });
+      const fileUri = body.file_uri.trim();
+
+      // A retry of a file that already saved must not add a second room row, and
+      // a reference already attached somewhere else can never be re-pointed here.
+      const attached = await entities.RoomOnsiteImage.filter({ file_uri: fileUri }, { limit: 5 });
+      const existing = (attached?.items || [])[0];
+      if (existing) {
+        const sameRoom =
+          existing.project_id === project.id &&
+          normalizeRoom(existing.room_name) === normalizeRoom(roomName);
+        const samePerson = normalizeEmail(existing.uploaded_by_email) === normalizeEmail(user.email);
+        if (sameRoom && (samePerson || decision.isAdmin)) {
+          return Response.json({ allowed: true, photo: publicPhoto(existing), existing: true });
+        }
+        return Response.json(
+          { error: "That file is already attached to another room." },
+          { status: 409 }
+        );
+      }
+
+      // Prove the provider knows this exact object before storing it. Only a
+      // definitive 404 refuses: the storage host answers HEAD with 415 for a
+      // present object, so anything else is left to the photo itself.
+      try {
+        const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({
+          file_uri: fileUri,
+          expires_in: 60,
+        });
+        const probe = await fetch(signed_url, { method: "HEAD" });
+        if (probe.status === 404) {
+          return Response.json(
+            { error: "That file could not be found in this app's private storage." },
+            { status: 400 }
+          );
+        }
+      } catch (error) {
+        const status = error?.status || error?.response?.status;
+        if (status === 403) {
+          return Response.json(
+            { error: "That file is not a private upload of this app." },
+            { status: 400 }
+          );
+        }
+        console.warn("Onsite photo existence check skipped:", error?.message);
+      }
 
       const created = await entities.RoomOnsiteImage.create({
         project_id: project.id,
         project_name: project.project_name || "",
         room_name: roomName,
-        file_uri: body.file_uri.trim(),
+        file_uri: fileUri,
         file_name: text(body.file_name, 200),
         caption: text(body.caption, 300),
         uploaded_by_name: text(user.full_name, 120) || normalizeEmail(user.email),
