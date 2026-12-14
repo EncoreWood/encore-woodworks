@@ -15,14 +15,22 @@ import EvaluationTemplateEditor from "@/components/evaluation/EvaluationTemplate
 import EvaluationTemplateActions from "@/components/evaluation/EvaluationTemplateActions";
 import EvaluationAnswersView from "@/components/evaluation/EvaluationAnswersView";
 import ChoiceGrid from "@/components/forms/ChoiceGrid";
+import FormsSubTab from "@/components/admin/evaluation/FormsSubTab";
+import ReviewQuestionCard from "@/components/admin/evaluation/ReviewQuestionCard";
+import {
+  draftFromQuestion,
+  emptyReviewQuestion,
+} from "@/components/admin/evaluation/reviewQuestionDraft";
 import FormBuilder from "@/components/forms/FormBuilder";
 import FormFillView from "@/components/forms/FormFillView";
 import {
   calls,
+  entityWrites,
   stubActiveEmployee,
   stubForms,
   stubGenericForm,
   stubOldResponse,
+  stubReviewQuestions,
   stubTemplate,
 } from "./evalRenderStub";
 
@@ -37,6 +45,7 @@ client.setQueryData(["employees"], [stubActiveEmployee]);
 client.setQueryData(["evaluationRecent"], { assignments: [], responses: [] });
 client.setQueryData(["evaluationTemplate"], stubTemplate);
 client.setQueryData(["employeeEvaluations", stubActiveEmployee.id], { assignments: [], responses: [] });
+client.setQueryData(["reviewQuestions"], stubReviewQuestions);
 
 const wrap = (node) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
 
@@ -102,6 +111,30 @@ const out = {
     />
   ),
   oldAnswers: renderToStaticMarkup(<EvaluationAnswersView response={stubOldResponse} />),
+  // Admin > Evaluation question designer: the list, the edit card and a new card.
+  reviewDesigner: renderToStaticMarkup(wrap(<FormsSubTab />)),
+  reviewCardEdit: renderToStaticMarkup(
+    <ReviewQuestionCard
+      cardId={stubReviewQuestions[0].id}
+      question={stubReviewQuestions[0]}
+      draft={draftFromQuestion(stubReviewQuestions[0])}
+      editing
+    />
+  ),
+  reviewCardMulti: renderToStaticMarkup(
+    <ReviewQuestionCard
+      cardId="new-multi"
+      draft={{ ...emptyReviewQuestion(), question_type: "Multiple Choice" }}
+      editing
+    />
+  ),
+  reviewCardNew: renderToStaticMarkup(
+    <ReviewQuestionCard cardId="new" draft={emptyReviewQuestion()} editing />
+  ),
+  reviewCardInactive: renderToStaticMarkup(
+    <ReviewQuestionCard cardId={stubReviewQuestions[2].id} question={stubReviewQuestions[2]} />
+  ),
+  entityWrites: entityWrites.length,
   invokes: calls.map((call) => call.action),
 };
 

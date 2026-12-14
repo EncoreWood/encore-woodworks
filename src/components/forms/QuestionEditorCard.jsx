@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import GridEditor from "./GridEditor";
 import OptionsEditor from "./OptionsEditor";
-import { GRID_TYPE, applyType, builderTypeOf, typeOptionsFor } from "./formDraft";
+import { GRID_TYPE, applyType, builderTypeOf, readGrid, typeOptionsFor, writeGrid } from "./formDraft";
 
 /**
  * One editable question in the Google-Forms-style builder: inline title and
@@ -28,8 +28,8 @@ export default function QuestionEditorCard({
   const id = `field-${field.id || index}`;
   const builderType = builderTypeOf(field);
   const typeOptions = typeOptionsFor(field);
-  const rows = Array.isArray(field.rows) ? field.rows : [];
-  const options = Array.isArray(field.options) ? field.options : [];
+  const grid = readGrid(field);
+  const options = !grid && Array.isArray(field.options) ? field.options : [];
 
   return (
     <div
@@ -115,18 +115,18 @@ export default function QuestionEditorCard({
         </Select>
       </div>
 
-      {builderType === GRID_TYPE ? (
+      {grid ? (
         <GridEditor
-          rows={rows.map((label, rowIndex) => ({ key: String(rowIndex), label }))}
-          columns={options}
-          summary={`Rows (${rows.length}) · Choices (${options.length})`}
+          rows={grid.rows.map((label, rowIndex) => ({ key: String(rowIndex), label }))}
+          columns={grid.columns}
+          summary={`Rows (${grid.rows.length}) · Choices (${grid.columns.length})`}
           rowPlaceholder="e.g. Job Knowledge"
           columnPlaceholder="e.g. Meets"
           rowAriaLabel={(rowIndex) => `Row ${rowIndex + 1}`}
           columnAriaLabel={(columnIndex) => `Choice ${columnIndex + 1}`}
           onChange={(next) => {
             const labels = next.rows.map((row) => row.label);
-            onChange({ rows: labels.length ? labels : [""], options: next.columns });
+            onChange(writeGrid(field, { rows: labels.length ? labels : [""], columns: next.columns }));
           }}
         />
       ) : null}

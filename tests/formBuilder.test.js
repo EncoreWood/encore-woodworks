@@ -7,17 +7,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  GRID_PREFIX,
   GRID_TYPE,
   applyType,
   builderTypeOf,
   duplicateField,
+  encodeGrid,
   fieldIssues,
   formatAnswer,
+  gridColumns,
+  gridRows,
   isAnswered,
   isGridField,
   newField,
+  readGrid,
   typeOptionsFor,
+  writeGrid,
 } from "../src/components/forms/formDraft.js";
+
+// The keys the Form entity declares for a field. Anything else would be dropped
+// by the platform on save (create / update entity record docs).
+const DECLARED_KEYS = ["id", "label", "options", "required", "type"];
 
 const legacySelect = {
   id: "f-legacy",
@@ -37,14 +47,10 @@ const legacyUnknown = {
   width: 3,
 };
 
-const gridField = {
-  id: "f-grid",
-  label: "Rate the areas",
-  type: "select",
-  required: true,
-  options: ["Good", "Needs work"],
-  rows: ["Cut", "Build"],
-};
+const gridField = writeGrid(
+  { id: "f-grid", label: "Rate the areas", type: "select", required: true },
+  { rows: ["Cut", "Build"], columns: ["Good", "Needs work"] }
+);
 
 test("a grid round-trips through the builder without changing its stored shape", () => {
   const field = applyType({ id: "f1", label: "Rate", type: "text", required: false }, GRID_TYPE);
@@ -52,24 +58,63 @@ test("a grid round-trips through the builder without changing its stored shape",
   assert.equal(field.type, "select", "the stored type stays inside the existing schema enum");
   assert.equal(builderTypeOf(field), GRID_TYPE, "the builder reads it back as a grid");
   assert.equal(isGridField(field), true);
-  assert.equal(field.rows.length, 2, "two blank statements to start from");
-  assert.equal(field.options.length, 2, "two blank choices to start from");
+  assert.equal(gridRows(field).length, 2, "two blank statements to start from");
+  assert.equal(gridColumns(field).length, 2, "two blank choices to start from");
 
-  // Same field after a save + reload: still a grid, still the same shape.
+  // Same field after a save + reload: still a grid, still the same content.
   const reloaded = JSON.parse(JSON.stringify(field));
   assert.equal(builderTypeOf(reloaded), GRID_TYPE);
-  assert.deepEqual(reloaded.rows, field.rows);
-  assert.deepEqual(reloaded.options, field.options);
+  assert.deepEqual(readGrid(reloaded), readGrid(field));
+});
+
+test("the grid lives inside the declared options array, not an extra key", () => {
+  assert.equal(Array.isArray(gridField.options), true);
+  assert.equal(gridField.options.length, 1, "one declared option entry carries the grid");
+  assert.equal(gridField.options[0].startsWith(GRID_PREFIX), true);
+  assert.deepEqual(readGrid(gridField), { rows: ["Cut", "Build"], columns: ["Good", "Needs work"] });
+  assert.equal(gridField.rows, undefined, "no undeclared rows key is ever written");
+
+  // Exact round trip through the stored string, including awkward characters.
+  const awkward = { rows: ['Cut "A"', "Build, 2"], columns: ["Yes / No", ""] };
+  const encoded = writeGrid({ id: "f2", label: "Awkward", type: "select", required: false }, awkward);
+  assert.deepEqual(readGrid(JSON.parse(JSON.stringify(encoded))), awkward);
+  assert.deepEqual(readGrid({ type: "select", options: [encodeGrid(["a"], ["b"])] }), {
+    rows: ["a"],
+    columns: ["b"],
+  });
+
+  // A plain dropdown is never mistaken for a grid.
+  assert.equal(readGrid(legacySelect), null);
+  assert.equal(readGrid({ type: "select", options: ["grid::not json"] }), null);
+  assert.equal(readGrid({ type: "text", options: [encodeGrid(["a"], ["b"])] }), null);
+});
+
+test("a saved field only ever uses the keys the entity declares", () => {
+  const candidates = [
+    ...["text", "textarea", "number", "email", "date", "select", "checkbox", GRID_TYPE].map((type) =>
+      newField(type)
+    ),
+    applyType(legacySelect, GRID_TYPE),
+    applyType(gridField, "select"),
+    applyType(gridField, "textarea"),
+    duplicateField(gridField),
+    writeGrid(gridField, { rows: ["Spray"], columns: ["Good", "Bad"] }),
+  ];
+  candidates.forEach((field) => {
+    Object.keys(field).forEach((key) =>
+      assert.ok(DECLARED_KEYS.includes(key), `${key} is not declared by the Form schema`)
+    );
+  });
 });
 
 test("switching a legacy dropdown to a grid keeps its options, and back keeps them too", () => {
   const asGrid = applyType(legacySelect, GRID_TYPE);
-  assert.deepEqual(asGrid.options, ["Cut", "Build"], "existing options become the grid columns");
+  assert.deepEqual(gridColumns(asGrid), ["Cut", "Build"], "existing options become the grid columns");
   assert.equal(builderTypeOf(asGrid), GRID_TYPE);
 
   const backToDropdown = applyType(asGrid, "select");
   assert.deepEqual(backToDropdown.options, ["Cut", "Build"]);
-  assert.deepEqual(backToDropdown.rows, [], "a dropdown is not a grid");
+  assert.equal(isGridField(backToDropdown), false, "a dropdown is not a grid");
   assert.equal(builderTypeOf(backToDropdown), "select");
 });
 
@@ -101,7 +146,7 @@ test("a whole form survives a save/reload with legacy, grid and unknown fields i
   assert.equal(reloaded[0].type, "select");
   assert.deepEqual(reloaded[0].options, ["Cut", "Build"]);
   assert.equal(isGridField(reloaded[1]), true);
-  assert.deepEqual(reloaded[1].rows, ["Cut", "Build"]);
+  assert.deepEqual(gridRows(reloaded[1]), ["Cut", "Build"]);
   assert.equal(reloaded[2].type, "signature");
   assert.deepEqual(reloaded[2].meta, { version: 2 });
   assert.deepEqual(reloaded.map(builderTypeOf), ["select", "grid", "signature"]);
@@ -109,10 +154,9 @@ test("a whole form survives a save/reload with legacy, grid and unknown fields i
 
 test("duplicating a grid copies its statements and choices without sharing arrays", () => {
   const copy = duplicateField(gridField);
-  assert.deepEqual(copy.rows, gridField.rows);
-  assert.deepEqual(copy.options, gridField.options);
-  copy.rows.push("Spray");
-  assert.equal(gridField.rows.length, 2, "the original is untouched");
+  assert.deepEqual(readGrid(copy), readGrid(gridField));
+  copy.options.push("extra");
+  assert.equal(gridField.options.length, 1, "the original is untouched");
 });
 
 test("the builder reports real problems before it lets a form be saved", () => {
@@ -123,15 +167,15 @@ test("the builder reports real problems before it lets a form be saved", () => {
   assert.equal(untitled.length, 1);
   assert.match(untitled[0], /needs a title/);
 
-  const oneColumn = fieldIssues([{ ...gridField, options: ["Good"] }]);
+  const oneColumn = fieldIssues([writeGrid(gridField, { rows: ["Cut", "Build"], columns: ["Good"] })]);
   assert.ok(oneColumn.some((issue) => /two choices/.test(issue)));
 
   // Blank statements still describe a grid, so the builder asks for real ones.
-  const noRows = fieldIssues([{ ...gridField, rows: ["", ""] }]);
+  const noRows = fieldIssues([writeGrid(gridField, { rows: ["", ""], columns: ["Good", "Bad"] })]);
   assert.ok(noRows.some((issue) => /at least one row/.test(issue)));
 
-  // With no statements left at all it is simply a dropdown again, and valid.
-  assert.deepEqual(fieldIssues([{ ...gridField, rows: [] }]), []);
+  const emptyGrid = fieldIssues([writeGrid(gridField, { rows: [], columns: ["Good", "Bad"] })]);
+  assert.ok(emptyGrid.some((issue) => /at least one row/.test(issue)));
 
   const emptyDropdown = fieldIssues([{ ...legacySelect, options: [] }]);
   assert.ok(emptyDropdown.some((issue) => /at least one option/.test(issue)));
@@ -172,5 +216,6 @@ test("a new question starts from the type the builder picked", () => {
 
   const text = newField("text");
   assert.equal(text.type, "text");
-  assert.equal(text.rows, undefined, "plain questions carry no grid data");
+  assert.equal(text.options, undefined, "plain questions carry no grid data");
+  assert.equal(text.rows, undefined);
 });

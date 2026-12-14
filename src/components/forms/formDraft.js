@@ -1,12 +1,19 @@
 // Google-Forms-style helpers for the app's configurable Forms (src/pages/Forms.jsx).
 //
-// Stored fields keep their existing shape — { id, label, type, required, options } —
-// so no entity schema change and no data migration is needed. A multiple-choice
-// grid is stored as a single-choice field that also carries `rows`: one statement
-// per row, with the shared `options` list as its columns. Anything a field already
-// carries that this module does not know about is passed through untouched.
+// The Form entity stores a field as { id, label, type, required, options }, and the
+// platform stores ONLY the properties an entity schema declares (create / update
+// entity record docs). A grid therefore cannot carry an extra `rows` key: it would
+// be dropped on save. Instead the whole grid is stored losslessly inside the one
+// declared array of strings, as a single prefixed JSON entry:
+//
+//   options: ['grid::{"rows":["Cut","Build"],"columns":["Good","Needs work"]}']
+//
+// A plain dropdown keeps its plain string options exactly as before, so every
+// existing definition still reads the same. Anything a field already carries that
+// this module does not know about is passed through untouched.
 
 export const GRID_TYPE = "grid";
+export const GRID_PREFIX = "grid::";
 
 export const BASE_TYPES = [
   { value: "text", label: "Short answer" },
@@ -20,9 +27,41 @@ export const BASE_TYPES = [
 
 export const BUILDER_TYPES = [...BASE_TYPES, { value: GRID_TYPE, label: "Multiple choice grid" }];
 
-/** A grid is a single-choice field that also carries its statements. */
-export const isGridField = (field) =>
-  field?.type === "select" && Array.isArray(field?.rows) && field.rows.length > 0;
+/** The grid stored inside one field, or null when the field is not a grid. */
+export function readGrid(field) {
+  if (field?.type !== "select") return null;
+  const options = Array.isArray(field.options) ? field.options : [];
+  if (options.length !== 1 || typeof options[0] !== "string" || !options[0].startsWith(GRID_PREFIX)) {
+    return null;
+  }
+  try {
+    const stored = JSON.parse(options[0].slice(GRID_PREFIX.length));
+    if (!Array.isArray(stored?.rows) || !Array.isArray(stored?.columns)) return null;
+    return {
+      rows: stored.rows.map((row) => String(row ?? "")),
+      columns: stored.columns.map((column) => String(column ?? "")),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The single declared option value that carries a whole grid. */
+export const encodeGrid = (rows, columns) =>
+  GRID_PREFIX + JSON.stringify({ rows: [...rows], columns: [...columns] });
+
+/** Write a grid into a field without touching anything else the field stores. */
+export const writeGrid = (field, { rows, columns }) => ({
+  ...field,
+  type: "select",
+  options: [encodeGrid(rows, columns)],
+});
+
+export const isGridField = (field) => readGrid(field) !== null;
+
+export const gridRows = (field) => readGrid(field)?.rows ?? [];
+
+export const gridColumns = (field) => readGrid(field)?.columns ?? [];
 
 /** The type the builder shows for a stored field. */
 export const builderTypeOf = (field) => (isGridField(field) ? GRID_TYPE : field?.type || "text");
@@ -38,30 +77,35 @@ export function typeOptionsFor(field) {
 let sequence = 0;
 export const newFieldId = () => `fld-${Date.now().toString(36)}-${(sequence += 1)}`;
 
-export const newField = (builderType = "text") => ({
-  id: newFieldId(),
-  label: "",
-  type: builderType === GRID_TYPE ? "select" : builderType,
-  required: false,
-  ...(builderType === GRID_TYPE || builderType === "select" ? { options: [] } : {}),
-  ...(builderType === GRID_TYPE ? { rows: ["", ""] } : {}),
-});
+export function newField(builderType = "text") {
+  const field = {
+    id: newFieldId(),
+    label: "",
+    type: builderType === GRID_TYPE ? "select" : builderType,
+    required: false,
+  };
+  if (builderType === GRID_TYPE) return writeGrid(field, { rows: ["", ""], columns: ["", ""] });
+  if (builderType === "select") return { ...field, options: [] };
+  return field;
+}
 
 /** Change the answer type without dropping anything else the field stores. */
 export function applyType(field, builderType) {
+  const grid = readGrid(field);
+  const plainOptions = !grid && Array.isArray(field.options) ? [...field.options] : [];
   const next = { ...field };
+  delete next.rows;
+
   if (builderType === GRID_TYPE) {
-    next.type = "select";
-    next.rows = Array.isArray(field.rows) && field.rows.length ? [...field.rows] : ["", ""];
-    next.options = Array.isArray(field.options) ? [...field.options] : ["", ""];
-  } else if (builderType === "select") {
-    next.type = "select";
-    next.options = Array.isArray(field.options) ? [...field.options] : [];
-    next.rows = [];
-  } else {
-    next.type = builderType;
+    return writeGrid(next, {
+      rows: grid ? grid.rows : ["", ""],
+      columns: grid ? grid.columns : plainOptions.length ? plainOptions : ["", ""],
+    });
   }
-  return next;
+  if (builderType === "select") {
+    return { ...next, type: "select", options: grid ? grid.columns : plainOptions };
+  }
+  return { ...next, type: builderType, ...(grid ? { options: grid.columns } : {}) };
 }
 
 export const duplicateField = (field) => ({
@@ -69,7 +113,6 @@ export const duplicateField = (field) => ({
   id: newFieldId(),
   label: field.label ? `${field.label} (copy)` : "",
   ...(Array.isArray(field.options) ? { options: [...field.options] } : {}),
-  ...(Array.isArray(field.rows) ? { rows: [...field.rows] } : {}),
 });
 
 export const blankCount = (list) =>
@@ -81,9 +124,9 @@ export function fieldIssues(fields = []) {
   fields.forEach((field, index) => {
     const name = `Question ${index + 1}`;
     if (!String(field.label || "").trim()) issues.push(`${name} needs a title.`);
-    if (builderTypeOf(field) === GRID_TYPE) {
-      if (!blankCount(field.rows)) issues.push(`${name} needs at least one row.`);
-      if (blankCount(field.options) < 2) issues.push(`${name} needs at least two choices.`);
+    if (isGridField(field)) {
+      if (!blankCount(gridRows(field))) issues.push(`${name} needs at least one row.`);
+      if (blankCount(gridColumns(field)) < 2) issues.push(`${name} needs at least two choices.`);
     } else if (field.type === "select" && !blankCount(field.options)) {
       issues.push(`${name} needs at least one option.`);
     }
@@ -93,9 +136,9 @@ export function fieldIssues(fields = []) {
 
 /** Whether one answer counts as given (a grid needs a choice on every row). */
 export function isAnswered(field, value) {
-  if (builderTypeOf(field) === GRID_TYPE) {
+  if (isGridField(field)) {
     const picked = value && typeof value === "object" ? value : {};
-    const rows = (Array.isArray(field.rows) ? field.rows : []).filter((row) => String(row || "").trim());
+    const rows = gridRows(field).filter((row) => String(row || "").trim());
     return rows.every((row) => String(picked[row] || "").trim() !== "");
   }
   if (field.type === "checkbox") return value === true;
@@ -105,9 +148,9 @@ export function isAnswered(field, value) {
 /** Readable answer for the responses table and any read-only surface. */
 export function formatAnswer(field, value) {
   if (value === undefined || value === null || value === "") return "—";
-  if (builderTypeOf(field) === GRID_TYPE) {
+  if (isGridField(field)) {
     const picked = value && typeof value === "object" ? value : {};
-    const rows = (Array.isArray(field.rows) ? field.rows : []).filter((row) => String(row || "").trim());
+    const rows = gridRows(field).filter((row) => String(row || "").trim());
     return rows.map((row) => `${row}: ${picked[row] || "—"}`).join(" · ");
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";

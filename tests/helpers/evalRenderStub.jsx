@@ -1,8 +1,12 @@
 // Stand-in for the app's SDK client, used only by the evaluation render check.
 // Nothing here touches the network or any live record: every call is recorded.
 import { templateSnapshot } from "../../base44/shared/evaluationTemplate.js";
+import { encodeGrid } from "../../src/components/forms/formDraft.js";
 
 export const calls = [];
+
+// Entity mutations only — a list during render is normal, a write never is.
+export const entityWrites = [];
 
 export const stubTemplate = templateSnapshot("2026");
 
@@ -50,8 +54,8 @@ export const stubGenericForm = {
       label: "Rate the areas",
       type: "select",
       required: true,
-      options: ["Good", "Needs work"],
-      rows: ["Cut", "Build"],
+      // A grid is stored inside the declared options array, exactly as the editor writes it.
+      options: [encodeGrid(["Cut", "Build"], ["Good", "Needs work"])],
     },
     {
       id: "f-unknown",
@@ -86,6 +90,36 @@ export const stubOldResponse = {
   },
 };
 
+// Fake questions for the Admin > Evaluation designer, one per category, one inactive.
+export const stubReviewQuestions = [
+  {
+    id: "rq-1",
+    question_text: "How is the quality of your work?",
+    question_type: "Rating 1-5",
+    category: "Performance",
+    is_active: true,
+  },
+  {
+    id: "rq-2",
+    question_text: "How clearly do you communicate?",
+    question_type: "Rating 1-10",
+    category: "Communication",
+    is_active: true,
+  },
+  {
+    id: "rq-3",
+    question_text: "Do you arrive on time?",
+    question_type: "Yes/No",
+    category: "Reliability",
+    is_active: false,
+  },
+];
+
+const recordWrite = (action, payload) => {
+  entityWrites.push({ action, payload });
+  return { id: payload?.id || "rq-new", ...payload };
+};
+
 export const base44 = {
   auth: {
     me: async () => ({ id: "u-admin", email: "admin@example.com", full_name: "Admin", role: "admin" }),
@@ -94,6 +128,12 @@ export const base44 = {
     Employee: { list: async () => [stubActiveEmployee, stubArchivedEmployee] },
     Form: { list: async () => stubForms },
     Notification: { update: async () => ({}) },
+    ReviewQuestion: {
+      list: async () => stubReviewQuestions,
+      create: async (payload) => recordWrite("create", payload),
+      update: async (id, payload) => recordWrite("update", { ...payload, id }),
+      delete: async (id) => recordWrite("delete", { id }),
+    },
   },
   functions: {
     invoke: async (name, payload = {}) => {

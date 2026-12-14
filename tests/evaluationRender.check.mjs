@@ -175,6 +175,49 @@ const gp = result.genericPreview;
 check("preview has no submit button", !text(gp).includes("Submit form"));
 check("preview inputs are disabled", (gp.match(/disabled=""/g) || []).length >= 4);
 
+// ---- Admin > Evaluation question designer (ReviewQuestion) ----
+const rd = result.reviewDesigner;
+check(
+  "review designer renders one card per stored question",
+  (rd.match(/aria-label="Edit question: /g) || []).length === 3,
+  `${(rd.match(/aria-label="Edit question: /g) || []).length} cards`
+);
+check(
+  "review designer groups questions by their stored category",
+  ["Performance", "Communication", "Reliability"].every((category) => text(rd).includes(category))
+);
+check(
+  "review designer shows the stored type and the inactive state",
+  text(rd).includes("Rating 1-10") && text(rd).includes("Inactive")
+);
+check(
+  "review designer keeps delete per question",
+  (rd.match(/aria-label="Delete question: /g) || []).length === 3
+);
+check("review designer offers adding a question", text(rd).includes("Add question"));
+
+const rc = result.reviewCardEdit;
+check(
+  "edit card edits the question text inline",
+  rc.includes('id="review-q-rq-1-text"') && rc.includes("How is the quality of your work?")
+);
+check(
+  "edit card offers the type and category pickers",
+  rc.includes('aria-label="Question type"') && rc.includes('aria-label="Category"')
+);
+check("edit card can mark a question inactive", rc.includes('role="switch"'));
+check("edit card can save or cancel", text(rc).includes("Save") && text(rc).includes("Cancel"));
+check("edit card sends no write while rendering", result.entityWrites === 0, `${result.entityWrites} writes`);
+
+const rn = result.reviewCardNew;
+check("a new card starts empty", rn.includes('id="review-q-new-text"'));
+check("a new card cannot save an empty question", (rn.match(/disabled=""/g) || []).length >= 1);
+check(
+  "multiple choice explains it stores no choices",
+  text(result.reviewCardMulti).includes("stores no answer choices")
+);
+check("an inactive question is marked on its card", text(result.reviewCardInactive).includes("Inactive"));
+
 // ---- history keeps its own snapshot ----
 check("old snapshot shows its own rows", text(result.oldAnswers).includes("Legacy Row"));
 check("old snapshot shows its stored answer", text(result.oldAnswers).includes("Poor"));
