@@ -1,0 +1,95 @@
+{
+  "name": "PickupRoomAttachment",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Reference to Project ID"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name for reference"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room this photo or note belongs to"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "photo",
+        "note"
+      ],
+      "enumColors": [
+        "blue",
+        "amber"
+      ],
+      "default": "photo",
+      "description": "photo = a marked-up image of the room, note = a written note with an optional image"
+    },
+    "note": {
+      "type": "string",
+      "description": "Note text (used by notes, and as an optional caption on a photo)"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Current image URL (flattened annotated image once marks are saved)"
+    },
+    "original_image_url": {
+      "type": "string",
+      "description": "URL of the original un-annotated image, so it can be re-marked without doubling up the drawing"
+    },
+    "image_name": {
+      "type": "string",
+      "description": "Original file name"
+    },
+    "annotations": {
+      "type": "string",
+      "default": "[]",
+      "description": "JSON string of the pen/text marks drawn on the image"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Name of the person who added it"
+    },
+    "author_email": {
+      "type": "string",
+      "description": "Email of the person who added it"
+    }
+  },
+  "required": [
+    "project_id",
+    "room_name",
+    "kind"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

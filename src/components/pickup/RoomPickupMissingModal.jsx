@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import PickupItemForm from "./PickupItemForm";
+import RoomPhotosNotes from "./RoomPhotosNotes";
 import { computeTotalPoints } from "@/lib/cardPoints";
 
 // Unified stage vocabulary for the combined Pickup + Missing list.
@@ -68,6 +69,7 @@ export default function RoomPickupMissingModal({ project, roomName }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [tab, setTab] = useState("items");
 
   const { data: pickupItems = [] } = useQuery({
     queryKey: ["pickupItems"],
@@ -156,12 +158,40 @@ export default function RoomPickupMissingModal({ project, roomName }) {
                   {openCount} open pickup/missing item{openCount !== 1 ? "s" : ""}
                 </p>
               </div>
-              <Button size="sm" className="bg-amber-600 hover:bg-amber-700 gap-2" onClick={() => setShowForm(true)}>
-                <Plus className="w-4 h-4" /> Add Item
-              </Button>
+              {tab === "items" && (
+                <Button size="sm" className="bg-amber-600 hover:bg-amber-700 gap-2" onClick={() => setShowForm(true)}>
+                  <Plus className="w-4 h-4" /> Add Item
+                </Button>
+              )}
             </div>
           </DialogHeader>
 
+          <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit flex-shrink-0">
+            <button
+              onClick={() => setTab("items")}
+              className={cn(
+                "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+                tab === "items" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+              )}
+            >
+              Items ({unified.length})
+            </button>
+            <button
+              onClick={() => setTab("photos")}
+              className={cn(
+                "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+                tab === "photos" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+              )}
+            >
+              Photos &amp; Notes
+            </button>
+          </div>
+
+          {tab === "photos" ? (
+            <div className="flex-1 overflow-y-auto">
+              <RoomPhotosNotes project={project} roomName={roomName} />
+            </div>
+          ) : (
           <div className="flex-1 overflow-y-auto">
             {unified.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-slate-400">
@@ -236,6 +266,7 @@ export default function RoomPickupMissingModal({ project, roomName }) {
               </div>
             )}
           </div>
+          )}
         </DialogContent>
       </Dialog>
 
