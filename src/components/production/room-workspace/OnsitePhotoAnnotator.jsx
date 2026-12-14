@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Loader2, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Link2, Loader2, PenLine, Square, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
+import OnsitePhotoLinkCardDialog from "./OnsitePhotoLinkCardDialog";
 import { arrowHead, isMeaningfulMark, toNormalized, toPixels } from "@/lib/onsiteAnnotation";
 
 const TOOLS = [
   { key: "pen", label: "Pen", Icon: PenLine },
   { key: "arrow", label: "Arrow", Icon: ArrowUpRight },
   { key: "box", label: "Box", Icon: Square },
+  { key: "link", label: "Link Card", Icon: Link2 },
 ];
 
 // High-contrast ink that reads on a bright kitchen and on a dark garage alike,
 // with a soft dark halo so it stays visible over white cabinets.
 const INK = "#f43f5e";
+// A marked area that points at a card is drawn in blue, so it never reads as a
+// plain markup box.
+const LINK_INK = "#38bdf8";
 const INK_WIDTH = 4;
 
 function paintMark(ctx, mark, width, height) {
@@ -22,9 +27,10 @@ function paintMark(ctx, mark, width, height) {
   const start = points[0];
   const end = points[points.length - 1];
 
+  const ink = mark.target ? LINK_INK : INK;
   ctx.save();
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
   ctx.lineWidth = INK_WIDTH;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -36,13 +42,20 @@ function paintMark(ctx, mark, width, height) {
     ctx.moveTo(start.x, start.y);
     for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
     ctx.stroke();
-  } else if (mark.tool === "box") {
-    ctx.strokeRect(
-      Math.min(start.x, end.x),
-      Math.min(start.y, end.y),
-      Math.abs(end.x - start.x),
-      Math.abs(end.y - start.y)
-    );
+  } else if (mark.tool === "box" || mark.tool === "link") {
+    const width_ = Math.abs(end.x - start.x);
+    const height_ = Math.abs(end.y - start.y);
+    // A tap is stored as two identical corners: draw it as a pin, not a box.
+    if (width_ < 1.5 && height_ < 1.5) {
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(Math.min(start.x, end.x), Math.min(start.y, end.y), width_, height_);
+    }
   } else {
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
@@ -73,7 +86,15 @@ function paintMark(ctx, mark, width, height) {
  * file is never altered: only the overlay is stored, with the revision it was
  * loaded at, so a stale save is refused instead of overwriting newer markup.
  */
-export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite photo", onExit, onSaved }) {
+export default function OnsitePhotoAnnotator({
+  photoId,
+  url,
+  label = "Onsite photo",
+  projectName = "",
+  roomName = "",
+  onExit,
+  onSaved,
+}) {
   const imgRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
@@ -83,6 +104,8 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  // A marked area waiting for its card: nothing is written until it is confirmed.
+  const [pendingLink, setPendingLink] = useState(null);
   // Saved markup is loaded once, so drawing in progress is never reset under the
   // hand by a background refetch.
   const loadedRef = useRef(false);
@@ -207,7 +230,16 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
     }
     const finished = draftRef.current;
     setDraftMark(null);
-    if (finished && isMeaningfulMark(finished)) {
+    if (!finished) return;
+    // The link tool only marks an area: the card is chosen next, and the marks are
+    // written only when that choice is confirmed.
+    if (finished.tool === "link") {
+      setDraftMark(finished);
+      setNotice("");
+      setPendingLink(finished);
+      return;
+    }
+    if (isMeaningfulMark(finished)) {
       setMarks((list) => [...list, finished]);
     }
   };
@@ -317,11 +349,45 @@ export default function OnsitePhotoAnnotator({ photoId, url, label = "Onsite pho
         />
       </div>
 
+      {tool === "link" && !pendingLink && (
+        <p className="px-3 pb-1 text-[11px] font-semibold text-sky-300 flex-shrink-0">
+          Tap a spot for a pin, or drag an area, then choose the card.
+        </p>
+      )}
+
       {notice && (
         <p className="px-3 pb-2 text-[11px] font-semibold text-red-300 flex-shrink-0" role="status">
           {notice}
         </p>
       )}
+
+      <OnsitePhotoLinkCardDialog
+        open={!!pendingLink}
+        onClose={() => {
+          setPendingLink(null);
+          setDraftMark(null);
+        }}
+        photoId={photoId}
+        points={pendingLink?.points || null}
+        onOverlaySaved={(saved) => {
+          // A spot saved from the dialog is now part of this photo's markup, so the
+          // editor's own copy follows it and a later save cannot drop it.
+          if (Array.isArray(saved?.overlay)) setMarks(saved.overlay);
+          if (Number.isFinite(saved?.rev)) setRev(saved.rev);
+        }}
+        overlay={marks}
+        rev={rev}
+        projectName={projectName}
+        roomName={roomName}
+        photoName={label}
+        onLinked={(saved) => {
+          if (Array.isArray(saved?.overlay)) setMarks(saved.overlay);
+          if (Number.isFinite(saved?.rev)) setRev(saved.rev);
+          setPendingLink(null);
+          setDraftMark(null);
+          onSaved?.();
+        }}
+      />
     </div>
   );
 }

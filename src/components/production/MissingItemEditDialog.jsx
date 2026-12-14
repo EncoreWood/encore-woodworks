@@ -16,7 +16,7 @@ const LABEL = "text-[10px] font-bold uppercase tracking-wide text-slate-400";
  * Saves only this record's own fields — never its card link, identifiers or the
  * linked production card's stage.
  */
-export default function MissingItemEditDialog({ item, open, onClose, onSave, saving }) {
+export default function MissingItemEditDialog({ item, open, onClose, onSave, saving, contentClassName = "" }) {
   const breakdown = getSizeBreakdown(item);
   const [form, setForm] = useState(null);
   const [errors, setErrors] = useState({});
@@ -65,7 +65,7 @@ export default function MissingItemEditDialog({ item, open, onClose, onSave, sav
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       {/* Column layout with a capped height: the fields scroll and the footer
           (Cancel / Save) stays on screen at every orientation. */}
-      <DialogContent className="flex max-w-lg flex-col overflow-hidden">
+      <DialogContent className={`flex max-w-lg flex-col overflow-hidden ${contentClassName}`}>
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Edit missing item</DialogTitle>
           <p className="mt-1 text-xs text-slate-500">

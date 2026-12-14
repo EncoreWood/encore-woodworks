@@ -53,6 +53,7 @@ export default function ProductionItemForm({
   // "create" | "edit". Omitted = derived: a card with an id is an edit, anything
   // else (including a prefilled optimizer draft) is a new card.
   mode,
+  contentClassName = "",
 }) {
   const [formData, setFormData] = useState(initialFormState);
   // Most recent explicit point edit, shown under the PTS field
@@ -287,7 +288,7 @@ export default function ProductionItemForm({
         onAttach={(file) => updateForm((prev) => ({ ...prev, files: [...(prev.files || []), file] }))}
       />
       <Dialog open={open && !showSketch} onOpenChange={(v) => { if (!showSketch) onOpenChange(v); }}>
-      <DialogContent className="max-w-md flex flex-col max-h-[90vh]">
+      <DialogContent className={`max-w-md flex flex-col max-h-[90vh] ${contentClassName}`}>
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="text-base font-semibold text-slate-900">
             {isEditMode ? "Edit Production Item" : "Add Production Item"}

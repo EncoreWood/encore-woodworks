@@ -89,6 +89,34 @@
                 }
               }
             }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pickup",
+                  "production"
+                ],
+                "enumColors": [
+                  "blue",
+                  "purple"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "description": "Optional typed reference to one existing card. Only its kind and record id are stored."
           }
         }
       }

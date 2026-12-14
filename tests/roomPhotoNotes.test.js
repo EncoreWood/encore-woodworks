@@ -70,6 +70,7 @@ test("the public shape carries the entry only, never the photo's private data", 
     "kind",
     "notes",
     "photo_id",
+    "spot_id",
     "text",
   ]);
   assert.equal("file_uri" in published, false);

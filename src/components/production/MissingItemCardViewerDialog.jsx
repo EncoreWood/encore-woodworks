@@ -13,7 +13,7 @@ const STAGE_BADGES = {
   missing: "bg-orange-100 text-orange-800 border-orange-200",
 };
 
-export default function MissingItemCardViewerDialog({ cardId, onClose }) {
+export default function MissingItemCardViewerDialog({ cardId, onClose, contentClassName = "" }) {
   const { data: card, isLoading } = useQuery({
     queryKey: ["productionItem", cardId],
     queryFn: () => base44.entities.ProductionItem.get(cardId),
@@ -25,7 +25,7 @@ export default function MissingItemCardViewerDialog({ cardId, onClose }) {
 
   return (
     <Dialog open={!!cardId} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`max-w-lg ${contentClassName}`}>
         <DialogHeader>
           <DialogTitle>Production Card</DialogTitle>
         </DialogHeader>

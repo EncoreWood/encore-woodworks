@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
  * It renders in a portal above the room workspace and above dialogs, so no
  * scroll container or modal edge can clip it.
  */
-export default function MissingItemStatusSelect({ item, canEdit, busy, onSelect, className }) {
+export default function MissingItemStatusSelect({ item, canEdit, busy, onSelect, className, contentClassName }) {
   const label = item.statusMapped ? item.statusLabel : "Status not mapped";
 
   const chip = (
@@ -60,7 +60,12 @@ export default function MissingItemStatusSelect({ item, canEdit, busy, onSelect,
           {chip}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} collisionPadding={8} className="w-60">
+      <DropdownMenuContent
+        align="start"
+        sideOffset={6}
+        collisionPadding={8}
+        className={cn("w-60", contentClassName)}
+      >
         <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
           Change status
         </DropdownMenuLabel>

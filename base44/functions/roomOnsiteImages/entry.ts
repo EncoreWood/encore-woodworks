@@ -18,13 +18,18 @@ import {
   assignableStaff,
   countAnnotations,
   mayRemoveAnnotation,
+  linkAccessProblem,
+  lostTargets,
   normalizeOverlay,
   overlayProblem,
+  overlayTargets,
   publicAnnotation,
   sortAnnotations,
   staffDirectory,
+  targetKey,
   taskNotesProblem,
 } from "../../shared/roomPhotoNotes.js";
+import { spotKeyProblem } from "../../shared/roomPhotoNotes.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
 // this function: the caller is checked against the app's own staff roster and
@@ -41,6 +46,8 @@ const ACTIONS = [
   "photo_notes",
   "photo_overlay",
   "save_photo_overlay",
+  "production_card_options",
+  "create_pickup_from_photo",
   "add_photo_note",
   "add_photo_task",
   "toggle_photo_task",
@@ -128,6 +135,112 @@ export default async function (req) {
       if (roomError) return { error: "Photo not found", status: 404 };
       return { photo };
     };
+
+    // ---- Card links on photo markup ---------------------------------------
+    // A hotspot may point at one real record. The link is stored on the photo as
+    // a typed id only, so every title, status and file it shows is read live from
+    // that record — and a record that moves or disappears simply reads as gone.
+    // Nothing here grants a permission: the caller still has to be staff, and the
+    // target still has to belong to the photo's own project and room.
+
+    const MAX_RESOLVED_LINKS = 60;
+
+    const pickupById = async (id) => {
+      const clean = text(id, 80);
+      if (!clean) return null;
+      return entities.PickupItem.get(clean).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    };
+    const cardById = async (id) => {
+      const clean = text(id, 80);
+      if (!clean) return null;
+      return entities.ProductionItem.get(clean).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    };
+    // A production card that is worth linking: a real card of this room, not one
+    // that has been merged away and not a missing-items holder.
+    const linkableCard = (card) =>
+      !!card && !card.is_merged && card.stage !== "missing";
+
+    const targetRecord = async (target) =>
+      target.kind === "pickup" ? pickupById(target.id) : cardById(target.id);
+
+    /** Why this link may not be saved, or null. Never trusts the browser's job/room. */
+    const newTargetProblem = async (target, photo) => {
+      const record = await targetRecord(target);
+      return linkAccessProblem({
+        kind: target.kind,
+        record,
+        projectId: photo.project_id,
+        roomName: photo.room_name,
+      });
+    };
+
+    /**
+     * The live title, type and status for every link on a photo's markup. Only
+     * these three readable values leave the server; a link whose record has been
+     * deleted, moved to another room or merged reads as `exists: false` and is
+     * rendered neutrally — the markup itself is never rewritten.
+     */
+    const resolveLinks = async (photo, overlay) => {
+      const targets = overlayTargets(overlay).slice(0, MAX_RESOLVED_LINKS);
+      if (!targets.length) return [];
+      const pickupIds = [...new Set(targets.filter((t) => t.kind === "pickup").map((t) => t.id))];
+      const cardIds = [...new Set(targets.filter((t) => t.kind === "production").map((t) => t.id))];
+      const [pickups, cards] = await Promise.all([
+        pickupIds.length
+          ? entities.PickupItem.filter({ id: { $in: pickupIds } }, { limit: 100 })
+          : { items: [] },
+        cardIds.length
+          ? entities.ProductionItem.filter({ id: { $in: cardIds } }, { limit: 100 })
+          : { items: [] },
+      ]);
+      const rows = new Map();
+      for (const row of pickups?.items || []) {
+        rows.set(`pickup:${row.id}`, {
+          record: row,
+          title: row.title || "",
+          type: row.type || "",
+          status: row.stage || row.status || "",
+        });
+      }
+      for (const row of cards?.items || []) {
+        rows.set(`production:${row.id}`, {
+          record: row,
+          title: row.name || "",
+          type: row.type || "",
+          status: row.stage || "",
+        });
+      }
+      return targets.map((target) => {
+        const entry = rows.get(targetKey(target));
+        // Readable only while the record is still this room's own card.
+        const usable =
+          !!entry &&
+          (entry.record.project_id || "") === (photo.project_id || "") &&
+          normalizeRoom(entry.record.room_name) === normalizeRoom(photo.room_name) &&
+          (target.kind !== "production" || linkableCard(entry.record));
+        return {
+          index: target.index,
+          kind: target.kind,
+          id: target.id,
+          exists: usable,
+          title: usable ? entry.title : "",
+          type: usable ? entry.type : "",
+          status: usable ? entry.status : "",
+        };
+      });
+    };
+
+    const publicPickup = (row) => ({
+      id: row.id,
+      title: row.title || "",
+      type: row.type || "",
+      priority: row.priority || "",
+      stage: row.stage || row.status || "",
+      status: row.status || "",
+      room_name: row.room_name || "",
+      project_name: row.project_name || "",
+      notes: row.notes || "",
+    });
 
     if (action === "list") {
       const project = await projectById(body.project_id);
@@ -335,11 +448,15 @@ export default async function (req) {
       const found = await annotationPhoto(body);
       if (found.error) return Response.json({ error: found.error }, { status: found.status });
 
+      const overlay = Array.isArray(found.photo.overlay) ? found.photo.overlay : [];
       return Response.json({
         allowed: true,
         photo_id: found.photo.id,
-        overlay: Array.isArray(found.photo.overlay) ? found.photo.overlay : [],
+        overlay,
         rev: Number(found.photo.overlay_rev) || 0,
+        // Live title/type/status for the card each hotspot points at, resolved
+        // from the records themselves in the same read as the markup.
+        links: await resolveLinks(found.photo, overlay),
       });
     }
 
@@ -362,17 +479,139 @@ export default async function (req) {
       }
 
       const overlay = normalizeOverlay(body.overlay);
+
+      // A link that is NEW in this save must point at a real card of this photo's
+      // own project and room. Links already stored are left alone, so a card that
+      // was later deleted or moved never blocks saving the rest of the markup.
+      const stored = Array.isArray(found.photo.overlay) ? found.photo.overlay : [];
+      const known = new Set(overlayTargets(stored).map((target) => targetKey(target)));
+      for (const target of overlayTargets(overlay)) {
+        if (known.has(targetKey(target))) continue;
+        const problem = await newTargetProblem(target, found.photo);
+        if (problem) return Response.json({ error: problem }, { status: 400 });
+      }
+
       // Only the markup fields are written: the private file reference, the links
       // and every other field on the photo stay exactly as they were.
-      const updated = await entities.RoomOnsiteImage.update(found.photo.id, {
+      await entities.RoomOnsiteImage.update(found.photo.id, {
         overlay,
         overlay_rev: current + 1,
       });
+      // A write response may echo the request even when storage strips a field.
+      // Only a separate read can confirm what a later reopen will actually see.
+      const persisted = await photoById(found.photo.id);
+      const saved = Array.isArray(persisted?.overlay) ? persisted.overlay : [];
+      const savedRev = Number(persisted?.overlay_rev) || 0;
+
+      // Prove the links actually persisted before telling anyone they did. If the
+      // stored record cannot carry a link, say so plainly instead of reporting a
+      // hotspot that would read as missing on the next open.
+      const lost = lostTargets(overlay, saved);
+      const markupChanged = overlayProblem(saved) ||
+        JSON.stringify(normalizeOverlay(saved)) !== JSON.stringify(overlay);
+      if (!persisted || savedRev !== current + 1 || lost.length || markupChanged) {
+        return Response.json(
+          {
+            error:
+              "The photo save could not be verified. Your draft is still open; retry the link to check the saved photo before writing again.",
+            overlay: saved,
+            rev: savedRev,
+            storage: "unsupported",
+          },
+          { status: 409 }
+        );
+      }
+
       return Response.json({
         allowed: true,
-        overlay: Array.isArray(updated?.overlay) ? updated.overlay : overlay,
-        rev: current + 1,
+        overlay: saved,
+        rev: savedRev,
+        links: await resolveLinks(persisted, saved),
       });
+    }
+
+    // ---- The room's own production cards, to link a hotspot to ------------
+    // Read-only: this only offers what the board already shows for this photo's
+    // own job and room. Nothing is moved, edited or completed by linking.
+    if (action === "production_card_options") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const page = await entities.ProductionItem.filter(
+        { project_id: found.photo.project_id },
+        { sort: "-updated_date", limit: 300 }
+      );
+      const room = normalizeRoom(found.photo.room_name);
+      const search = text(body.search, 60).toLowerCase();
+      const cards = (page?.items || [])
+        .filter((card) => normalizeRoom(card.room_name) === room && linkableCard(card))
+        .filter((card) => !search || String(card.name || "").toLowerCase().includes(search))
+        .slice(0, 100)
+        .map((card) => ({
+          id: card.id,
+          name: card.name || "Untitled card",
+          stage: card.stage || "",
+          type: card.type || "",
+        }));
+      return Response.json({ allowed: true, cards });
+    }
+
+    // ---- A pickup item born from a marked area on a photo -----------------
+    // The official PickupItem record is created here, with the job and room taken
+    // from the photo itself — a browser can never name a different job. The photo
+    // hotspot is a separate, retryable write, so a failure after this point leaves
+    // a real pickup item and never a second one.
+    const PICKUP_TYPES = ["missing", "reorder", "task"];
+    const PICKUP_PRIORITIES = ["low", "medium", "high"];
+    const CREATE_DEDUPE_MS = 5 * 60 * 1000;
+    const ageMs = (value) => {
+      const at = Date.parse(String(value || ""));
+      return Number.isFinite(at) ? Date.now() - at : Infinity;
+    };
+
+    if (action === "create_pickup_from_photo") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+      const photo = found.photo;
+
+      const title = text(body.title, 200);
+      if (!title) {
+        return Response.json({ error: "Say what needs to be picked up first." }, { status: 400 });
+      }
+      const notes = text(body.notes, 2000);
+      const type = PICKUP_TYPES.includes(body.type) ? body.type : "missing";
+      const priority = PICKUP_PRIORITIES.includes(body.priority) ? body.priority : "medium";
+
+      // Idempotency without a new field: the same room and the same title within a
+      // few minutes is the same create arriving twice, so the item already made is
+      // returned instead of a duplicate.
+      const recent = await entities.PickupItem.filter(
+        { project_id: photo.project_id, room_name: photo.room_name },
+        { sort: "-created_date", limit: 25 }
+      );
+      const duplicate = (recent?.items || []).find(
+        (row) =>
+          !row.archived &&
+          String(row.title || "").trim() === title &&
+          ageMs(row.created_date) <= CREATE_DEDUPE_MS
+      );
+      if (duplicate) {
+        return Response.json({ allowed: true, pickup: publicPickup(duplicate), existing: true });
+      }
+
+      const created = await entities.PickupItem.create({
+        project_id: photo.project_id,
+        project_name: photo.project_name || "",
+        room_name: photo.room_name,
+        title,
+        type,
+        priority,
+        notes,
+        stage: "open",
+        status: "open",
+        source: "project",
+      });
+      return Response.json({ allowed: true, pickup: publicPickup(created) });
     }
 
     if (action === "add_photo_note" || action === "add_photo_task") {
@@ -382,6 +621,14 @@ export default async function (req) {
 
       const found = await annotationPhoto(body);
       if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      // A note or task may belong to one marked spot on this photo. The spot is one
+      // of the photo's own saved box marks, identified by that mark's own geometry,
+      // so a browser can never attach an entry to another photo's spot or to a spot
+      // that is no longer on this photo.
+      const spotProblem = spotKeyProblem(body.spot_id, found.photo.overlay);
+      const spotId = typeof body.spot_id === "string" ? body.spot_id.trim() : "";
+      if (spotProblem) return Response.json({ error: spotProblem }, { status: 400 });
 
       const existing = await entities.RoomPhotoNoteTask.count({ photo_id: found.photo.id });
       if ((existing || 0) >= MAX_ANNOTATIONS_PER_PHOTO) {
@@ -422,8 +669,28 @@ export default async function (req) {
         notes: taskNotes,
         assignee_id: assignee?.id || "",
         assignee_name: assignee?.name || "",
+        ...(spotId ? { spot_id: spotId } : {}),
       });
-      return Response.json({ allowed: true, annotation: publicAnnotation(created) });
+
+      // Prove the spot reference was actually kept before reporting success. If the
+      // stored record cannot carry it, the row is removed again, so an entry can
+      // never come back as a whole-photo note that belongs somewhere else.
+      let kept = created;
+      if (spotId) {
+        kept = await annotationById(created.id);
+        if ((kept?.spot_id || "") !== spotId) {
+          await entities.RoomPhotoNoteTask.delete(created.id);
+          return Response.json(
+            {
+              error:
+                "This photo's notes cannot keep a marked spot yet, so nothing was saved. Nothing else changed.",
+            },
+            { status: 409 }
+          );
+        }
+      }
+
+      return Response.json({ allowed: true, annotation: publicAnnotation(kept) });
     }
 
     if (action === "toggle_photo_task") {

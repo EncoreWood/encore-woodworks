@@ -21,7 +21,7 @@ import MissingItemEditDialog from "./MissingItemEditDialog";
  * (name, quantity/sizes, material, finish, notes) through the shared edit dialog;
  * the card's stage, its links and the item's status are never touched here.
  */
-export default function CardMissingItemsDialog({ card, open, onClose, currentUser }) {
+export default function CardMissingItemsDialog({ card, open, onClose, currentUser, contentClassName = "" }) {
   const queryClient = useQueryClient();
   const isAdmin = currentUser?.role === "admin";
   const { updateStatus, busyKey } = usePickupMissingStatus();
@@ -63,7 +63,7 @@ export default function CardMissingItemsDialog({ card, open, onClose, currentUse
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className={`max-w-lg ${contentClassName}`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ClipboardList className="h-4 w-4 flex-shrink-0 text-orange-500" />

@@ -67,6 +67,13 @@
     "notes": {
       "type": "string",
       "description": "Optional extra notes for this task, separate from its title. Empty for existing tasks."
+    },
+    "spot_id": {
+      "type": "string",
+      "minLength": 9,
+      "maxLength": 80,
+      "pattern": "^b:(?:0(?:\\.[0-9]{1,4})?|1),(?:0(?:\\.[0-9]{1,4})?|1),(?:0(?:\\.[0-9]{1,4})?|1),(?:0(?:\\.[0-9]{1,4})?|1)$",
+      "description": "Optional geometry key of a saved box on this entry's own photo. Omitted for whole-photo notes and tasks."
     }
   },
   "required": [
