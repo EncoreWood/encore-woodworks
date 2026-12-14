@@ -196,7 +196,10 @@ test("own loading, error and empty states, and resolved collapsed by default", (
 });
 
 test("rows show name, status, qty/size and notes, and open the item editor", () => {
-  assert.match(section, /item\.statusLabel/);
+  // The status badge is the app's one status control, sitting beside the row body.
+  assert.match(section, /<MissingItemStatusSelect/);
+  assert.match(section, /canEdit=\{actions\.showStatusMenu\}/);
+  assert.match(section, /busy=\{busyKey === item\.key\}/);
   assert.match(section, /totalQty\(item\)/);
   assert.match(section, /sizeSummary\(item\)/);
   assert.match(section, /item\.notes/);

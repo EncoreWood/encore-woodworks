@@ -10,6 +10,9 @@ import {
 import { legacySizeSummary, sizeSummary, totalQty } from "@/components/production/missingItemSizes";
 import MissingItemEditDialog from "@/components/production/MissingItemEditDialog";
 import PickupItemEditDialog from "@/components/pickup/PickupItemEditDialog";
+import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
+import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
+import { cardActions } from "@/lib/pickupItemActions";
 
 const DIALOG_LAYER = "z-[170]";
 
@@ -31,10 +34,16 @@ const detailLine = (item) => {
  * explicit card link already ties a legacy pickup item to a missing record. Nothing
  * is matched by title, room or cabinet, so another card in the same room or another
  * job can never appear. Open rows show at once; resolved ones stay collapsed.
- * Tapping a row opens the existing item editor — the only controls here.
+ *
+ * Tapping a row's body opens the existing item editor. Beside it — never nested in
+ * it — sits the same status control the room and shop-wide lists use, writing
+ * through the one server capability (editPickupMissingItem) and the one write hook,
+ * so the vocabulary, permission, transitions and cache refresh are exactly theirs.
+ * Without that capability the control is the plain read-only badge.
  */
 export default function SpotPickupMissingSection({ card }) {
   const queryClient = useQueryClient();
+  const { updateStatus, busyKey, canEdit } = usePickupMissingStatus();
   const [showResolved, setShowResolved] = useState(false);
   const [detail, setDetail] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -96,28 +105,44 @@ export default function SpotPickupMissingSection({ card }) {
 
   const row = (item) => {
     const line = detailLine(item);
+    const actions = cardActions({
+      source: item._source,
+      resolved: item.resolved,
+      linkedCardId: item.linked_card_id,
+      canEdit,
+    });
     return (
-      <button
+      // The row body and its status control are siblings, never nested: tapping
+      // the body edits, tapping the control only opens the status list.
+      <div
         key={item.key}
-        type="button"
-        onClick={() => { setError(""); setDetail(item); }}
-        className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-left transition-colors hover:bg-slate-100 active:bg-slate-200"
-        title="Open this item"
+        className="flex items-stretch gap-1 rounded-md border border-slate-200 bg-slate-50"
       >
-        <span className="flex items-start gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-800">{item.title}</span>
-          <span className={`flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${item.statusColor}`}>
-            {item.statusLabel}
+        <button
+          type="button"
+          onClick={() => { setError(""); setDetail(item); }}
+          className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-slate-100 active:bg-slate-200"
+          title="Open this item"
+        >
+          <span className="block truncate text-[11px] font-semibold text-slate-800">{item.title}</span>
+          {line && <span className="mt-0.5 block truncate text-[10px] text-slate-500">{line}</span>}
+          {item.notes && (
+            <span className="mt-0.5 block text-[10px] leading-snug text-slate-500 line-clamp-2">{item.notes}</span>
+          )}
+          <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+            {item._source === "missing" ? "Missing item" : "Pickup item"}
           </span>
-        </span>
-        {line && <span className="mt-0.5 block truncate text-[10px] text-slate-500">{line}</span>}
-        {item.notes && (
-          <span className="mt-0.5 block text-[10px] leading-snug text-slate-500 line-clamp-2">{item.notes}</span>
-        )}
-        <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-          {item._source === "missing" ? "Missing item" : "Pickup item"}
-        </span>
-      </button>
+        </button>
+        <div className="flex flex-shrink-0 items-center pr-1">
+          <MissingItemStatusSelect
+            item={item}
+            canEdit={actions.showStatusMenu}
+            busy={busyKey === item.key}
+            onSelect={(value) => updateStatus(item, value)}
+            contentClassName={DIALOG_LAYER}
+          />
+        </div>
+      </div>
     );
   };
 

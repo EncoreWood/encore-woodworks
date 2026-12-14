@@ -44,7 +44,10 @@ export default function OnsiteSpotDialog({
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
       const nestedDialog = document.querySelector('[role="dialog"][data-state="open"]');
-      if (nestedDialog) return;
+      // An open status menu closes on Escape too: it owns that press, and the
+      // panel stays put.
+      const openMenu = document.querySelector('[role="menu"][data-state="open"]');
+      if (nestedDialog || openMenu) return;
       event.stopPropagation();
       onClose?.();
     };
