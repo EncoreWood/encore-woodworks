@@ -42,10 +42,19 @@ export default function useOnsitePhotoBlob(photoId, fileName = "") {
         photo_id: photoId,
       });
       const signedUrl = data?.signed_url;
-      if (!signedUrl) throw new Error("Photo link unavailable");
+      if (!signedUrl) {
+        // Safe to log: the function's own reason, never the link.
+        console.warn("[onsite-photo] photo_link_failed", data?.error || "no link returned");
+        throw new Error("Photo link unavailable");
+      }
 
       const response = await fetch(signedUrl);
-      if (!response.ok) throw new Error(`Photo fetch failed (${response.status})`);
+      if (!response.ok) {
+        console.warn(`[onsite-photo] photo_fetch_failed status=${response.status}`);
+        const error = new Error(`Photo fetch failed (${response.status})`);
+        error.code = "photo_fetch_failed";
+        throw error;
+      }
       const blob = await response.blob();
 
       const display = await toDisplayableBlob(blob, fileName);
