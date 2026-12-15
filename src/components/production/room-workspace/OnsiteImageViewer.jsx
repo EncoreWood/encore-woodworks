@@ -11,7 +11,6 @@ import OnsitePhotoHotspots from "./OnsitePhotoHotspots";
 import OnsiteSpotDialog from "./OnsiteSpotDialog";
 import { spotKeyForMark } from "@/lib/onsitePhotoLinks";
 import OnsitePhotoLinksPanel from "./OnsitePhotoLinksPanel";
-import OnsitePickupLinkDialog from "./OnsitePickupLinkDialog";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
 import ZoomableImage from "@/components/media/ZoomableImage";
 import {
@@ -69,29 +68,39 @@ export default function OnsiteImageViewer({
   // The card hotspots on this photo, resolved live by the function. A link whose
   // card has since gone reads as unavailable instead of breaking the markup.
   const links = overlayData?.links || [];
-  const [openLink, setOpenLink] = useState(null);
+  // The side pane beside the photo. A pin opens it; the header button reopens it.
+  const [notesOpen, setNotesOpen] = useState(showNotes);
   const [showCards, setShowCards] = useState(false);
   const [openCardId, setOpenCardId] = useState(null);
 
   // Zoomed in on the picture: the saved spots step aside so the detail is clear,
   // and a tap no longer closes the viewer.
   const [zoomed, setZoomed] = useState(false);
+  // The spot shown in the side pane (a pin with a card), and the spot shown in its
+  // own floating panel (a plain mark with no card).
   const [spotView, setSpotView] = useState(null);
+  const [spotPanel, setSpotPanel] = useState(null);
   // The hotspot that opened the spot panel, so focus goes back to it on close.
   const hotspotOpenerRef = useRef(null);
 
-  // A spot's own notes and tasks, in its floating panel.
+  // A plain spot's own notes and tasks, in its floating panel.
   const openSpot = (index, link = null) => {
     const key = spotKeyForMark(overlay[index]);
     if (!key) return;
     hotspotOpenerRef.current = document.activeElement;
-    setSpotView({ link, key });
+    setSpotPanel({ link, key });
   };
 
-  // A hotspot that points at a live card opens that card straight away — no second
-  // tap. A spot with no card, or one whose card has gone, opens its own notes and
-  // tasks, where the card row (when it has one) is shown.
+  // A pin that points at a live pickup item opens the side pane beside the photo
+  // with that item, its attachments and this spot's notes — never a popup. A spot
+  // with no card, or one whose card has gone, opens its own notes and tasks.
   const openHotspot = ({ link, index } = {}) => {
+    const key = spotKeyForMark(overlay[index]);
+    if (link?.exists && link.kind === "pickup" && key) {
+      setNotesOpen(true);
+      setSpotView({ link, key });
+      return;
+    }
     if (link?.exists) {
       openLinkedRecord(link);
       return;
@@ -99,18 +108,32 @@ export default function OnsiteImageViewer({
     openSpot(index, link || null);
   };
 
-  const closeSpotPanel = () => {
+  // Leaving the spot view returns to the photo's own notes, or hides the pane when
+  // the viewer was opened without it.
+  const closeSidebar = () => {
     setSpotView(null);
+    setNotesOpen(showNotes);
+  };
+
+  const closeSpotPanel = () => {
+    setSpotPanel(null);
     hotspotOpenerRef.current?.focus?.();
     hotspotOpenerRef.current = null;
   };
 
   const openLinkedRecord = (link) => {
     if (!link?.exists) return;
-    // A pickup hotspot opens the real pickup record; a production hotspot uses the
-    // app's existing jump-to-card viewer.
-    if (link.kind === "production") setOpenCardId(link.id);
-    else setOpenLink(link);
+    // A production hotspot uses the app's existing jump-to-card viewer; a pickup
+    // hotspot opens the side pane, with its spot's notes.
+    if (link.kind === "production") {
+      setOpenCardId(link.id);
+      return;
+    }
+    const key = spotKeyForMark(overlay[link.index]);
+    if (key) {
+      setNotesOpen(true);
+      setSpotView({ link, key });
+    }
   };
 
   // After a link, an unlink or an edit: re-read this photo's links and every list
@@ -130,18 +153,19 @@ export default function OnsiteImageViewer({
 
   useEffect(() => {
     setAnnotating(false);
-    setOpenLink(null);
+    setNotesOpen(showNotes);
     setShowCards(false);
     setOpenCardId(null);
     setSpotView(null);
-  }, [image?.id]);
+    setSpotPanel(null);
+  }, [image?.id, showNotes]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
       // Arrow keys step through the room's photos, unless a panel or a drawing
       // session on top of the photo is using the keyboard.
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        if (annotating || spotView || openLink || showCards || openCardId) return;
+        if (annotating || spotView || spotPanel || showCards || openCardId) return;
         const step = event.key === "ArrowLeft" ? onPrev : onNext;
         if (!step) return;
         event.preventDefault();
@@ -151,7 +175,7 @@ export default function OnsiteImageViewer({
       if (event.key !== "Escape") return;
       // Escape closes the top interaction only: an open marked spot, link, card
       // list or record viewer handles its own Escape and the photo stays open.
-      if (spotView || openLink || showCards || openCardId) return;
+      if (spotView || spotPanel || showCards || openCardId) return;
       event.stopPropagation();
       // Escape leaves markup mode first, so a drawing in progress is not lost
       // by closing the whole viewer.
@@ -163,7 +187,7 @@ export default function OnsiteImageViewer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, annotating, spotView, openLink, showCards, openCardId, onPrev, onNext]);
+  }, [onClose, annotating, spotView, spotPanel, showCards, openCardId, onPrev, onNext]);
 
   if (!image) return null;
 
@@ -198,19 +222,22 @@ export default function OnsiteImageViewer({
             <span className="text-[10px] font-bold">{links.length}</span>
           </button>
         )}
-        {showNotes && (
-          <button
-            type="button"
-            onClick={() => setFocusRequest((n) => n + 1)}
-            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
-            title="Notes and tasks for this photo"
-            aria-label="Notes and tasks for this photo"
-          >
-            <StickyNote className="w-4 h-4" />
-            <span className="hidden sm:inline">Notes &amp; Tasks</span>
-            {noteTotal > 0 && <span className="text-[10px] font-bold">{noteTotal}</span>}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            // The photo's own notes: leaves a spot's view and focuses the note field.
+            setSpotView(null);
+            setNotesOpen(true);
+            setFocusRequest((n) => n + 1);
+          }}
+          className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+          title="Notes and tasks for this photo"
+          aria-label="Notes and tasks for this photo"
+        >
+          <StickyNote className="w-4 h-4" />
+          <span className="hidden sm:inline">Notes &amp; Tasks</span>
+          {noteTotal > 0 && <span className="text-[10px] font-bold">{noteTotal}</span>}
+        </button>
         {onLink && (
           <button
             type="button"
@@ -246,7 +273,7 @@ export default function OnsiteImageViewer({
         {/* Tapping the photo itself still closes, as it always has — except in
             markup mode, where every touch is a stroke, and while a marked spot is
             open, so the photo behind it can be read and panned untouched. */}
-        <div className={PHOTO_PANE} onClick={annotating || spotView ? undefined : onClose}>
+        <div className={PHOTO_PANE} onClick={annotating || spotView || spotPanel ? undefined : onClose}>
           {annotating && url && !isError ? (
             <OnsitePhotoAnnotator
               photoId={image.id}
@@ -259,7 +286,7 @@ export default function OnsiteImageViewer({
             />
           ) : (
           <div className={`${PHOTO_STAGE} relative`} ref={stageRef}>
-            {!spotView && (onPrev || onNext) && (
+            {!spotView && !spotPanel && (onPrev || onNext) && (
               <>
                 <button
                   type="button"
@@ -325,58 +352,36 @@ export default function OnsiteImageViewer({
           </p>
         </div>
 
-        {showNotes && (
+        {(notesOpen || spotView) && (
           <aside className={NOTES_PANE}>
             <OnsitePhotoNotesTasksPanel
               image={image}
               currentUser={currentUser}
               onChanged={onChanged}
               focusRequest={focusRequest}
+              spotKey={spotView?.key || ""}
+              spotLink={spotView?.link || null}
+              overlay={overlay}
+              rev={overlayRev}
+              onOpenCard={(cardId) => setOpenCardId(cardId)}
+              onUnlinked={() => setSpotView(null)}
+              onClose={closeSidebar}
             />
           </aside>
         )}
       </div>
 
-      {/* A hotspot opens the real record behind it: the pickup item itself, or the
-          app's existing jump-to-card viewer for a production card. */}
-      {openLink && (
-        <OnsitePickupLinkDialog
-          link={openLink}
-          overlay={overlay}
-          rev={overlayRev}
-          photoId={image.id}
-          onClose={() => setOpenLink(null)}
-          onChanged={() => {
-            afterLinksChanged();
-            setOpenLink(null);
-          }}
-          onOpenCard={(cardId) => {
-            setOpenLink(null);
-            setOpenCardId(cardId);
-          }}
-          onOpenSpot={
-            Number.isInteger(openLink.index) && spotKeyForMark(overlay[openLink.index])
-              ? () => {
-                  const spot = openLink;
-                  setOpenLink(null);
-                  openSpot(spot.index, spot);
-                }
-              : undefined
-          }
-        />
-      )}
-
-      {/* A marked spot opens its own notes and tasks, plus the live production card
-          when it points at one — in a floating panel, never a blocking modal. */}
-      {spotView && (
+      {/* A mark with no card opens its own notes and tasks in a floating panel, never
+          a blocking modal. A pin with a card opens the side pane instead. */}
+      {spotPanel && (
         <OnsiteSpotDialog
-          spotKey={spotView.key}
-          link={spotView.link}
+          spotKey={spotPanel.key}
+          link={spotPanel.link}
           photoId={image.id}
           photoName={image.file_name}
           currentUser={currentUser}
           onOpenLink={(link) => {
-            setSpotView(null);
+            setSpotPanel(null);
             openLinkedRecord(link);
           }}
           onClose={closeSpotPanel}

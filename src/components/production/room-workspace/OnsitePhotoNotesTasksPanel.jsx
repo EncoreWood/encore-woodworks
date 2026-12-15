@@ -7,6 +7,7 @@ import OnsitePhoto from "./OnsitePhoto";
 import OnsitePhotoNotesSection from "./OnsitePhotoNotesSection";
 import OnsitePhotoAttachmentsSection from "./OnsitePhotoAttachmentsSection";
 import OnsitePhotoTasksSection from "./OnsitePhotoTasksSection";
+import OnsiteSpotCardSection from "./OnsiteSpotCardSection";
 import { NOTES_SCROLL } from "./onsiteViewerLayout";
 
 /**
@@ -28,6 +29,13 @@ export default function OnsitePhotoNotesTasksPanel({
   // When set, this panel is showing one marked spot's own notes and tasks. The
   // whole-photo list stays separate and never shows a spot's entries.
   spotKey = "",
+  // The pickup item pinned at that spot, shown at the top of this pane instead of
+  // in a popup of its own.
+  spotLink = null,
+  overlay = [],
+  rev = 0,
+  onOpenCard,
+  onUnlinked,
 }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useOnsitePhotoNotesTasks(image?.id);
@@ -139,6 +147,20 @@ export default function OnsitePhotoNotesTasksPanel({
           <p className="text-xs text-slate-500">Could not load this photo&apos;s notes and tasks.</p>
         ) : (
           <>
+            {spotLink?.exists && (
+              <OnsiteSpotCardSection
+                link={spotLink}
+                overlay={overlay}
+                rev={rev}
+                photoId={image.id}
+                onChanged={() => {
+                  queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", image.id] });
+                  onChanged?.();
+                }}
+                onOpenCard={onOpenCard}
+                onUnlinked={onUnlinked}
+              />
+            )}
             <OnsitePhotoAttachmentsSection attachments={attachments} />
             <OnsitePhotoNotesSection
               notes={notes}
