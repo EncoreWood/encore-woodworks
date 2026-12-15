@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TabsContext } from "./TabContext";
+import { PaneSearchContext } from "@/lib/paneSearch";
 import useBlockNativeRefresh from "@/hooks/useBlockNativeRefresh";
 
 // Pages that render outside the app shell (no sidebar / top bar).
@@ -116,7 +117,12 @@ export default function TabShell({ RouteView, LayoutWrapper }) {
                 : "absolute inset-0 overflow-auto overscroll-contain invisible pointer-events-none"
             }
           >
-            <RouteView location={{ pathname, search, hash: "", state: null, key: tab.id }} />
+            {/* Each tab reads its own query string, never the address bar's. A page
+                left open behind another tab (a project, a PDF) then keeps its own
+                id instead of reading the front tab's URL and throwing itself away. */}
+            <PaneSearchContext.Provider value={search}>
+              <RouteView location={{ pathname, search, hash: "", state: null, key: tab.id }} />
+            </PaneSearchContext.Provider>
           </div>
         );
       })}
