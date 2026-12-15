@@ -7,7 +7,7 @@ import PdfDocumentViewer from "@/components/PdfViewer";
 import PDFAnnotator from "@/components/production/PDFAnnotator";
 import SendToCutDialog from "@/components/production/SendToCutDialog";
 import { createCutChildCard } from "@/components/production/cutCardHelper";
-import { TabsContext } from "@/components/tabs/TabContext";
+import { TabsContext, useCurrentTab } from "@/components/tabs/TabContext";
 import { base44 } from "@/api/base44Client";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -31,6 +31,9 @@ const readParams = () => {
 export default function PdfViewer() {
   const [{ name, source, itemId, fileIndex }] = useState(readParams);
   const tabs = useContext(TabsContext);
+  // This PDF's own tab. Another PDF tab left open behind it must never close
+  // the tab in front when its viewer reacts to the same key or click.
+  const currentTab = useCurrentTab();
   const { toast } = useToast();
 
   const [src, setSrc] = useState(() => (/^https?:/i.test(source) ? source : null));
@@ -83,7 +86,7 @@ export default function PdfViewer() {
 
   const closeTab = () => {
     setAnnotatorOpen(false);
-    if (tabs?.closeTab) tabs.closeTab(tabs.activeId);
+    if (tabs?.closeTab) tabs.closeTab(currentTab.id ?? tabs.activeId);
   };
 
   const handleSaveAnnotations = async (annotations) => {
@@ -132,7 +135,10 @@ export default function PdfViewer() {
       <>
         <PDFAnnotator
           open
-          onOpenChange={(open) => { if (!open) closeTab(); }}
+          onOpenChange={(open) => {
+            if (open || !currentTab.active) return;
+            closeTab();
+          }}
           pdfUrl={src || source}
           annotations={card.item.files?.[card.index]?.annotations || []}
           onSave={handleSaveAnnotations}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { TabsContext } from "./TabContext";
+import { TabsContext, TabIdentityContext } from "./TabContext";
 import { PaneSearchContext } from "@/lib/paneSearch";
 import useBlockNativeRefresh from "@/hooks/useBlockNativeRefresh";
 
@@ -72,6 +72,8 @@ export default function TabShell({ RouteView, LayoutWrapper }) {
       const { tabs, activeId } = stateRef.current;
       if (tabs.length <= 1) return;
       const index = tabs.findIndex((t) => t.id === id);
+      // Already closed (a second close from a page that has just gone) — nothing left to do.
+      if (index === -1) return;
       const remaining = tabs.filter((t) => t.id !== id);
 
       if (id !== activeId) {
@@ -121,7 +123,9 @@ export default function TabShell({ RouteView, LayoutWrapper }) {
                 left open behind another tab (a project, a PDF) then keeps its own
                 id instead of reading the front tab's URL and throwing itself away. */}
             <PaneSearchContext.Provider value={search}>
-              <RouteView location={{ pathname, search, hash: "", state: null, key: tab.id }} />
+              <TabIdentityContext.Provider value={{ id: tab.id, active: tab.id === state.activeId }}>
+                <RouteView location={{ pathname, search, hash: "", state: null, key: tab.id }} />
+              </TabIdentityContext.Provider>
             </PaneSearchContext.Provider>
           </div>
         );
