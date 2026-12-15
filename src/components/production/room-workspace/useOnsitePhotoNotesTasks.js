@@ -19,6 +19,8 @@ export default function useOnsitePhotoNotesTasks(photoId) {
       return {
         annotations: data?.annotations || [],
         staff: data?.staff || [],
+        // Files attached to the cards on this photo, as the server resolved them.
+        attachments: data?.attachments || [],
         allowed: data?.allowed !== false,
       };
     },

@@ -230,6 +230,51 @@ export default async function (req) {
       });
     };
 
+    // ---- Attachments on this photo's cards --------------------------------
+    // The files already attached to the cards hanging on this photo, so the notes
+    // and tasks pane can show them beside the picture. Read only, bounded, and
+    // limited to this room's own cards: nothing is copied onto the photo.
+    const MAX_PHOTO_ATTACHMENTS = 24;
+    const photoAttachments = async (photo) => {
+      const pickupIds = new Set();
+      const cardIds = new Set();
+      for (const target of overlayTargets(Array.isArray(photo.overlay) ? photo.overlay : [])) {
+        if (target.kind === "pickup") pickupIds.add(target.id);
+        if (target.kind === "production") cardIds.add(target.id);
+      }
+      for (const entry of Array.isArray(photo.linked_items) ? photo.linked_items : []) {
+        if (entry?.source === "pickup" && typeof entry.item_id === "string") pickupIds.add(entry.item_id);
+      }
+      const pickupList = [...pickupIds].slice(0, MAX_RESOLVED_LINKS);
+      const cardList = [...cardIds].slice(0, MAX_RESOLVED_LINKS);
+      if (!pickupList.length && !cardList.length) return [];
+
+      const [pickups, cards] = await Promise.all([
+        pickupList.length
+          ? entities.PickupItem.filter({ id: { $in: pickupList } }, { limit: 100 })
+          : { items: [] },
+        cardList.length
+          ? entities.ProductionItem.filter({ id: { $in: cardList } }, { limit: 100 })
+          : { items: [] },
+      ]);
+
+      const sameRoom = (row) =>
+        (row.project_id || "") === (photo.project_id || "") &&
+        normalizeRoom(row.room_name) === normalizeRoom(photo.room_name);
+      const files = [];
+      const add = (row, title) => {
+        if (!sameRoom(row)) return;
+        for (const file of Array.isArray(row.files) ? row.files : []) {
+          const url = text(file?.url, 1000);
+          if (!url || files.some((kept) => kept.url === url)) continue;
+          files.push({ name: text(file?.name, 200) || "Attachment", url, card_title: title });
+        }
+      };
+      for (const row of pickups?.items || []) add(row, row.title || "");
+      for (const row of cards?.items || []) add(row, row.name || "");
+      return files.slice(0, MAX_PHOTO_ATTACHMENTS);
+    };
+
     const publicPickup = (row) => ({
       id: row.id,
       title: row.title || "",
@@ -436,6 +481,7 @@ export default async function (req) {
         annotations: sortAnnotations(rows?.items || []).map(publicAnnotation),
         // The active staff a task may be assigned to: id and display name only.
         staff: staffDirectory(employees),
+        attachments: await photoAttachments(found.photo),
       });
     }
 

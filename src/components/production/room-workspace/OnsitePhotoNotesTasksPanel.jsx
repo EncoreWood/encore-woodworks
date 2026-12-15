@@ -5,6 +5,7 @@ import { Loader2, StickyNote, X } from "lucide-react";
 import useOnsitePhotoNotesTasks from "./useOnsitePhotoNotesTasks";
 import OnsitePhoto from "./OnsitePhoto";
 import OnsitePhotoNotesSection from "./OnsitePhotoNotesSection";
+import OnsitePhotoAttachmentsSection from "./OnsitePhotoAttachmentsSection";
 import OnsitePhotoTasksSection from "./OnsitePhotoTasksSection";
 import { NOTES_SCROLL } from "./onsiteViewerLayout";
 
@@ -44,6 +45,8 @@ export default function OnsitePhotoNotesTasksPanel({
   const openTasks = tasks.filter((t) => !t.done).length;
   // The active staff a task may be assigned to, as returned by the server.
   const staff = data?.staff || [];
+  // Files attached to the cards on this photo, resolved by the server.
+  const attachments = data?.attachments || [];
 
   const run = async (key, action, payload) => {
     setBusy(key);
@@ -136,6 +139,7 @@ export default function OnsitePhotoNotesTasksPanel({
           <p className="text-xs text-slate-500">Could not load this photo&apos;s notes and tasks.</p>
         ) : (
           <>
+            <OnsitePhotoAttachmentsSection attachments={attachments} />
             <OnsitePhotoNotesSection
               notes={notes}
               busy={busy}
