@@ -13,6 +13,7 @@ import { spotKeyForMark } from "@/lib/onsitePhotoLinks";
 import OnsitePhotoLinksPanel from "./OnsitePhotoLinksPanel";
 import OnsitePickupLinkDialog from "./OnsitePickupLinkDialog";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
+import ZoomableImage from "@/components/media/ZoomableImage";
 import {
   VIEWER_ROOT,
   VIEWER_HEADER,
@@ -72,6 +73,9 @@ export default function OnsiteImageViewer({
   const [showCards, setShowCards] = useState(false);
   const [openCardId, setOpenCardId] = useState(null);
 
+  // Zoomed in on the picture: the saved spots step aside so the detail is clear,
+  // and a tap no longer closes the viewer.
+  const [zoomed, setZoomed] = useState(false);
   const [spotView, setSpotView] = useState(null);
   // The hotspot that opened the spot panel, so focus goes back to it on close.
   const hotspotOpenerRef = useRef(null);
@@ -288,14 +292,22 @@ export default function OnsiteImageViewer({
               </div>
             ) : (
               <>
-                <img ref={imgRef} src={url} alt={label} className={PHOTO_IMG} />
-                <OnsitePhotoHotspots
+                <ZoomableImage
+                  src={url}
+                  alt={label}
                   imgRef={imgRef}
-                  stageRef={stageRef}
-                  overlay={overlay}
-                  links={links}
-                  onOpen={openHotspot}
+                  imgClassName={PHOTO_IMG}
+                  onZoomChange={setZoomed}
                 />
+                {!zoomed && (
+                  <OnsitePhotoHotspots
+                    imgRef={imgRef}
+                    stageRef={stageRef}
+                    overlay={overlay}
+                    links={links}
+                    onOpen={openHotspot}
+                  />
+                )}
               </>
             )}
           </div>
