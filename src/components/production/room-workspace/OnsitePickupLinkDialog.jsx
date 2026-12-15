@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, Check, ExternalLink, Loader2, Pencil, Unlink, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Loader2, Pencil, StickyNote, Unlink, X } from "lucide-react";
 import useItemEditCapability from "@/hooks/useItemEditCapability";
 import { linkErrorMessage, unlinkMark } from "@/lib/onsitePhotoLinks";
 import { linkKindLabel, linkStatusLabel } from "./OnsitePhotoHotspots";
@@ -28,6 +28,8 @@ export default function OnsitePickupLinkDialog({
   onClose,
   onChanged,
   onOpenCard,
+  // Opens this hotspot's own spot notes and tasks, when it has a marked area.
+  onOpenSpot,
 }) {
   const queryClient = useQueryClient();
   const { canEdit } = useItemEditCapability();
@@ -215,6 +217,11 @@ export default function OnsitePickupLinkDialog({
                 {canEdit && (
                   <Button variant="outline" className="h-11 gap-1.5 text-xs" onClick={startEdit} disabled={busy}>
                     <Pencil className="w-3.5 h-3.5" /> Edit details
+                  </Button>
+                )}
+                {onOpenSpot && (
+                  <Button variant="outline" className="h-11 gap-1.5 text-xs" onClick={onOpenSpot} disabled={busy}>
+                    <StickyNote className="w-3.5 h-3.5" /> Notes &amp; tasks
                   </Button>
                 )}
                 {item.production_item_id && (

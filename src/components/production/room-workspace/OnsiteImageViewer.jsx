@@ -80,16 +80,23 @@ export default function OnsiteImageViewer({
   // The hotspot that opened the spot panel, so focus goes back to it on close.
   const hotspotOpenerRef = useRef(null);
 
-  // A saved spot always opens its own notes and tasks, whether or not it points at
-  // a card. Its card, when it has one, is shown inside the panel itself.
-  const openHotspot = ({ link, index } = {}) => {
+  // A spot's own notes and tasks, in its floating panel.
+  const openSpot = (index, link = null) => {
     const key = spotKeyForMark(overlay[index]);
-    if (key) {
-      hotspotOpenerRef.current = document.activeElement;
-      setSpotView({ link: link || null, key });
+    if (!key) return;
+    hotspotOpenerRef.current = document.activeElement;
+    setSpotView({ link, key });
+  };
+
+  // A hotspot that points at a live card opens that card straight away — no second
+  // tap. A spot with no card, or one whose card has gone, opens its own notes and
+  // tasks, where the card row (when it has one) is shown.
+  const openHotspot = ({ link, index } = {}) => {
+    if (link?.exists) {
+      openLinkedRecord(link);
       return;
     }
-    openLinkedRecord(link);
+    openSpot(index, link || null);
   };
 
   const closeSpotPanel = () => {
@@ -347,6 +354,15 @@ export default function OnsiteImageViewer({
             setOpenLink(null);
             setOpenCardId(cardId);
           }}
+          onOpenSpot={
+            Number.isInteger(openLink.index) && spotKeyForMark(overlay[openLink.index])
+              ? () => {
+                  const spot = openLink;
+                  setOpenLink(null);
+                  openSpot(spot.index, spot);
+                }
+              : undefined
+          }
         />
       )}
 
