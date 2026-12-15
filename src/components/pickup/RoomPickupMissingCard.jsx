@@ -1,4 +1,5 @@
-import { ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import SendPickupToProductionButton from "./SendPickupToProductionButton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
@@ -30,6 +31,7 @@ export default function RoomPickupMissingCard({
   busy,
   onStatus,
   onSendToProduction,
+  onTakeOutOfProduction,
   onDelete,
   onOpenPhoto,
   onViewCard,
@@ -82,15 +84,15 @@ export default function RoomPickupMissingCard({
         />
 
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {actions.showSendToProduction && (
-            <Button
-              variant="outline"
+          {actions.showProductionMenu && (
+            <SendPickupToProductionButton
+              busy={busy}
+              hasCard={!!item.linked_card_id}
+              linkedStage={linkedCard?.stage || ""}
               className={cn(ACTION_BUTTON, "text-green-700 border-green-200 hover:bg-green-50")}
-              onClick={() => onSendToProduction(item)}
-              title="Send to shop production queue so it can be built/cut"
-            >
-              <ArrowRight className="w-3.5 h-3.5" /> Send to Production
-            </Button>
+              onSend={(stage) => onSendToProduction(item, stage)}
+              onTakeOut={() => onTakeOutOfProduction?.(item)}
+            />
           )}
           {actions.showEditDetails && (
             <Button

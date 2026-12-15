@@ -20,7 +20,7 @@ test("with the edit capability, an open missing item gets the status menu and Ed
   });
   assert.equal(actions.showStatusMenu, true);
   assert.equal(actions.showEditDetails, true);
-  assert.equal(actions.showSendToProduction, false);
+  assert.equal(actions.showProductionMenu, false);
   assert.equal(actions.showDelete, true);
 });
 
@@ -49,16 +49,17 @@ test("a resolved item stays read-only for details, but its status can be reopene
   assert.equal(actions.showStatusMenu, true);
 });
 
-test("a pickup item gets its own details edit, and only an unlinked open one can be sent", () => {
+test("a pickup item gets its own details edit, and the production menu while it is open", () => {
   const open = cardActions({ source: "pickup", resolved: false, linkedCardId: "", canEdit: true });
   assert.equal(open.showEditDetails, true);
-  assert.equal(open.showSendToProduction, true);
+  assert.equal(open.showProductionMenu, true);
 
+  // Once it has a card the same menu is what takes it back out.
   const linked = cardActions({ source: "pickup", resolved: false, linkedCardId: "card-9", canEdit: true });
-  assert.equal(linked.showSendToProduction, false);
+  assert.equal(linked.showProductionMenu, true);
 
   const done = cardActions({ source: "pickup", resolved: true, linkedCardId: "", canEdit: true });
-  assert.equal(done.showSendToProduction, false);
+  assert.equal(done.showProductionMenu, false);
   assert.equal(done.showEditDetails, false);
 });
 

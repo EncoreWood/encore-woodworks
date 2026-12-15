@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ExternalLink, Factory, Loader2, Pencil, Unlink } from "lucide-react";
+import { AlertTriangle, ExternalLink, Loader2, Pencil, Unlink } from "lucide-react";
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
+import SendPickupToProductionButton from "@/components/pickup/SendPickupToProductionButton";
 import useItemEditCapability from "@/hooks/useItemEditCapability";
 import { linkErrorMessage, unlinkMark } from "@/lib/onsitePhotoLinks";
 import { adaptPickupItem } from "@/lib/pickupMissingModel";
-import { sendPickupToProduction } from "@/lib/sendPickupToProduction";
+import { sendPickupToProduction, takePickupOutOfProduction } from "@/lib/sendPickupToProduction";
 
 const LABEL = "text-[10px] font-bold uppercase tracking-wide text-slate-400";
 
@@ -119,17 +120,41 @@ export default function OnsiteSpotCardSection({
 
   // Sends the item into the shop as a real production card (Cut), linked back on
   // the pickup record — the same card the Pickup list creates.
-  const send = async () => {
+  const send = async (stage) => {
     setSending(true);
     setError("");
     try {
-      await sendPickupToProduction(item);
+      await sendPickupToProduction(item, stage);
       queryClient.invalidateQueries({ queryKey: ["pickupItem", item.id] });
       queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
       queryClient.invalidateQueries({ queryKey: ["productionItems"] });
       onChanged?.();
     } catch (err) {
       setError(linkErrorMessage(err, "The item was not sent to production. Try again."));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // The way back out: the card this item created is removed and the item is left
+  // staged, ready to be sent again to a different stage.
+  const takeOut = async () => {
+    if (
+      !window.confirm(
+        "Take this item out of production? The card created for it is removed and the item goes back to not sent."
+      )
+    )
+      return;
+    setSending(true);
+    setError("");
+    try {
+      await takePickupOutOfProduction(item);
+      queryClient.invalidateQueries({ queryKey: ["pickupItem", item.id] });
+      queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
+      queryClient.invalidateQueries({ queryKey: ["productionItems"] });
+      onChanged?.();
+    } catch (err) {
+      setError(linkErrorMessage(err, "The item was not taken out of production. Try again."));
     } finally {
       setSending(false);
     }
@@ -263,15 +288,16 @@ export default function OnsiteSpotCardSection({
                 <Pencil className="w-3.5 h-3.5" /> Edit details
               </Button>
             )}
-            {canEdit && !sent && !resolved && (
-              <Button
-                className="h-10 gap-1.5 text-xs bg-amber-600 hover:bg-amber-700"
-                onClick={send}
-                disabled={sending || busy}
-              >
-                {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Factory className="w-3.5 h-3.5" />}
-                Send to production
-              </Button>
+            {canEdit && !resolved && (
+              <SendPickupToProductionButton
+                busy={sending || busy}
+                hasCard={sent}
+                linkedStage={item.production_stage || ""}
+                label="Send to production"
+                className="h-10 gap-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
+                onSend={send}
+                onTakeOut={takeOut}
+              />
             )}
             {item.production_item_id && (
               <Button

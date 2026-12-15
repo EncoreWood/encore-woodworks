@@ -12,7 +12,8 @@
  * - Edit details is offered for both existing item kinds while the item is still
  *   open (resolved work stays read-only, so the open/resolved grouping keeps
  *   meaning something);
- * - Send to Production is unchanged, for an open pickup item with no card yet;
+ * - the production menu is for an open pickup item: it sends the item to a chosen
+ *   stage, and once it has a card the same menu takes it back out;
  * - Delete is unchanged: shown to everyone.
  *
  * The linked production card's stage is never one of these actions.
@@ -22,7 +23,7 @@ export function cardActions({ source, resolved, linkedCardId, canEdit }) {
   return {
     showStatusMenu: editable,
     showEditDetails: editable && !resolved,
-    showSendToProduction: source === "pickup" && !linkedCardId && !resolved,
+    showProductionMenu: source === "pickup" && !resolved,
     showDelete: true,
   };
 }

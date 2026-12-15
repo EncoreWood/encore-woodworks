@@ -12,6 +12,7 @@ import RoomPhotosNotes from "./RoomPhotosNotes";
 import useRoomPickupItems from "./useRoomPickupItems";
 import { partitionUnified } from "@/lib/pickupMissingModel";
 import { computeTotalPoints } from "@/lib/cardPoints";
+import { sendPickupToProduction, takePickupOutOfProduction } from "@/lib/sendPickupToProduction";
 import useRoomOnsiteImages from "@/components/production/room-workspace/useRoomOnsiteImages";
 import OnsiteImageViewer from "@/components/production/room-workspace/OnsiteImageViewer";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
@@ -52,23 +53,25 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
 
   // Pickup records only: a missing item's card already exists and is managed from
   // the Missing list, so sending one from here would create a second card.
-  const sendToProduction = async (item) => {
+  const sendToProduction = async (item, stage = "cut") => {
     if (item._source !== "pickup") return;
-    const prod = await base44.entities.ProductionItem.create({
-      name: item.title,
-      type: "pickup",
-      stage: "cut",
-      project_id: item.project_id,
-      project_name: item.project_name,
-      room_name: item.room_name || "",
-      notes: item.notes || "",
-      priority: item.priority || "medium",
-      files: item.files || [],
-      sketch_url: item.sketch_url || null,
-      pts: item.pts || undefined,
-      total_points: computeTotalPoints({ files: item.files, pts: item.pts }),
-    });
-    await base44.entities.PickupItem.update(item.id, { production_item_id: prod.id, production_stage: "cut" });
+    // One shared sender, so the card a room creates starts in the stage chosen on
+    // its own dropdown and is built exactly like the Pickup list's card.
+    await sendPickupToProduction(item.source_record || item, stage);
+    invalidate();
+  };
+
+  // The way back out: the card this item created is removed and the item is left
+  // staged, ready to be sent again to a different stage.
+  const takeOutOfProduction = async (item) => {
+    if (item._source !== "pickup") return;
+    if (
+      !window.confirm(
+        "Take this item out of production? The card created for it is removed and the item goes back to not sent."
+      )
+    )
+      return;
+    await takePickupOutOfProduction(item.source_record || item);
     invalidate();
   };
 
@@ -116,6 +119,7 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
       busy={busyKey === item.key}
       onStatus={updateStatus}
       onSendToProduction={sendToProduction}
+      onTakeOutOfProduction={takeOutOfProduction}
       onDelete={remove}
       onOpenPhoto={setViewer}
       onViewCard={setViewCardId}
