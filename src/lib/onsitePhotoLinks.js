@@ -122,6 +122,7 @@ export async function createPickupForMark({ invoke, photoId, overlay, rev, point
       type: form.type,
       priority: form.priority,
       notes: form.notes,
+      files: form.files || [],
     });
     pickup = data?.pickup;
     if (!pickup?.id) throw new Error(data?.error || "The pickup item was not created.");

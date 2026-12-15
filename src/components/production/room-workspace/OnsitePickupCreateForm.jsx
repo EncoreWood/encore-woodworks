@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import FileUploader from "@/components/projects/FileUploader";
 
 const LABEL = "text-[10px] font-bold uppercase tracking-wide text-slate-400";
 const FIELD = "h-10 text-sm";
@@ -69,6 +70,15 @@ export default function OnsitePickupCreateForm({ form, onChange, projectName, ro
           placeholder="Optional details for the shop"
           className="min-h-[70px] text-sm"
           disabled={disabled}
+        />
+      </div>
+
+      <div>
+        <p className={LABEL}>Attachments</p>
+        <FileUploader
+          files={form.files || []}
+          onChange={(files) => set("files", files)}
+          label="Photos or PDFs"
         />
       </div>
     </div>

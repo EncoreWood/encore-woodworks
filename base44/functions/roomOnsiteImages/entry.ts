@@ -579,6 +579,17 @@ export default async function (req) {
         return Response.json({ error: "Say what needs to be picked up first." }, { status: 400 });
       }
       const notes = text(body.notes, 2000);
+      // Attachments uploaded from the form: bounded, and reduced to a plain
+      // name/url pair so only a real file link is stored on the item.
+      const MAX_PICKUP_FILES = 10;
+      const files = (Array.isArray(body.files) ? body.files : [])
+        .slice(0, MAX_PICKUP_FILES)
+        .map((file) => ({
+          name: text(file?.name, 200),
+          url: text(file?.url, 1000),
+          ...(typeof file?.pts === "number" && Number.isFinite(file.pts) ? { pts: file.pts } : {}),
+        }))
+        .filter((file) => file.url);
       const type = PICKUP_TYPES.includes(body.type) ? body.type : "missing";
       const priority = PICKUP_PRIORITIES.includes(body.priority) ? body.priority : "medium";
 
@@ -607,6 +618,7 @@ export default async function (req) {
         type,
         priority,
         notes,
+        ...(files.length ? { files } : {}),
         stage: "open",
         status: "open",
         source: "project",

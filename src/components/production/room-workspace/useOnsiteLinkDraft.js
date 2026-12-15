@@ -3,7 +3,11 @@ import { useState } from "react";
 // Memory only: failed-link details never enter browser storage or another entity.
 // Explicit dismissal preserves the record id for a later retry of the same area.
 const drafts = new Map();
-const empty = () => ({ step: "choose", form: { title: "", type: "missing", priority: "medium", notes: "" }, created: null });
+const empty = () => ({
+  step: "choose",
+  form: { title: "", type: "missing", priority: "medium", notes: "", files: [] },
+  created: null,
+});
 
 export default function useOnsiteLinkDraft(photoId, points) {
   const key = JSON.stringify([photoId, points]);
