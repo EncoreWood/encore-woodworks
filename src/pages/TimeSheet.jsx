@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Clock, Plus, Trash2, Play, Square, Settings, Circle,
-  Calendar, Pencil, Briefcase, ArrowLeftRight,
+  Calendar, Pencil, Briefcase, ArrowLeftRight, Sunrise,
   UtensilsCrossed, ChevronDown, ChevronRight, PencilLine, User
 } from "lucide-react";
 import { format, addWeeks, startOfWeek, endOfWeek, eachDayOfInterval, isWithinInterval } from "date-fns";
@@ -25,6 +25,7 @@ import TimeDataTab from "../components/timesheet/TimeDataTab";
 import PayPeriodsView from "../components/timesheet/PayPeriodsView";
 import UsePtoButton from "../components/timesheet/UsePtoButton";
 import PayrollTab from "../components/timesheet/PayrollTab";
+import EndOfDayDialog from "../components/production/EndOfDayDialog";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { PTO_ACCRUAL_RATE, PTO_HOURS_PER_YEAR } from "@/lib/ptoAccrual";
@@ -325,6 +326,7 @@ export default function TimeSheet() {
   const [currentProjectName, setCurrentProjectName] = useState(null);
   const [showClockInModal, setShowClockInModal] = useState(false);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
+  const [showEndOfDay, setShowEndOfDay] = useState(false);
   const [clockLoading, setClockLoading] = useState(false);
 
   const [currentTab, setCurrentTab] = useState("timecard");
@@ -429,6 +431,26 @@ export default function TimeSheet() {
     queryClient.invalidateQueries({ queryKey: ["timeEditRequests"] });
   };
 
+  // Reads the employee's open entry so the clock widget matches the database —
+  // used on load and after the End of Day review clocks someone out.
+  const syncOpenEntry = async (employeeId) => {
+    if (!employeeId) return;
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const entries = await base44.entities.TimeEntry.filter({ employee_id: employeeId });
+    const open = entries.find(e => e.date === todayStr && e.clock_in && !e.clock_out);
+    if (open) {
+      setOpenTimeEntryId(open.id);
+      setCurrentProjectName(open.project_name || null);
+      const [h, m] = open.clock_in.split(":").map(Number);
+      const t = new Date(); t.setHours(h, m, 0, 0);
+      setClockInTime(t.getTime());
+    } else {
+      setOpenTimeEntryId(null);
+      setCurrentProjectName(null);
+      setClockInTime(null);
+    }
+  };
+
   useEffect(() => {
     if (!employees.length) return;
     const init = async () => {
@@ -440,16 +462,7 @@ export default function TimeSheet() {
         findMyEmployee(employees, user?.email);
       if (emp) {
         setSelectedEmployee(emp);
-        const todayStr = format(new Date(), "yyyy-MM-dd");
-        const entries = await base44.entities.TimeEntry.filter({ employee_id: emp.id });
-        const open = entries.find(e => e.date === todayStr && e.clock_in && !e.clock_out);
-        if (open) {
-          setOpenTimeEntryId(open.id);
-          setCurrentProjectName(open.project_name || null);
-          const [h, m] = open.clock_in.split(":").map(Number);
-          const t = new Date(); t.setHours(h, m, 0, 0);
-          setClockInTime(t.getTime());
-        }
+        await syncOpenEntry(emp.id);
       }
     };
     init();
@@ -730,6 +743,16 @@ export default function TimeSheet() {
           <TabsContent value="timecard" className="space-y-5 mt-5">
             {selectedEmployee ? (
               <>
+                {/* Employees only on their own card — the review is filed for the signed-in user */}
+                {findMyEmployee([selectedEmployee], currentUser?.email) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEndOfDay(true)}
+                    className="flex items-center justify-center gap-3 w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-extrabold text-2xl px-6 py-5 rounded-2xl shadow-lg ring-2 ring-amber-300 transition-all"
+                  >
+                    <Sunrise className="w-8 h-8" /> End of Day!
+                  </button>
+                )}
                 <ClockWidget
                   isClockedIn={!!clockInTime}
                   elapsedTime={elapsedTime}
@@ -1042,6 +1065,16 @@ export default function TimeSheet() {
 
       <ClockInModal open={showSwitchModal} onOpenChange={setShowSwitchModal} projects={projects}
         onConfirm={handleSwitchProject} title="Switch Job" confirmLabel="Switch" confirmClass="bg-amber-600 hover:bg-amber-700" />
+
+      <EndOfDayDialog
+        open={showEndOfDay}
+        onOpenChange={(open) => {
+          setShowEndOfDay(open);
+          // The review can clock the employee out — keep the clock widget in step
+          if (!open) syncOpenEntry(selectedEmployee?.id);
+        }}
+        currentUser={currentUser}
+      />
 
       <Dialog open={!!editingEntry} onOpenChange={(open) => { if (!open) setEditingEntry(null); }}>
         <DialogContent>
