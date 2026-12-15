@@ -748,9 +748,9 @@ export default function TimeSheet() {
                   <button
                     type="button"
                     onClick={() => setShowEndOfDay(true)}
-                    className="flex items-center justify-center gap-3 w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-extrabold text-2xl px-6 py-5 rounded-2xl shadow-lg ring-2 ring-amber-300 transition-all"
+                    className="flex items-center justify-center gap-2 w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold text-base px-4 py-2.5 rounded-xl shadow-md ring-1 ring-amber-300 transition-all"
                   >
-                    <Sunrise className="w-8 h-8" /> End of Day!
+                    <Sunrise className="w-5 h-5" /> End of Day!
                   </button>
                 )}
                 <ClockWidget
