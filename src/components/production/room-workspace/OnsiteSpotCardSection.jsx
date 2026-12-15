@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ExternalLink, Loader2, Pencil, Unlink } from "lucide-react";
+import { AlertTriangle, ExternalLink, Factory, Loader2, Pencil, Unlink } from "lucide-react";
+import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
 import useItemEditCapability from "@/hooks/useItemEditCapability";
 import { linkErrorMessage, unlinkMark } from "@/lib/onsitePhotoLinks";
-import { linkStatusLabel } from "./OnsitePhotoHotspots";
+import { adaptPickupItem } from "@/lib/pickupMissingModel";
+import { sendPickupToProduction } from "@/lib/sendPickupToProduction";
 
 const LABEL = "text-[10px] font-bold uppercase tracking-wide text-slate-400";
 
@@ -34,6 +36,8 @@ export default function OnsiteSpotCardSection({
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ title: "", priority: "medium", notes: "" });
   const [saving, setSaving] = useState(false);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -90,6 +94,47 @@ export default function OnsiteSpotCardSection({
     }
   };
 
+  // A status change goes through the same server capability as the Pickup list,
+  // so it writes this record's own stage + status pair and nothing else.
+  const saveStatus = async (status) => {
+    setSavingStatus(true);
+    setError("");
+    try {
+      const { data } = await base44.functions.invoke("editPickupMissingItem", {
+        action: "set_status",
+        source: "pickup",
+        item_id: item.id,
+        status,
+      });
+      if (data?.result !== "updated") throw new Error(data?.error || "Status was not changed");
+      queryClient.invalidateQueries({ queryKey: ["pickupItem", item.id] });
+      queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
+      onChanged?.();
+    } catch (err) {
+      setError(linkErrorMessage(err, "The status was not changed. Try again."));
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  // Sends the item into the shop as a real production card (Cut), linked back on
+  // the pickup record — the same card the Pickup list creates.
+  const send = async () => {
+    setSending(true);
+    setError("");
+    try {
+      await sendPickupToProduction(item);
+      queryClient.invalidateQueries({ queryKey: ["pickupItem", item.id] });
+      queryClient.invalidateQueries({ queryKey: ["pickupItems"] });
+      queryClient.invalidateQueries({ queryKey: ["productionItems"] });
+      onChanged?.();
+    } catch (err) {
+      setError(linkErrorMessage(err, "The item was not sent to production. Try again."));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const unlink = async () => {
     if (!window.confirm("Remove this pin from the photo? The pickup item stays in the list.")) return;
     setBusy(true);
@@ -110,6 +155,10 @@ export default function OnsiteSpotCardSection({
       setBusy(false);
     }
   };
+
+  // Already sent, or closed out: no second card is ever offered.
+  const resolved = (item?.stage || item?.status) === "resolved";
+  const sent = !!item?.production_item_id;
 
   return (
     <section className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
@@ -188,9 +237,12 @@ export default function OnsiteSpotCardSection({
               <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                 {item.type || "pickup"}
               </span>
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                {linkStatusLabel(item.stage || item.status)}
-              </span>
+              <MissingItemStatusSelect
+                item={adaptPickupItem(item)}
+                canEdit={canEdit}
+                busy={savingStatus || busy || sending}
+                onSelect={saveStatus}
+              />
               <span className="min-w-0 truncate text-[11px] text-slate-500">
                 {item.project_name || "No job"}
                 {item.room_name ? ` · ${item.room_name}` : ""}
@@ -209,6 +261,16 @@ export default function OnsiteSpotCardSection({
             {canEdit && (
               <Button variant="outline" className="h-10 gap-1.5 text-xs" onClick={startEdit} disabled={busy}>
                 <Pencil className="w-3.5 h-3.5" /> Edit details
+              </Button>
+            )}
+            {canEdit && !sent && !resolved && (
+              <Button
+                className="h-10 gap-1.5 text-xs bg-amber-600 hover:bg-amber-700"
+                onClick={send}
+                disabled={sending || busy}
+              >
+                {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Factory className="w-3.5 h-3.5" />}
+                Send to production
               </Button>
             )}
             {item.production_item_id && (
