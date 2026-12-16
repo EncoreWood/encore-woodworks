@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { LayoutDashboard, Home, Factory, MessageSquare, Clock, Menu, ListTodo } from "lucide-react";
+import { LayoutDashboard, Home, Factory, MessageSquare, Clock, Menu, ListTodo, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { base44 } from "@/api/base44Client";
@@ -20,6 +20,12 @@ const ALL_TABS = [
 ];
 
 const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet"]);
+
+// Salaried employees don't clock in, so their Time tab becomes the Calendar.
+const CALENDAR_TAB = { label: "Calendar", icon: Calendar, page: "Calendar", scope: ["Calendar"] };
+
+const tabsFor = (salaried) =>
+  ALL_TABS.map((tab) => (tab.page === "TimeSheet" && salaried ? CALENDAR_TAB : tab));
 
 // One place decides what "current" means, so the highlight and the tap target
 // can never disagree.
@@ -40,18 +46,23 @@ export default function MobileTabBar({ onOpenMenu }) {
   useEffect(() => {
     const load = async () => {
       const user = await base44.auth.me();
-      if (user?.role === "admin") { setTabs(ALL_TABS); return; }
       const emps = await base44.entities.Employee.list();
       const emp = findMyEmployee(emps, user?.email);
+      const salaried = emp?.pay_type === "salary";
+      const available = tabsFor(salaried);
+      // The Calendar replaces Time for salaried employees, so it is always kept.
+      const keepCalendar = (tab) => salaried && tab.page === CALENDAR_TAB.page;
+      if (user?.role === "admin") { setTabs(available); return; }
       if (emp) {
         const allowed = new Set(emp.allowed_pages || []);
-        setTabs(ALL_TABS.filter(tab =>
-          tab.page === MORE_PAGE ||
+        setTabs(available.filter(tab =>
+          tab.page === MORE_PAGE || keepCalendar(tab) ||
           tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
         ));
       } else {
-        setTabs(ALL_TABS.filter(tab =>
-          tab.page === MORE_PAGE || tab.scope.some(p => ALWAYS_ALLOWED.has(p))
+        setTabs(available.filter(tab =>
+          tab.page === MORE_PAGE || keepCalendar(tab) ||
+          tab.scope.some(p => ALWAYS_ALLOWED.has(p))
         ));
       }
     };
