@@ -256,6 +256,7 @@ export default function MyAssignments() {
         open={showTaskDialog}
         onOpenChange={setShowTaskDialog}
         fixedEmployee={myEmployee}
+        employees={isAdmin ? employees.filter((e) => !e.archived) : []}
         currentUser={currentUser}
         onCreated={() => queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] })}
       />

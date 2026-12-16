@@ -81,7 +81,7 @@ export default function TaskCreateDialog({
             />
           </div>
 
-          {!fixedEmployee && (
+          {!fixedEmployee && employees.length > 0 && (
             <div>
               <Label>Assign to</Label>
               <Select
