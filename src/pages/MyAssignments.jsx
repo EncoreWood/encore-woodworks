@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
+import CleaningTaskCard from "@/components/tasks/CleaningTaskCard";
+import { getTodayCleaning, cleaningWeekPayload } from "@/lib/cleaningToday";
 import { RANGE_OPTIONS, completedInRange } from "@/lib/productivity";
 
 export default function MyAssignments() {
@@ -53,6 +55,40 @@ export default function MyAssignments() {
     queryFn: () => base44.entities.Project.filter({ archived: false }, "-updated_date", 200),
   });
 
+  // Today's cleaning duty comes from the same rotation the Calendar shows.
+  const { data: cleaningSchedules = [] } = useQuery({
+    queryKey: ["cleaningSchedules"],
+    queryFn: () => base44.entities.CleaningSchedule.list(),
+  });
+
+  const todayCleaning = useMemo(() => {
+    if (!currentUser) return null;
+    const cleaning = getTodayCleaning(cleaningSchedules, employees);
+    if (!cleaning) return null;
+    if (isAdmin) return cleaning;
+    const name = (currentUser.full_name || "").trim().toLowerCase();
+    const mine = cleaning.people.some((p) => p.trim().toLowerCase() === name);
+    return mine ? cleaning : null;
+  }, [cleaningSchedules, employees, currentUser, isAdmin]);
+
+  const [savingCleaning, setSavingCleaning] = useState(false);
+
+  const toggleCleaning = async (completed) => {
+    if (!todayCleaning) return;
+    setSavingCleaning(true);
+    try {
+      const data = cleaningWeekPayload(todayCleaning, completed);
+      if (todayCleaning.isSaved) {
+        await base44.entities.CleaningSchedule.update(todayCleaning.week.id, data);
+      } else {
+        await base44.entities.CleaningSchedule.create(data);
+      }
+      queryClient.invalidateQueries({ queryKey: ["cleaningSchedules"] });
+    } finally {
+      setSavingCleaning(false);
+    }
+  };
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Task.update(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] }),
@@ -65,7 +101,9 @@ export default function MyAssignments() {
 
   const pendingTasks = tasks.filter((t) => t.status !== "completed");
   const completedTasks = tasks.filter((t) => t.status === "completed");
-  const pendingCount = pendingTasks.length + (isAdmin ? 0 : myDrawingsProjects.length);
+  const cleaningPending = todayCleaning && !todayCleaning.completed ? 1 : 0;
+  const pendingCount =
+    pendingTasks.length + (isAdmin ? 0 : myDrawingsProjects.length) + cleaningPending;
 
   const handleToggle = (task) => {
     const completing = task.status !== "completed";
@@ -151,7 +189,7 @@ export default function MyAssignments() {
           <div className="text-center py-12 text-slate-400">
             <Loader2 className="w-6 h-6 mx-auto animate-spin" />
           </div>
-        ) : pendingCount === 0 && tasks.length === 0 ? (
+        ) : pendingCount === 0 && tasks.length === 0 && !todayCleaning ? (
           <div className="text-center py-16 text-slate-400">
             <CheckCircle2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="font-medium">{isAdmin ? "No tasks yet" : "No tasks assigned to you"}</p>
@@ -159,6 +197,14 @@ export default function MyAssignments() {
         ) : (
           <>
             <div className="space-y-2">
+              {todayCleaning && (
+                <CleaningTaskCard
+                  cleaning={todayCleaning}
+                  onToggle={toggleCleaning}
+                  saving={savingCleaning}
+                  showNames={isAdmin}
+                />
+              )}
               {!isAdmin &&
                 myDrawingsProjects.map((project) => (
                   <Link
