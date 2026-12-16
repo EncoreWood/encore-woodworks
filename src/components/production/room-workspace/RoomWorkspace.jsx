@@ -312,6 +312,10 @@ export default function RoomWorkspace({
       }}
     >
     <div
+      // The view is portalled out of the page but stays a React child of the room
+      // card that opened it, so clicks here must not reach that card's own
+      // "open the room" handler — otherwise Exit closes it and reopens it at once.
+      onClick={(e) => e.stopPropagation()}
       className="fixed left-0 right-0 bottom-0 z-30 bg-slate-200/80 p-1 sm:p-2"
       style={{
         top: stripTop,
