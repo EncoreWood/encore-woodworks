@@ -1,0 +1,23 @@
+{
+  "type": "gusto",
+  "scopes": [
+    "companies:read",
+    "company_federal_taxes:read",
+    "company_onboarding_status:read",
+    "company_reports:read",
+    "company_reports:read:excludes_sensitive_columns",
+    "compensations:read",
+    "contractors:read",
+    "departments:read",
+    "employee_benefits:read",
+    "employees:read",
+    "employments:read",
+    "jobs:read",
+    "pay_schedules:read",
+    "salary_estimates:read",
+    "tasks:read",
+    "time_off_policies:read",
+    "time_off_requests:read",
+    "time_sheet:read"
+  ]
+}
