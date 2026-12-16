@@ -25,6 +25,7 @@ import TimeDataTab from "../components/timesheet/TimeDataTab";
 import PayPeriodsView from "../components/timesheet/PayPeriodsView";
 import UsePtoButton from "../components/timesheet/UsePtoButton";
 import PayrollTab from "../components/timesheet/PayrollTab";
+import GustoTab from "../components/timesheet/GustoTab";
 import EndOfDayDialog from "../components/production/EndOfDayDialog";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
@@ -730,11 +731,12 @@ export default function TimeSheet() {
 
         {/* Tabs */}
         <Tabs value={currentTab} onValueChange={setCurrentTab}>
-          <TabsList className={`grid w-full ${isAdmin ? "grid-cols-6" : "grid-cols-2"}`}>
+          <TabsList className={`grid w-full ${isAdmin ? "grid-cols-7" : "grid-cols-2"}`}>
             {isAdmin && <TabsTrigger value="overview">Team</TabsTrigger>}
             <TabsTrigger value="timecard">Time Card</TabsTrigger>
             <TabsTrigger value="vacation">Days Off / PTO</TabsTrigger>
             {isAdmin && <TabsTrigger value="payroll">Payroll</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="gusto">Gusto</TabsTrigger>}
             {isAdmin && <TabsTrigger value="data">Data</TabsTrigger>}
             {isAdmin && <TabsTrigger value="settings"><Settings className="w-3.5 h-3.5" /></TabsTrigger>}
           </TabsList>
@@ -983,6 +985,18 @@ export default function TimeSheet() {
           {isAdmin && (
             <TabsContent value="payroll" className="mt-5">
               <PayrollTab employees={employees} timeEntries={timeEntries} vacations={allVacations} accrualRate={settings[0]?.accrual_rate || PTO_ACCRUAL_RATE} />
+            </TabsContent>
+          )}
+
+          {/* GUSTO TAB */}
+          {isAdmin && (
+            <TabsContent value="gusto" className="mt-5">
+              <GustoTab
+                employees={employees}
+                timeEntries={timeEntries}
+                periodStart={periodStart}
+                periodEnd={periodEnd}
+              />
             </TabsContent>
           )}
 
