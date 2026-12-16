@@ -93,13 +93,19 @@ export default function OnsiteImageViewer({
   };
 
   // A pin that points at a live pickup item opens the side pane beside the photo
-  // with that item, its attachments and this spot's notes — never a popup. A spot
-  // with no card, or one whose card has gone, opens its own notes and tasks.
+  // with that item, its attachments and this spot's notes — never a popup. A pin on
+  // a production card opens the spot panel with the real card, its missing and
+  // pickup rows and this spot's notes. A spot with no card, or one whose card has
+  // gone, opens its own notes and tasks.
   const openHotspot = ({ link, index } = {}) => {
     const key = spotKeyForMark(overlay[index]);
     if (link?.exists && link.kind === "pickup" && key) {
       setNotesOpen(true);
       setSpotView({ link, key });
+      return;
+    }
+    if (link?.exists && key) {
+      openSpot(index, link);
       return;
     }
     if (link?.exists) {
