@@ -49,6 +49,7 @@ import PdfViewer from './pages/PdfViewer';
 import EmployeeEvaluation from './pages/EmployeeEvaluation';
 import CalendarTester from './pages/CalendarTester';
 import TabShell from './components/tabs/TabShell';
+import OAuthConsent from './pages/OAuthConsent';
 import AppUpdateWatcher from '@/components/AppUpdateWatcher';
 import { FilePreviewProvider } from '@/components/files/FilePreviewProvider';
 
@@ -146,7 +147,12 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
-          <AuthenticatedApp />
+          <Routes>
+            {/* MCP consent page: mounted outside the auth gate and app shell — the
+                page handles the signed-out case itself, preserving the ctx handle. */}
+            <Route path="/oauth/consent" element={<OAuthConsent />} />
+            <Route path="*" element={<AuthenticatedApp />} />
+          </Routes>
         </Router>
         <Toaster />
         <AppUpdateWatcher />
