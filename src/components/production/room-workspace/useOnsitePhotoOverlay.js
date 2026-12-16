@@ -23,6 +23,9 @@ export default function useOnsitePhotoOverlay(photoId) {
         // the function from the records themselves. Only these three values come
         // back — never a person, a contact or a file link.
         links: Array.isArray(data?.links) ? data.links : [],
+        // Per tag: how many things hang on it and how many are still open, so a
+        // tag reads red while work is left and green once it is all done.
+        spots: Array.isArray(data?.spots) ? data.spots : [],
       };
     },
     enabled: !!photoId,

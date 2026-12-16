@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
 import { ChevronLeft, ChevronRight, Layers, Link2, Loader2, PenLine, RotateCw, StickyNote, Trash2, X } from "lucide-react";
 import useOnsitePhotoBlob from "./useOnsitePhotoBlob";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
@@ -144,6 +145,21 @@ export default function OnsiteImageViewer({
     queryClient.invalidateQueries({ queryKey: ["productionItems"] });
     queryClient.invalidateQueries({ queryKey: ["roomLinkedCards"] });
     onChanged?.();
+  };
+
+  // Deleting a tag takes the mark and the spot's own notes and tasks with it. The
+  // card it pointed at is never touched.
+  const deleteSpot = async (key) => {
+    const { data } = await base44.functions.invoke("roomOnsiteImages", {
+      action: "delete_spot",
+      photo_id: image.id,
+      spot_id: key,
+      rev: overlayRev,
+    });
+    if (data?.error) throw new Error(data.error);
+    closeSpotPanel();
+    queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", image.id] });
+    afterLinksChanged();
   };
   // Bumped by the header button so the note field is focused again on demand.
   const [focusRequest, setFocusRequest] = useState(focusNotes ? 1 : 0);
@@ -339,6 +355,7 @@ export default function OnsiteImageViewer({
                     stageRef={stageRef}
                     overlay={overlay}
                     links={links}
+                    spotStates={overlayData?.spots || []}
                     onOpen={openHotspot}
                   />
                 )}
@@ -386,6 +403,7 @@ export default function OnsiteImageViewer({
           }}
           onClose={closeSpotPanel}
           onChanged={afterLinksChanged}
+          onDelete={() => deleteSpot(spotPanel.key)}
         />
       )}
 

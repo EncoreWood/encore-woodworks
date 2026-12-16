@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, MapPin, MoveHorizontal, RotateCcw, X } from "lucide-react";
+import { ExternalLink, Loader2, MapPin, MoveHorizontal, RotateCcw, Trash2, X } from "lucide-react";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import SpotProductionCard from "@/components/production/spot/SpotProductionCard";
 import useMarkedSpotPanel from "./useMarkedSpotPanel";
@@ -29,8 +29,11 @@ export default function OnsiteSpotDialog({
   onOpenLink,
   onClose,
   onChanged,
+  onDelete,
 }) {
   const panelRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const { position, dragging, onHeaderPointerDown, onHeaderKeyDown, snapTo } = useMarkedSpotPanel({
     open: !!spotKey && !!photoId,
     spotKey,
@@ -56,6 +59,28 @@ export default function OnsiteSpotDialog({
   }, [spotKey, onClose]);
 
   if (!spotKey || !photoId) return null;
+
+  // Deleting a tag removes the mark and the notes and tasks written on it. The
+  // card it points at is never deleted.
+  const removeSpot = async () => {
+    if (busy || !onDelete) return;
+    if (
+      !window.confirm(
+        "Delete this tag? Its notes and tasks go with it. The card it points at is not deleted."
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onDelete();
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || "The tag was not deleted.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const isProductionLink = link?.kind === "production" && link?.exists;
   const side = position && position.x + 40 < window.innerWidth / 2 ? "left" : "right";
@@ -111,6 +136,18 @@ export default function OnsiteSpotDialog({
           >
             <RotateCcw className="h-4 w-4" />
           </button>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={removeSpot}
+              disabled={busy}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-red-100 hover:text-red-700 disabled:opacity-50"
+              title="Delete this tag"
+              aria-label="Delete this tag"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -120,6 +157,12 @@ export default function OnsiteSpotDialog({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {error && (
+          <p className="flex-shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-[11px] text-red-700">
+            {error}
+          </p>
+        )}
 
         {/* Phones: snap the panel to a named edge instead of dragging it around. */}
         <div className="flex flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 py-1 sm:hidden">

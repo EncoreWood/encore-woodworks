@@ -70,6 +70,9 @@ export default function OnsitePhotoNotesTasksPanel({
         return false;
       }
       queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", image.id] });
+      // A task's state decides whether its tag reads red or green, so the photo's
+      // markup counts are re-read with every change here.
+      queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoOverlay", image.id] });
       onChanged?.();
       return true;
     } catch (err) {

@@ -42,7 +42,7 @@ export const linkKindLabel = (kind) => (kind === "production" ? "Production card
  * never shown for an unavailable one. The name is painted by the pin, never by a
  * second control, so the pin stays the one tap target.
  */
-export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], links = [], onOpen }) {
+export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], links = [], spotStates = [], onOpen }) {
   const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
 
   const measure = useCallback(() => {
@@ -86,6 +86,9 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
     .map((mark, index) => ({ mark, index, key: spotKeyForMark(mark) }))
     .filter((spot) => spot.key);
   const linkByIndex = new Map(links.map((link) => [link.index, link]));
+  // Each tag's own workload, counted by the server with the markup: a tag with
+  // anything still open reads red, and green once everything on it is done.
+  const stateByKey = new Map(spotStates.map((spot) => [spot.key, spot]));
 
   if (!box.width || !box.height || !spots.length) return null;
 
@@ -112,6 +115,27 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
         // Nothing is stored for it, and an unavailable card keeps a plain pin.
         const pinLabel = pin && link?.exists && link.title ? link.title : "";
 
+        // Red while anything on the tag is unfinished, green once it all is.
+        // A tag with nothing hanging on it keeps its neutral colour.
+        const state = stateByKey.get(key);
+        const needsWork = !!state && state.open > 0;
+        const finished = !!state && state.total > 0 && state.open === 0;
+        const stateLabel = needsWork ? " · Needs attention" : finished ? " · Done" : "";
+        const frameClass = needsWork
+          ? "border-red-400/90 bg-red-400/10 hover:bg-red-400/25"
+          : finished
+            ? "border-emerald-400/90 bg-emerald-400/10 hover:bg-emerald-400/25"
+            : link
+              ? "border-sky-400/90 bg-sky-400/10 hover:bg-sky-400/25"
+              : "border-amber-300/90 bg-amber-300/10 hover:bg-amber-300/25";
+        const dotClass = needsWork
+          ? "bg-red-500"
+          : finished
+            ? "bg-emerald-500"
+            : link
+              ? "bg-sky-500"
+              : "bg-amber-500";
+
         return (
           <Fragment key={`${key}-${index}`}>
             <button
@@ -123,9 +147,7 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
               className={cn(
                 "pointer-events-auto absolute flex items-center justify-center rounded-lg outline-none",
                 "border-2 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900",
-                link
-                  ? "border-sky-400/90 bg-sky-400/10 hover:bg-sky-400/25"
-                  : "border-amber-300/90 bg-amber-300/10 hover:bg-amber-300/25"
+                frameClass
               )}
               style={{
                 left: `${center.x * 100}%`,
@@ -134,14 +156,14 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
                 height: hitHeight,
                 transform: "translate(-50%, -50%)",
               }}
-              title={label}
-              aria-label={label}
+              title={`${label}${stateLabel}`}
+              aria-label={`${label}${stateLabel}`}
             >
               {pin ? (
                 <span
                   className={cn(
                     "flex h-7 w-7 items-center justify-center rounded-full text-white shadow-md",
-                    link ? "bg-sky-500" : "bg-amber-500"
+                    dotClass
                   )}
                 >
                   <MapPin className="h-4 w-4" />
@@ -150,7 +172,7 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
                 <span
                   className={cn(
                     "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white shadow",
-                    link ? "bg-sky-500" : "bg-amber-500"
+                    dotClass
                   )}
                 >
                   {spots.length > 1 ? position + 1 : <MapPin className="h-3.5 w-3.5" />}

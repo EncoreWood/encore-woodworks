@@ -29,7 +29,7 @@ import {
   targetKey,
   taskNotesProblem,
 } from "../../shared/roomPhotoNotes.js";
-import { spotKeyProblem } from "../../shared/roomPhotoNotes.js";
+import { spotKeyForMark, spotKeyProblem } from "../../shared/roomPhotoNotes.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
 // this function: the caller is checked against the app's own staff roster and
@@ -46,6 +46,7 @@ const ACTIONS = [
   "photo_notes",
   "photo_overlay",
   "save_photo_overlay",
+  "delete_spot",
   "production_card_options",
   "create_pickup_from_photo",
   "add_photo_note",
@@ -226,7 +227,46 @@ export default async function (req) {
           title: usable ? entry.title : "",
           type: usable ? entry.type : "",
           status: usable ? entry.status : "",
+          // Finished means nothing is left to do on it: a production card is done
+          // at Complete, a pickup/missing item once it is Resolved.
+          done: usable
+            ? target.kind === "production"
+              ? entry.status === "complete"
+              : entry.status === "resolved"
+            : false,
         };
+      });
+    };
+
+    /**
+     * Whether each saved spot still has work on it, so the tag itself can say so
+     * before anyone taps: the spot's own open tasks plus the card it points at.
+     * Only counts leave the server — never note text, never a person.
+     */
+    const spotStates = async (photo, overlay, links) => {
+      const spots = (Array.isArray(overlay) ? overlay : [])
+        .map((mark, index) => ({ index, key: spotKeyForMark(mark) }))
+        .filter((spot) => spot.key);
+      if (!spots.length) return [];
+      const rows = await entities.RoomPhotoNoteTask.filter(
+        { photo_id: photo.id, kind: "task" },
+        { limit: MAX_ANNOTATIONS_PER_PHOTO }
+      );
+      const bySpot = new Map();
+      for (const row of rows?.items || []) {
+        const key = row?.spot_id || "";
+        if (!key) continue;
+        const current = bySpot.get(key) || { total: 0, open: 0 };
+        current.total += 1;
+        if (!row.done) current.open += 1;
+        bySpot.set(key, current);
+      }
+      const linkByIndex = new Map((links || []).map((link) => [link.index, link]));
+      return spots.map(({ index, key }) => {
+        const task = bySpot.get(key) || { total: 0, open: 0 };
+        const link = linkByIndex.get(index);
+        const linked = link?.exists ? { total: 1, open: link.done ? 0 : 1 } : { total: 0, open: 0 };
+        return { key, open: task.open + linked.open, total: task.total + linked.total };
       });
     };
 
@@ -495,6 +535,7 @@ export default async function (req) {
       if (found.error) return Response.json({ error: found.error }, { status: found.status });
 
       const overlay = Array.isArray(found.photo.overlay) ? found.photo.overlay : [];
+      const links = await resolveLinks(found.photo, overlay);
       return Response.json({
         allowed: true,
         photo_id: found.photo.id,
@@ -502,7 +543,10 @@ export default async function (req) {
         rev: Number(found.photo.overlay_rev) || 0,
         // Live title/type/status for the card each hotspot points at, resolved
         // from the records themselves in the same read as the markup.
-        links: await resolveLinks(found.photo, overlay),
+        links,
+        // Which tags still have open tasks or an unfinished card, so the tag
+        // reads red until everything on it is done and green once it is.
+        spots: await spotStates(found.photo, overlay, links),
       });
     }
 
@@ -568,12 +612,62 @@ export default async function (req) {
         );
       }
 
+      const savedLinks = await resolveLinks(persisted, saved);
       return Response.json({
         allowed: true,
         overlay: saved,
         rev: savedRev,
-        links: await resolveLinks(persisted, saved),
+        links: savedLinks,
+        spots: await spotStates(persisted, saved, savedLinks),
       });
+    }
+
+    // ---- Delete one saved tag ---------------------------------------------
+    // Removing a tag removes the spot's own notes and tasks with it, so nothing
+    // is left hanging on a mark that no longer exists. Entries written by someone
+    // else keep the rule they already have: only their author or an admin may
+    // take them away, so the tag is refused rather than emptying them out.
+    if (action === "delete_spot") {
+      const found = await annotationPhoto(body);
+      if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+      const current = Number(found.photo.overlay_rev) || 0;
+      const claimed = Number(body.rev);
+      if (!Number.isInteger(claimed) || claimed !== current) {
+        return Response.json(
+          { error: "Someone else saved markup on this photo. Reopen it to see the latest.", rev: current },
+          { status: 409 }
+        );
+      }
+
+      const overlay = Array.isArray(found.photo.overlay) ? found.photo.overlay : [];
+      const key = text(body.spot_id, 80);
+      const index = overlay.findIndex((mark) => spotKeyForMark(mark) === key);
+      if (index < 0) return Response.json({ error: "That tag is no longer on the photo." }, { status: 404 });
+
+      const rows = await entities.RoomPhotoNoteTask.filter(
+        { photo_id: found.photo.id },
+        { limit: MAX_ANNOTATIONS_PER_PHOTO }
+      );
+      const entries = (rows?.items || []).filter((row) => (row?.spot_id || "") === key);
+      const blocked = entries.some(
+        (row) => !mayRemoveAnnotation(row, { email: user.email, isAdmin: decision.isAdmin })
+      );
+      if (blocked) {
+        return Response.json(
+          { error: "This tag holds notes or tasks from someone else. Only they or an admin can delete it." },
+          { status: 403 }
+        );
+      }
+
+      const next = overlay.filter((_, i) => i !== index);
+      await entities.RoomOnsiteImage.update(found.photo.id, {
+        overlay: next,
+        overlay_rev: current + 1,
+      });
+      for (const row of entries) await entities.RoomPhotoNoteTask.delete(row.id);
+
+      return Response.json({ allowed: true, overlay: next, rev: current + 1 });
     }
 
     // ---- The room's own production cards, to link a hotspot to ------------
