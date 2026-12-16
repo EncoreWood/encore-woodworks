@@ -3,8 +3,8 @@ import { useState } from "react";
 const STORAGE_KEY = "pinnedNavPages";
 const DEFAULTS_KEY = "pinnedNavPagesDefaults";
 // Bump this when a page is added to the defaults below so existing browsers pick it up once.
-const DEFAULTS_VERSION = "v2";
-const DEFAULT_PINNED = ["ShopProduction", "Kanban", "Calendar"];
+const DEFAULTS_VERSION = "v3";
+const DEFAULT_PINNED = ["ShopProduction", "Kanban", "Calendar", "MyAssignments"];
 
 function loadPinned() {
   try {

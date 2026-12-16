@@ -149,7 +149,7 @@ export default function Layout({ children, currentPageName }) {
         { name: "Chat", icon: MessageSquare, iconName: "MessageSquare", page: "ChatBoard" },
         { name: "Forms", icon: FileText, iconName: "FileText", page: "Forms" },
           { name: "Struggles & Solutions", icon: FileText, iconName: "FileText", page: "StrugglesSolutions" },
-          { name: "My Assignments", icon: ListTodo, iconName: "ListTodo", page: "MyAssignments" },
+          { name: "Tasks", icon: ListTodo, iconName: "ListTodo", page: "MyAssignments" },
           { name: "Flow", icon: Workflow, iconName: "Workflow", page: "Flow" },
           { name: "Privacy Policy", icon: FileText, iconName: "FileText", page: "PrivacyPolicy" }
       ]
