@@ -11,6 +11,7 @@ const MORE_PAGE = "__more__";
 
 const ALL_TABS = [
   { label: "Time", icon: Clock, page: "TimeSheet", scope: ["TimeSheet"] },
+  { label: "Calendar", icon: Calendar, page: "Calendar", scope: ["Calendar"] },
   { label: "Dashboard", icon: LayoutDashboard, page: "Dashboard", scope: ["Dashboard"] },
   { label: "Projects", icon: Home, page: "Kanban", scope: ["Kanban", "ProjectDetails"] },
   { label: "Shop", icon: Factory, page: "ShopProduction", scope: ["ShopProduction"] },
@@ -19,13 +20,11 @@ const ALL_TABS = [
   { label: "More", icon: Menu, page: MORE_PAGE, scope: [] },
 ];
 
-const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet"]);
+const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "Calendar"]);
 
-// Salaried employees don't clock in, so their Time tab becomes the Calendar.
-const CALENDAR_TAB = { label: "Calendar", icon: Calendar, page: "Calendar", scope: ["Calendar"] };
-
+// Salaried employees don't clock in, so they get no Time tab — the Calendar stays.
 const tabsFor = (salaried) =>
-  ALL_TABS.map((tab) => (tab.page === "TimeSheet" && salaried ? CALENDAR_TAB : tab));
+  ALL_TABS.filter((tab) => !(salaried && tab.page === "TimeSheet"));
 
 // One place decides what "current" means, so the highlight and the tap target
 // can never disagree.
@@ -50,18 +49,16 @@ export default function MobileTabBar({ onOpenMenu }) {
       const emp = findMyEmployee(emps, user?.email);
       const salaried = emp?.pay_type === "salary";
       const available = tabsFor(salaried);
-      // The Calendar replaces Time for salaried employees, so it is always kept.
-      const keepCalendar = (tab) => salaried && tab.page === CALENDAR_TAB.page;
       if (user?.role === "admin") { setTabs(available); return; }
       if (emp) {
         const allowed = new Set(emp.allowed_pages || []);
         setTabs(available.filter(tab =>
-          tab.page === MORE_PAGE || keepCalendar(tab) ||
+          tab.page === MORE_PAGE ||
           tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
         ));
       } else {
         setTabs(available.filter(tab =>
-          tab.page === MORE_PAGE || keepCalendar(tab) ||
+          tab.page === MORE_PAGE ||
           tab.scope.some(p => ALWAYS_ALLOWED.has(p))
         ));
       }
