@@ -557,7 +557,12 @@
           },
           "completed": {
             "type": "boolean",
-            "default": false
+            "default": false,
+            "description": "Room signed off as installed. Shared by the room cards on the project and the Install phase's rooms checklist on the Project Timeline."
+          },
+          "completed_at": {
+            "type": "string",
+            "description": "ISO timestamp of when the room was ticked complete in the Install phase. Empty when the room is not complete."
           },
           "glb_url": {
             "type": "string"

@@ -581,7 +581,7 @@ export default function ProjectDetails() {
                           checked={room.completed}
                           onCheckedChange={(checked) => {
                             const updatedRooms = [...project.rooms];
-                            updatedRooms[idx] = { ...room, completed: checked };
+                            updatedRooms[idx] = { ...room, completed: checked, completed_at: checked ? new Date().toISOString() : "" };
                             updateMutation.mutate({ rooms: updatedRooms });
                           }}
                           onClick={(e) => e.stopPropagation()}

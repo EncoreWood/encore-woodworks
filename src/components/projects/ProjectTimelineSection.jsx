@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import TimelineChecklist from "@/components/projects/TimelineChecklist";
 import TimelineStatusSelector from "@/components/projects/TimelineStatusSelector";
+import PhaseRoomsChecklist from "@/components/projects/PhaseRoomsChecklist";
 import { getProgressStatus, statusUpdateFields, STATUS_BADGE_CLASSES, STATUS_BAR_COLOR } from "@/components/projects/timelineStatus";
 import { calcOrdersCompletion, ordersStatusFromPct } from "@/components/projects/ordersCompletion";
 
@@ -275,6 +276,28 @@ export default function ProjectTimelineSection({ project }) {
     }
   };
 
+  // Install phase room tick-off. Rooms live on the Project record and are shared with
+  // the project's room cards, so there is one source of truth for room completion.
+  const projectRooms = project?.rooms || [];
+  const roomsDone = projectRooms.filter(r => r.completed).length;
+  const roomsPct = projectRooms.length ? Math.round((roomsDone / projectRooms.length) * 100) : 0;
+  const installPhase = events.find(e => e.event_name === "Install") || null;
+
+  const setInstallPhaseComplete = async (complete) => {
+    if (!project?.id) return;
+    if (installPhase) {
+      await base44.entities.TimelineEvent.update(installPhase.id, {
+        is_completed: complete,
+        progress_status: complete ? "completed" : "in_progress",
+        completed_date: complete ? format(new Date(), "yyyy-MM-dd") : null,
+      });
+      queryClient.invalidateQueries({ queryKey: ["timelineEvents", project.id] });
+    }
+    await base44.entities.Project.update(project.id, { installation_complete: complete });
+    queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+    queryClient.invalidateQueries({ queryKey: ["projects"] });
+  };
+
   const showSpinner = isLoading;
 
   return (
@@ -416,9 +439,32 @@ export default function ProjectTimelineSection({ project }) {
                         </div>
                       </div>
 
+                      {/* Install rooms summary — stays readable while the phase is collapsed */}
+                      {event.event_name === "Install" && projectRooms.length > 0 && (
+                        <div className="flex items-center gap-2 pb-1.5" style={{ paddingLeft: 20 }}>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {roomsDone} of {projectRooms.length} rooms installed
+                          </span>
+                          <div className="h-1.5 w-20 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${roomsPct}%` }} />
+                          </div>
+                        </div>
+                      )}
+
                       {/* Expandable checklist */}
                       {isExpanded && (
                         <div className="mb-2 pl-2" style={{ paddingLeft: LABEL_COL_WIDTH + 8 }}>
+                          {event.event_name === "Install" && !clientView && (
+                            <div className="mb-2">
+                              <PhaseRoomsChecklist
+                                project={project}
+                                rooms={projectRooms}
+                                phase={event}
+                                onPhaseComplete={() => setInstallPhaseComplete(true)}
+                                onPhaseReopen={() => setInstallPhaseComplete(false)}
+                              />
+                            </div>
+                          )}
                           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1.5">
                             {event._checklist.length === 0 && !clientView && (
                               <p className="text-xs text-slate-400">No checklist items yet.</p>
