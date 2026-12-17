@@ -32,6 +32,24 @@ const isTabActive = (tab, pageName) => tab.scope.includes(pageName);
 
 const pageKeyOf = (path) => (path || "").split("?")[0].replace(/^\//, "");
 
+// The bar mounts with the app shell, and the shell remounts. The signed-in user
+// and the staff roster are read once per session and shared by every mount, so
+// opening the app never re-reads the whole employee list.
+let _tabsPromise = null;
+const loadRoster = () => {
+  if (!_tabsPromise) {
+    _tabsPromise = (async () => {
+      const user = await base44.auth.me();
+      const emps = await base44.entities.Employee.list();
+      return { user, emp: findMyEmployee(emps, user?.email) };
+    })().catch((error) => {
+      _tabsPromise = null;
+      throw error;
+    });
+  }
+  return _tabsPromise;
+};
+
 export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -43,27 +61,27 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0 }) {
   const bottomOffset = useVisualViewportBottom();
 
   useEffect(() => {
-    const load = async () => {
-      const user = await base44.auth.me();
-      const emps = await base44.entities.Employee.list();
-      const emp = findMyEmployee(emps, user?.email);
-      const salaried = emp?.pay_type === "salary";
-      const available = tabsFor(salaried);
-      if (user?.role === "admin") { setTabs(available); return; }
-      if (emp) {
-        const allowed = new Set(emp.allowed_pages || []);
-        setTabs(available.filter(tab =>
-          tab.page === MORE_PAGE ||
-          tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
-        ));
-      } else {
-        setTabs(available.filter(tab =>
-          tab.page === MORE_PAGE ||
-          tab.scope.some(p => ALWAYS_ALLOWED.has(p))
-        ));
-      }
-    };
-    load();
+    let cancelled = false;
+    loadRoster()
+      .then(({ user, emp }) => {
+        if (cancelled) return;
+        const available = tabsFor(emp?.pay_type === "salary");
+        if (user?.role === "admin") { setTabs(available); return; }
+        if (emp) {
+          const allowed = new Set(emp.allowed_pages || []);
+          setTabs(available.filter(tab =>
+            tab.page === MORE_PAGE ||
+            tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
+          ));
+        } else {
+          setTabs(available.filter(tab =>
+            tab.page === MORE_PAGE ||
+            tab.scope.some(p => ALWAYS_ALLOWED.has(p))
+          ));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, []);
 
   // Remember where each tab was, keyed off the URL itself — never off the

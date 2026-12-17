@@ -4,14 +4,19 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClientInstance = new QueryClient({
 	defaultOptions: {
 		queries: {
-			// Refetch every 30 seconds in the background to keep all devices in sync.
-			// Individual queries can override this by passing refetchInterval: false
-			// (e.g. when a form is open) to prevent data from refreshing mid-edit.
-			refetchInterval: 30_000,
-			refetchIntervalInBackground: false,  // only poll when tab is visible
-			refetchOnWindowFocus: true,           // also re-sync when user switches back to tab
-			staleTime: 10_000,                    // consider data fresh for 10s to avoid redundant fetches
+			// No global polling. Every open tab stays mounted in the app, so a
+			// background interval ran once per query per open tab and pushed the
+			// app over the entity rate limit. Screens that need to stay live set
+			// their own refetchInterval, and realtime subscriptions keep the rest
+			// current.
+			refetchInterval: false,
+			refetchIntervalInBackground: false,
+			refetchOnWindowFocus: true,           // re-sync when the user comes back to the app
+			staleTime: 15_000,                    // consider data fresh for 15s to avoid redundant fetches
 			retry: 1,
+			// A failed call (a rate limit, a blip) waits before trying once more,
+			// instead of hammering straight away.
+			retryDelay: 2000,
 		},
 	},
 });
