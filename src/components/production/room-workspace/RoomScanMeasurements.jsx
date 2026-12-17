@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lock, LockOpen, Pencil, Check, X, Ruler } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,6 +117,13 @@ function ItemEditor({ kind, item, onSave, onCancel }) {
  */
 export default function RoomScanMeasurements({ scan, selectedKey, onSelect, onUpdateItem }) {
   const [editingKey, setEditingKey] = useState(null);
+  const rowRefs = useRef({});
+
+  // Picking an item on the plan scrolls its row into view here
+  useEffect(() => {
+    if (!selectedKey) return;
+    rowRefs.current[selectedKey]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selectedKey]);
 
   const groups = GROUPS.map((group) => ({
     ...group,
@@ -148,7 +155,11 @@ export default function RoomScanMeasurements({ scan, selectedKey, onSelect, onUp
               const selected = key === selectedKey;
               const editing = key === editingKey;
               return (
-                <div key={key} className={selected ? "bg-amber-50" : ""}>
+                <div
+                  key={key}
+                  ref={(node) => { rowRefs.current[key] = node; }}
+                  className={selected ? "bg-amber-50" : ""}
+                >
                   <div className="flex items-start gap-1 px-2 py-1.5">
                     <button
                       type="button"

@@ -134,10 +134,10 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <div className="flex-1 min-h-[240px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200">
+          <div className="h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
             <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
           </div>
-          <div className="lg:w-[360px] min-h-0 flex-shrink-0 overflow-y-auto bg-white">
+          <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
             {record.notes && (
               <p className="px-3 pt-2 text-xs text-slate-500 italic">{record.notes}</p>
             )}

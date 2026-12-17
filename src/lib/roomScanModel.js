@@ -172,13 +172,15 @@ export function normalizeRoomScan(input, context = {}) {
     ceilingHeightInches: Math.round(ceiling * 10) / 10,
   };
 
+  const scannedAt = new Date(scan.scannedAt || scan.scanned_at || Date.now());
+
   return {
     job_id: context.jobId || scan.jobId || scan.job_id || "",
     room_id: context.roomId || scan.roomId || scan.room_id || "",
     job_name: context.jobName || scan.jobName || scan.job_name || "",
     room_name: context.roomName || scan.roomName || scan.room_name || "",
     name: context.name || scan.name || "",
-    scanned_at: scan.scannedAt || scan.scanned_at || new Date().toISOString(),
+    scanned_at: Number.isNaN(scannedAt.getTime()) ? new Date().toISOString() : scannedAt.toISOString(),
     summary,
     ...lists,
     notes: scan.notes || "",
