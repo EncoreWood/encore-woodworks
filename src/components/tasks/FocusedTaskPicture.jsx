@@ -49,6 +49,9 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
     [annotations, natural, taskSpotKey]
   );
 
+  const selected = markers.find((marker) => marker.key === selectedKey);
+  const selectedText = selected ? [...selected.notes, ...selected.tasks.map((task) => task.title)].filter(Boolean) : [];
+
   if (failed) {
     return (
       <p role="status" className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
@@ -93,6 +96,23 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
           {box && <TaskAnnotationLayer markers={markers} selectedKey={selectedKey} onSelect={setSelectedKey} />}
         </div>
       </div>
+
+      {selected && (
+        <div className="absolute inset-x-2 bottom-2 max-h-[45%] overflow-y-auto rounded-lg bg-slate-900/90 p-2.5 text-xs text-white shadow-lg">
+          {selectedText.length ? (
+            selectedText.map((line, index) => (
+              <p key={index} className="break-words">
+                {line}
+              </p>
+            ))
+          ) : (
+            <p className="text-white/70">No note on this marked spot.</p>
+          )}
+          <button type="button" className="mt-1 text-[11px] underline text-white/70" onClick={() => setSelectedKey("")}>
+            Close
+          </button>
+        </div>
+      )}
 
       <div
         className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-black/55 px-1 py-1 text-white shadow-lg"
