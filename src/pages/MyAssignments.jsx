@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ListTodo, Loader2, Pencil, Plus } from "lucide-react";
@@ -11,7 +11,6 @@ import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
 import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
-import ImageTaskDialog from "@/components/tasks/ImageTaskDialog";
 import { syncImageTaskCompletion } from "@/lib/imageTaskSync";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
 import CleaningTaskCard from "@/components/tasks/CleaningTaskCard";
@@ -26,8 +25,11 @@ export default function MyAssignments() {
   // picture tasks.
   const [onlyMine, setOnlyMine] = useState(false);
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [openImageTask, setOpenImageTask] = useState(null);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  // A task written on a picture opens on that picture, not on a generic page.
+  const openPictureTask = (task) => navigate(`/ImageTask?id=${task.id}`);
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
@@ -324,7 +326,7 @@ export default function MyAssignments() {
                   onToggle={handleToggle}
                   onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
                   showAssignee={isAdmin}
-                  onOpen={setOpenImageTask}
+                  onOpen={openPictureTask}
                 />
               ))}
             </div>
@@ -344,14 +346,6 @@ export default function MyAssignments() {
           </>
         )}
       </div>
-
-      <ImageTaskDialog
-        task={openImageTask}
-        open={!!openImageTask}
-        onOpenChange={(next) => { if (!next) setOpenImageTask(null); }}
-        onToggle={(task) => { handleToggle(task); setOpenImageTask(null); }}
-        showAssignee={isAdmin}
-      />
 
       <TaskCreateDialog
         open={showTaskDialog}

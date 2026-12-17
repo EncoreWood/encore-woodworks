@@ -39,6 +39,7 @@ import MistakeReport from './pages/MistakeReport';
 import InventoryScan from './pages/InventoryScan';
 import ClientPortal from './pages/ClientPortal';
 import MyAssignments from './pages/MyAssignments';
+import ImageTask from './pages/ImageTask';
 import Trainings from './pages/Trainings';
 import Flow from './pages/Flow';
 import Education from './pages/Education';
@@ -85,6 +86,7 @@ const TabRouteView = ({ location }) => (
     <Route path="/EmployeeEvaluation" element={<EmployeeEvaluation />} />
     <Route path="/CalendarTester" element={<CalendarTester />} />
     <Route path="/MyAssignments" element={<MyAssignments />} />
+    <Route path="/ImageTask" element={<ImageTask />} />
     <Route path="/Trainings" element={<Trainings />} />
     <Route path="/Flow" element={<Flow />} />
     <Route path="/EducationCut" element={<Education folder="Cut" />} />

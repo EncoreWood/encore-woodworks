@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Package, Clock, CalendarDays, CheckCircle2, Sun, FileText } from "lucide-react";
+import { Package, Clock, CalendarDays, CheckCircle2, Sun, FileText, ListTodo } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
@@ -11,6 +11,7 @@ const KIND_STYLE = {
   end_of_day: { Icon: Sun, chip: "bg-amber-100 text-amber-600" },
   event_invite: { Icon: CalendarDays, chip: "bg-violet-100 text-violet-700" },
   evaluation: { Icon: FileText, chip: "bg-blue-100 text-blue-700" },
+  task: { Icon: ListTodo, chip: "bg-green-100 text-green-700" },
 };
 
 // A private evaluation opens its own page with the assignment id — never a
@@ -20,6 +21,11 @@ const linkFor = (item) => {
   if (typeof item.action === "string" && item.action.startsWith("evaluation:")) {
     const id = item.action.split(":")[1];
     return id ? `${base}?assignment=${encodeURIComponent(id)}` : base;
+  }
+  // A task placed on a picture opens that exact picture, not a generic page.
+  if (typeof item.action === "string" && item.action.startsWith("task:")) {
+    const id = item.action.split(":")[1];
+    return id ? `${base}?id=${encodeURIComponent(id)}` : base;
   }
   return base;
 };

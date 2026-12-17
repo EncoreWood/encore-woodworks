@@ -79,6 +79,11 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
               {task.assigned_to || "Unassigned"}
             </span>
           )}
+          {task.assigned_by_name && (
+            <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full truncate max-w-[160px]">
+              by {task.assigned_by_name}
+            </span>
+          )}
           {task.due_date && (
             <span
               className={cn(

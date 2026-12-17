@@ -50,6 +50,25 @@ export function staffDecision({ user, employees = [], portalEmails = [] } = {}) 
   return { allowed: true, isAdmin: false, employeeId: card.id, reason: "" };
 }
 
+// A staff member who has a task assigned on a photo may open that photo even
+// without Shop Production access: their own work must be reachable. This is the
+// minimum read access only — the function still refuses every edit for them, and
+// only for a photo that really holds one of their tasks.
+// Returns the employee id that may view, or null.
+export function assignedTaskAccess({ user, employees = [], portalEmails = [] } = {}) {
+  const email = normalizeEmail(user?.email);
+  if (!user || !email) return null;
+  if (user.role === "admin" || user.role === "client") return null;
+  if ((portalEmails || []).some((value) => normalizeEmail(value) === email)) return null;
+
+  const card = (employees || []).find(
+    (employee) =>
+      normalizeEmail(employee?.user_email) === email || normalizeEmail(employee?.email) === email
+  );
+  if (!card || card.archived) return null;
+  return card.id;
+}
+
 // The stored photo record is the only source of a file reference: a caller can
 // never hand the server a URI to sign. Creation still has to prove the reference
 // is a private upload of THIS app, so no public link, other app's file, or path

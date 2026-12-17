@@ -9,6 +9,7 @@ import {
   privateFileProblem,
   projectRoomProblem,
   roomBelongsToProject,
+  assignedTaskAccess,
   staffDecision,
 } from "../../shared/roomOnsiteAccess.js";
 import {
@@ -100,13 +101,38 @@ export default async function (req) {
       base44.asServiceRole.entities.ClientPortalSettings.list("-created_date", 500),
     ]);
 
-    const decision = staffDecision({
+    type Access = {
+      allowed: boolean;
+      isAdmin?: boolean;
+      assignedOnly?: boolean;
+      employeeId?: string;
+      reason?: string;
+      status?: number;
+    };
+    let decision: Access = staffDecision({
       user,
       employees: employees || [],
       portalEmails: (portalRows || []).map((row) => row?.client_email),
     });
     if (!decision.allowed) {
-      return Response.json({ allowed: false, reason: decision.reason }, { status: decision.status || 403 });
+      // Someone without the Shop Production page may still be given a task on a
+      // picture. They get the narrowest access that lets them do it: view the
+      // photo and check their own task off, on that photo only.
+      const assignedEmployeeId = assignedTaskAccess({
+        user,
+        employees: employees || [],
+        portalEmails: (portalRows || []).map((row) => row?.client_email),
+      });
+      if (!assignedEmployeeId) {
+        return Response.json({ allowed: false, reason: decision.reason }, { status: decision.status || 403 });
+      }
+      decision = {
+        allowed: true,
+        isAdmin: false,
+        assignedOnly: true,
+        employeeId: assignedEmployeeId,
+        reason: "",
+      };
     }
 
     const entities = base44.asServiceRole.entities;
@@ -118,6 +144,29 @@ export default async function (req) {
     const staffEmail = (employeeId) => {
       const person = (employees || []).find((employee) => employee?.id === employeeId);
       return normalizeEmail(person?.user_email || person?.email);
+    };
+
+    // A newly assigned picture task reaches the person's bell straight away, with
+    // the note itself and where it is, so they know what to do before opening it.
+    // Opening the task clears it again (see the ImageTask page).
+    const notifyAssignee = async (row, photo, taskId) => {
+      const email = staffEmail(row?.assignee_id);
+      if (!email || !taskId) return;
+      const where = [row?.project_name || photo?.project_name, row?.room_name || photo?.room_name]
+        .filter(Boolean)
+        .join(" · ");
+      await entities.Notification
+        .create({
+          user_email: email,
+          title: text(row?.text, 120) || "Task on a picture",
+          message: where,
+          kind: "task",
+          page: "ImageTask",
+          action: `task:${taskId}`,
+          read: false,
+          date: new Date().toISOString().slice(0, 10),
+        })
+        .catch((error) => console.warn("Picture task notice skipped:", error?.message));
     };
 
     const imageTaskPayload = (row, photo) => {
@@ -182,6 +231,26 @@ export default async function (req) {
       if (roomError) return { error: "Photo not found", status: 404 };
       return { photo };
     };
+
+    // An assignee without Shop Production access may only view the picture and
+    // check their own task off — and only a picture that really holds one of
+    // their tasks. Everything else stays refused, exactly as before.
+    if (decision.assignedOnly) {
+      const VIEW_ONLY = ["sign", "photo_notes", "photo_overlay", "toggle_photo_task"];
+      const refused = () =>
+        Response.json(
+          { allowed: false, error: "You need access to this room. Ask your shop admin." },
+          { status: 403 }
+        );
+      if (!VIEW_ONLY.includes(action)) return refused();
+      const photo = await photoById(body.photo_id);
+      if (!photo) return refused();
+      const mine = await entities.RoomPhotoNoteTask.filter(
+        { photo_id: photo.id, assignee_id: decision.employeeId, kind: "task" },
+        { limit: 5 }
+      );
+      if (!(mine?.items || []).length) return refused();
+    }
 
     // ---- Card links on photo markup ---------------------------------------
     // A hotspot may point at one real record. The link is stored on the photo as
@@ -950,6 +1019,7 @@ export default async function (req) {
           const mirror = await entities.Task.create(imageTaskPayload(kept, found.photo));
           await entities.RoomPhotoNoteTask.update(kept.id, { task_id: mirror.id });
           kept = { ...kept, task_id: mirror.id };
+          await notifyAssignee(kept, found.photo, mirror.id);
         } catch (mirrorError) {
           await entities.RoomPhotoNoteTask.delete(kept.id).catch(() => {});
           throw mirrorError;
@@ -966,6 +1036,9 @@ export default async function (req) {
       const row = await annotationById(body.annotation_id);
       if (!row || row.kind !== "task" || !annotationBelongsToPhoto(row, found.photo.id)) {
         return Response.json({ error: "Task not found" }, { status: 404 });
+      }
+      if (decision.assignedOnly && row.assignee_id !== decision.employeeId) {
+        return Response.json({ error: "That task is not yours." }, { status: 403 });
       }
 
       const done = !!body.done;
@@ -1046,9 +1119,15 @@ export default async function (req) {
             updated.task_id = mirror.id;
           }
         } else if (updated.task_id) {
-          await entities.Task.delete(updated.task_id).catch(() => {});
+          const gone = updated.task_id;
+          await entities.Task.delete(gone).catch(() => {});
+          await entities.Notification.deleteMany({ action: `task:${gone}` }).catch(() => {});
           await entities.RoomPhotoNoteTask.update(updated.id, { task_id: "" });
           updated.task_id = "";
+        }
+        // Handing it to someone new puts it in their bell right away.
+        if (updated.assignee_id && updated.task_id && updated.assignee_id !== row.assignee_id) {
+          await notifyAssignee(updated, found.photo, updated.task_id);
         }
       }
 
@@ -1070,8 +1149,12 @@ export default async function (req) {
         );
       }
 
-      // The task on the person's list goes with the annotation it mirrors.
-      if (row.task_id) await entities.Task.delete(row.task_id).catch(() => {});
+      // The task on the person's list, and its bell notice, go with the annotation
+      // they mirror — nothing is left pointing at something that is gone.
+      if (row.task_id) {
+        await entities.Task.delete(row.task_id).catch(() => {});
+        await entities.Notification.deleteMany({ action: `task:${row.task_id}` }).catch(() => {});
+      }
 
       await entities.RoomPhotoNoteTask.delete(row.id);
       return Response.json({ allowed: true, deleted: true });
@@ -1088,12 +1171,13 @@ export default async function (req) {
     const attached = await entities.RoomPhotoNoteTask
       .filter({ photo_id: photo.id }, { limit: MAX_ANNOTATIONS_PER_PHOTO })
       .catch(() => ({ items: [] }));
-    await Promise.all(
-      (attached?.items || [])
-        .map((row) => row?.task_id)
-        .filter(Boolean)
-        .map((id) => entities.Task.delete(id).catch(() => {}))
-    );
+    const doomed = (attached?.items || []).map((row) => row?.task_id).filter(Boolean);
+    await Promise.all(doomed.map((id) => entities.Task.delete(id).catch(() => {})));
+    if (doomed.length) {
+      await entities.Notification
+        .deleteMany({ action: { $in: doomed.map((id) => `task:${id}`) } })
+        .catch(() => {});
+    }
 
     await entities.RoomOnsiteImage.delete(photo.id);
     return Response.json({ allowed: true, deleted: true });

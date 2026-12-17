@@ -753,6 +753,8 @@ export default function Layout({ children, currentPageName }) {
           const found = group.items.find(i => i.page === currentPageName);
           if (found) displayName = found.name;
         });
+        // Reached from a task, so it reads as that task rather than a page key.
+        if (displayName === "ImageTask") displayName = "Task on Picture";
         return (
           <div data-app-topbar className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
             {!isRoot ? (

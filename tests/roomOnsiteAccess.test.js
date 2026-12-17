@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  assignedTaskAccess,
   staffDecision,
   privateFileProblem,
   projectRoomProblem,
@@ -164,6 +165,25 @@ test("links must stay inside the photo's project and room", () => {
   );
   assert.match(linkProblem({ photo, item: null, source: "pickup" }), /no longer exists/);
   assert.match(linkProblem({ photo, item: {}, source: "other" }), /Unknown item type/);
+});
+
+// A staff member without the Shop Production page may still be given a task on a
+// picture: they are recognized by their roster card, and only their own work.
+test("an assignee without Shop Production access is recognized", () => {
+  const id = assignedTaskAccess({
+    user: { email: "Dillon@Encorewood.com", role: "user" },
+    employees: [staff({ id: "emp1", user_email: "dillon@encorewood.com", allowed_pages: ["MyAssignments"] })],
+  });
+  assert.equal(id, "emp1");
+});
+
+test("the assignee exception never widens to admins, clients or strangers", () => {
+  const roster = [staff({ id: "emp1", user_email: "dillon@encorewood.com", allowed_pages: [] })];
+  assert.equal(assignedTaskAccess({ user: { email: "ben@encorewood.com", role: "admin" }, employees: roster }), null);
+  assert.equal(assignedTaskAccess({ user: { email: "dillon@encorewood.com", role: "client" }, employees: roster }), null);
+  assert.equal(assignedTaskAccess({ user: { email: "dillon@encorewood.com", role: "user" }, employees: roster, portalEmails: ["dillon@encorewood.com"] }), null);
+  assert.equal(assignedTaskAccess({ user: { email: "nobody@encorewood.com", role: "user" }, employees: roster }), null);
+  assert.equal(assignedTaskAccess({ user: { email: "dillon@encorewood.com", role: "user" }, employees: [staff({ id: "emp1", user_email: "dillon@encorewood.com", archived: true })] }), null);
 });
 
 test("link titles come from the record, never the caller", () => {

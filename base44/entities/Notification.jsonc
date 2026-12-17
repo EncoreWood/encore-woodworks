@@ -19,12 +19,14 @@
       "enum": [
         "end_of_day",
         "event_invite",
-        "evaluation"
+        "evaluation",
+        "task"
       ],
       "enumColors": [
         "amber",
         "violet",
-        "blue"
+        "blue",
+        "green"
       ],
       "description": "Notification type \u2014 drives the icon and the action it opens"
     },
@@ -34,7 +36,7 @@
     },
     "action": {
       "type": "string",
-      "description": "Action the app performs when the notification is clicked (e.g. end_of_day opens the End of Day Review, evaluation:<assignment id> opens a private evaluation)"
+      "description": "Action the app performs when the notification is clicked (e.g. end_of_day opens the End of Day Review, evaluation:<assignment id> opens a private evaluation, task:<task id> opens the picture a task was placed on)"
     },
     "read": {
       "type": "boolean",
