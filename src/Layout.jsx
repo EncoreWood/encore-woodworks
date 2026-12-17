@@ -20,6 +20,7 @@ import { findMyEmployee } from "@/lib/findMyEmployee";
 import { usePendingTimeEditRequests } from "@/hooks/usePendingTimeEditRequests";
 import { useAdminNotifications } from "@/hooks/useAdminNotifications";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
+import usePendingTaskCount from "@/hooks/usePendingTaskCount";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import TabBar from "@/components/tabs/TabBar";
 import { usePinnedPages } from "@/hooks/usePinnedPages";
@@ -66,8 +67,9 @@ export default function Layout({ children, currentPageName }) {
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [currentProjectName, setCurrentProjectName] = useState(null);
   const [todayCompletedHours, setTodayCompletedHours] = useState(0);
-  const [pendingTaskCount, setPendingTaskCount] = useState(0);
   const pendingEditRequests = usePendingTimeEditRequests(currentUser?.role === "admin");
+  // Tasks left to do, live — the number in the Tasks bubble
+  const pendingTaskCount = usePendingTaskCount(currentUser);
   const adminNotifications = useAdminNotifications(currentUser?.role === "admin");
   // Personal notices (bell) — e.g. the 5:25 PM End of Day Review reminder
   const myNotifications = useMyNotifications(currentUser?.email);
@@ -561,17 +563,6 @@ export default function Layout({ children, currentPageName }) {
   }, []);
 
   useEffect(() => {
-    if (!currentUser) return;
-    base44.entities.Task.list("-created_date", 200).then(tasks => {
-      const count = tasks.filter(t =>
-        (t.assigned_to_email === currentUser.email || t.assigned_to === currentUser.full_name)
-        && t.status !== "completed"
-      ).length;
-      setPendingTaskCount(count);
-    }).catch(() => {});
-  }, [currentUser]);
-
-  useEffect(() => {
     if (!clockInTime) return;
     const interval = setInterval(() => {
       const now = new Date();
@@ -727,7 +718,7 @@ export default function Layout({ children, currentPageName }) {
         currentPageName={currentPageName}
         currentUser={currentUser}
         allowedPages={employeeAllowedPages}
-        badges={{ team: pendingEditRequests }}
+        badges={{ team: pendingEditRequests > 0 ? pendingEditRequests : pendingTaskCount }}
         pinnedItems={pinnedItems}
         pinnedPages={pinnedPages}
         onTogglePin={togglePin}
@@ -822,7 +813,10 @@ export default function Layout({ children, currentPageName }) {
       </main>
 
       {/* Mobile Tab Bar */}
-      <MobileTabBar onOpenMenu={() => setMobileNavOpen(true)} />
+      <MobileTabBar
+        onOpenMenu={() => setMobileNavOpen(true)}
+        pendingTaskCount={pendingTaskCount}
+      />
 
       {/* Mobile Nav Drawer — portalled above the tab bar so taps and scroll work */}
       {mobileNavOpen && (

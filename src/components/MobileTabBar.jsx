@@ -32,7 +32,7 @@ const isTabActive = (tab, pageName) => tab.scope.includes(pageName);
 
 const pageKeyOf = (path) => (path || "").split("?")[0].replace(/^\//, "");
 
-export default function MobileTabBar({ onOpenMenu }) {
+export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
@@ -124,6 +124,11 @@ export default function MobileTabBar({ onOpenMenu }) {
             )}
           >
             <tab.icon className="w-5 h-5 flex-shrink-0" />
+            {tab.page === "MyAssignments" && pendingTaskCount > 0 && (
+              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
+                {pendingTaskCount > 9 ? "9+" : pendingTaskCount}
+              </span>
+            )}
             <span
               className={cn(
                 "block w-full text-center text-[10px] leading-tight font-semibold truncate",

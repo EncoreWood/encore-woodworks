@@ -296,6 +296,9 @@ export default function TopPageTabs({
           >
             <it.Icon />
             <span className="hidden xl:inline">{it.name}</span>
+            {it.page === "MyAssignments" && pendingTaskCount > 0 && (
+              <span className="tpt-badge">{pendingTaskCount > 9 ? "9+" : pendingTaskCount}</span>
+            )}
           </Link>
         ))}
 
