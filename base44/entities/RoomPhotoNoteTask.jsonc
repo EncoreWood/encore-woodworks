@@ -64,6 +64,10 @@
       "type": "string",
       "description": "Optional display name of the assignee, copied server-side from their staff record so the task still reads correctly if that record later changes. Never an email address."
     },
+    "task_id": {
+      "type": "string",
+      "description": "ID of the Task record created for this picture task, so the assignee sees it on their own task list. Written server-side; empty for unassigned picture tasks."
+    },
     "notes": {
       "type": "string",
       "description": "Optional extra notes for this task, separate from its title. Empty for existing tasks."

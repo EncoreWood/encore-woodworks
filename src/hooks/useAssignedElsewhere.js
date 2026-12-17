@@ -5,9 +5,10 @@ const clean = (value) => (typeof value === "string" ? value.trim() : "");
 
 /**
  * The tasks assigned to this person that live outside the Task entity: morning
- * meeting / calendar tasks, project checklist tasks and onsite photo tasks. They
- * are read here so the Tasks page can show everything assigned to someone in one
- * list, whichever screen it was assigned from.
+ * meeting / calendar tasks and project checklist tasks. They are read here so the
+ * Tasks page can show everything assigned to someone in one list, whichever
+ * screen it was assigned from. Picture tasks are not read here — an assigned one
+ * is written as a real Task record, so it shows up on its own.
  */
 async function loadAssignedElsewhere(user, everyone = false) {
   const email = clean(user?.email);
@@ -17,7 +18,7 @@ async function loadAssignedElsewhere(user, everyone = false) {
   const isAdmin = everyone && user?.role === "admin";
   if (!email && !name) return [];
 
-  const [meetingRows, emailRows, nameRows, allChecklist, photoResult] = await Promise.all([
+  const [meetingRows, emailRows, nameRows, allChecklist] = await Promise.all([
     base44.entities.MeetingTask.filter({ completed: { $ne: true } }, "-date", 200).catch(() => []),
     !isAdmin && email
       ? base44.entities.ProjectChecklistItem
@@ -34,10 +35,6 @@ async function loadAssignedElsewhere(user, everyone = false) {
           .filter({ done: { $ne: true } }, "-updated_date", 300)
           .catch(() => [])
       : [],
-    base44.functions.invoke("roomOnsiteImages", {
-      action: "my_photo_tasks",
-      ...(isAdmin ? { scope: "all" } : {}),
-    }).catch(() => null),
   ]);
 
   const items = [];
@@ -97,19 +94,6 @@ async function loadAssignedElsewhere(user, everyone = false) {
     });
   }
 
-  (photoResult?.data?.tasks || []).forEach((row) => {
-    items.push({
-      key: `photo:${row.id}`,
-      source: "photo",
-      id: row.id,
-      photoId: row.photo_id,
-      title: row.text || "Jobsite photo task",
-      subtitle: [row.project_name, row.room_name].filter(Boolean).join(" · ") || "Jobsite photo",
-      projectId: row.project_id || "",
-      assignee: clean(row.assignee_name),
-    });
-  });
-
   return items;
 }
 
@@ -126,15 +110,6 @@ export async function completeAssignedElsewhere(item, user) {
       done_at: new Date().toISOString(),
     });
     return;
-  }
-  if (item.source === "photo") {
-    const { data } = await base44.functions.invoke("roomOnsiteImages", {
-      action: "toggle_photo_task",
-      photo_id: item.photoId,
-      annotation_id: item.id,
-      done: true,
-    });
-    if (data?.error) throw new Error(data.error);
   }
 }
 

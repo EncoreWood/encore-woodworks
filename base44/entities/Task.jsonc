@@ -74,6 +74,65 @@
     "completed_by": {
       "type": "string",
       "description": "Name of the person who checked the task off"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "image",
+        "room"
+      ],
+      "enumColors": [
+        "gray",
+        "amber",
+        "blue"
+      ],
+      "default": "manual",
+      "description": "Where this task came from: manual = typed in, image = created on a jobsite picture, room = created from a room. Image tasks stay ordinary tasks and never touch production points, stages or pacing."
+    },
+    "room_file_id": {
+      "type": "string",
+      "description": "The image record this task was created on \u2014 the RoomOnsiteImage (jobsite picture) id, so the task can be traced back to its picture and opened on it"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Public image URL for the task's thumbnail when the picture is not privately stored. Empty for jobsite photos, which are rendered from room_file_id."
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room the task belongs to, shown with the project for context"
+    },
+    "annotation": {
+      "type": "object",
+      "description": "For an image task: the spot on the picture it points at, so opening the task can jump to that spot",
+      "properties": {
+        "spot_id": {
+          "type": "string",
+          "description": "Geometry key of the marked box on the picture, as stored on the photo overlay"
+        },
+        "rect": {
+          "type": "object",
+          "description": "The marked box read back from the spot key, normalized 0\u20131 against the picture",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "w": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            }
+          }
+        },
+        "photo_task_id": {
+          "type": "string",
+          "description": "ID of the picture's own annotation (RoomPhotoNoteTask) this task mirrors, so checking one off checks the other"
+        }
+      }
     }
   },
   "required": [

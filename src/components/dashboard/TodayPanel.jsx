@@ -49,6 +49,22 @@ export default function TodayPanel({ inProductionProjects }) {
     queryFn: () => base44.entities.Task.filter({ due_date: todayStr })
   });
 
+  // Picture tasks are ordinary tasks, so they belong on today's card too, even
+  // when nobody gave them a due date of their own.
+  const { data: imageTasks = [] } = useQuery({
+    queryKey: ["openImageTasks", todayStr],
+    queryFn: () => base44.entities.Task.filter(
+      { source_type: "image", status: { $ne: "completed" } },
+      "-created_date",
+      50
+    )
+  });
+
+  const todayTasks = [
+    ...tasks,
+    ...imageTasks.filter((task) => !tasks.some((row) => row.id === task.id)),
+  ];
+
   const { data: dashboardSettings = [] } = useQuery({
     queryKey: ["dashboardSettings"],
     queryFn: () => base44.entities.DashboardSettings.list()
@@ -146,12 +162,14 @@ export default function TodayPanel({ inProductionProjects }) {
           </Row>
 
           <Row icon={CheckSquare} label="Tasks Due Today" color="text-red-400">
-            {tasks.length > 0
+            {todayTasks.length > 0
               ? <div className="space-y-0.5">
-                  {tasks.map((t, i) => (
-                    <p key={i} className="text-sm font-medium text-slate-800">
+                  {todayTasks.map((t, i) => (
+                    <p key={t.id || i} className="text-sm font-medium text-slate-800">
                       {t.title}
+                      {t.room_name ? <span className="text-slate-400 font-normal"> · {t.room_name}</span> : ""}
                       {t.assigned_to ? <span className="text-slate-400 font-normal"> — {t.assigned_to}</span> : ""}
+                      {t.source_type === "image" ? <span className="text-amber-600 font-normal"> (image)</span> : ""}
                     </p>
                   ))}
                 </div>

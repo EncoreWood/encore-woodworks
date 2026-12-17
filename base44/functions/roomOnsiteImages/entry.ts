@@ -60,6 +60,16 @@ const SIGNED_URL_TTL = 900;
 
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+// A marked spot key ("b:x,y,x2,y2", 0-1 of the photo) read back as its box, so a
+// task created on that spot can carry the region it points at.
+const spotRect = (spotKey) => {
+  const match = /^b:([0-9.]+),([0-9.]+),([0-9.]+),([0-9.]+)$/.exec(String(spotKey || ""));
+  if (!match) return null;
+  const [x1, y1, x2, y2] = match.slice(1).map(Number);
+  if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+  return { x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1) };
+};
+
 const publicPhoto = (photo, counts) => ({
   id: photo.id,
   file_name: photo.file_name || "",
@@ -100,6 +110,41 @@ export default async function (req) {
     }
 
     const entities = base44.asServiceRole.entities;
+
+    // A task assigned on a picture is ordinary work, so it is also written as a
+    // real Task record: that is what puts it on the assignee's own list, the
+    // dashboard and every other task view. The picture's own annotation stays the
+    // source of truth for the image; the Task carries the reference back to it.
+    const staffEmail = (employeeId) => {
+      const person = (employees || []).find((employee) => employee?.id === employeeId);
+      return normalizeEmail(person?.user_email || person?.email);
+    };
+
+    const imageTaskPayload = (row, photo) => {
+      const rect = spotRect(row?.spot_id);
+      return {
+        title: text(row?.text, 200) || "Picture task",
+        description: text(row?.notes, 2000) || "",
+        status: row?.done ? "completed" : "todo",
+        priority: "medium",
+        assigned_to: row?.assignee_name || "",
+        assigned_to_email: staffEmail(row?.assignee_id),
+        assigned_by_name: text(user.full_name, 120) || normalizeEmail(user.email),
+        created_by_email: normalizeEmail(user.email),
+        created_by_name: text(user.full_name, 120) || normalizeEmail(user.email),
+        project_id: row?.project_id || photo?.project_id || "",
+        project_name: row?.project_name || photo?.project_name || "",
+        room_name: row?.room_name || photo?.room_name || "",
+        room_file_id: photo?.id || row?.photo_id || "",
+        image_url: "",
+        source_type: "image",
+        annotation: {
+          spot_id: row?.spot_id || "",
+          photo_task_id: row?.id || "",
+          ...(rect ? { rect } : {}),
+        },
+      };
+    };
 
     const projectById = async (id) => {
       const clean = text(id, 80);
@@ -897,6 +942,20 @@ export default async function (req) {
         }
       }
 
+      // The person it is assigned to must find it on their own list, so the Task
+      // is written before this reports success. If it cannot be written, the
+      // picture task is removed again rather than left invisible to its assignee.
+      if (kind === "task" && kept?.assignee_id) {
+        try {
+          const mirror = await entities.Task.create(imageTaskPayload(kept, found.photo));
+          await entities.RoomPhotoNoteTask.update(kept.id, { task_id: mirror.id });
+          kept = { ...kept, task_id: mirror.id };
+        } catch (mirrorError) {
+          await entities.RoomPhotoNoteTask.delete(kept.id).catch(() => {});
+          throw mirrorError;
+        }
+      }
+
       return Response.json({ allowed: true, annotation: publicAnnotation(kept) });
     }
 
@@ -915,6 +974,18 @@ export default async function (req) {
         completed_at: done ? new Date().toISOString() : null,
         completed_by_name: done ? text(user.full_name, 120) || normalizeEmail(user.email) : "",
       });
+
+      // Checking it off on the picture checks it off on the person's task list too.
+      if (updated?.task_id) {
+        await entities.Task
+          .update(updated.task_id, {
+            status: done ? "completed" : "todo",
+            completed_at: done ? new Date().toISOString() : "",
+            completed_by: done ? text(user.full_name, 120) || normalizeEmail(user.email) : "",
+          })
+          .catch(() => {});
+      }
+
       return Response.json({ allowed: true, annotation: publicAnnotation(updated) });
     }
 
@@ -955,6 +1026,32 @@ export default async function (req) {
       }
 
       const updated = await entities.RoomPhotoNoteTask.update(row.id, patch);
+
+      // Keep the person's own task list in step: a new assignee gets the task,
+      // a changed one moves it, and clearing the assignee takes it back off.
+      if (updated.kind === "task") {
+        if (updated.assignee_id) {
+          if (updated.task_id) {
+            await entities.Task
+              .update(updated.task_id, {
+                title: text(updated.text, 200) || "Picture task",
+                description: text(updated.notes, 2000) || "",
+                assigned_to: updated.assignee_name || "",
+                assigned_to_email: staffEmail(updated.assignee_id),
+              })
+              .catch(() => {});
+          } else {
+            const mirror = await entities.Task.create(imageTaskPayload(updated, found.photo));
+            await entities.RoomPhotoNoteTask.update(updated.id, { task_id: mirror.id });
+            updated.task_id = mirror.id;
+          }
+        } else if (updated.task_id) {
+          await entities.Task.delete(updated.task_id).catch(() => {});
+          await entities.RoomPhotoNoteTask.update(updated.id, { task_id: "" });
+          updated.task_id = "";
+        }
+      }
+
       return Response.json({ allowed: true, annotation: publicAnnotation(updated) });
     }
 
@@ -973,6 +1070,9 @@ export default async function (req) {
         );
       }
 
+      // The task on the person's list goes with the annotation it mirrors.
+      if (row.task_id) await entities.Task.delete(row.task_id).catch(() => {});
+
       await entities.RoomPhotoNoteTask.delete(row.id);
       return Response.json({ allowed: true, deleted: true });
     }
@@ -983,6 +1083,18 @@ export default async function (req) {
     if (!mayEdit(photo)) {
       return Response.json({ error: "Only the person who added this photo or an admin can delete it." }, { status: 403 });
     }
+    // Removing the picture removes the tasks it put on people's lists, so none of
+    // them is left pointing at a picture that no longer exists.
+    const attached = await entities.RoomPhotoNoteTask
+      .filter({ photo_id: photo.id }, { limit: MAX_ANNOTATIONS_PER_PHOTO })
+      .catch(() => ({ items: [] }));
+    await Promise.all(
+      (attached?.items || [])
+        .map((row) => row?.task_id)
+        .filter(Boolean)
+        .map((id) => entities.Task.delete(id).catch(() => {}))
+    );
+
     await entities.RoomOnsiteImage.delete(photo.id);
     return Response.json({ allowed: true, deleted: true });
   } catch (error) {

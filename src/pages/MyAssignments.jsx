@@ -11,6 +11,8 @@ import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
 import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
+import ImageTaskDialog from "@/components/tasks/ImageTaskDialog";
+import { syncImageTaskCompletion } from "@/lib/imageTaskSync";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
 import CleaningTaskCard from "@/components/tasks/CleaningTaskCard";
 import { getTodayCleaning, cleaningWeekPayload } from "@/lib/cleaningToday";
@@ -20,6 +22,11 @@ import { RANGE_OPTIONS, completedInRange } from "@/lib/productivity";
 export default function MyAssignments() {
   const [currentUser, setCurrentUser] = useState(null);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
+  // "Assigned to me" and a source filter, so someone can pull up just their
+  // picture tasks.
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [openImageTask, setOpenImageTask] = useState(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -121,6 +128,22 @@ export default function MyAssignments() {
 
   const pendingTasks = tasks.filter((t) => t.status !== "completed");
   const completedTasks = tasks.filter((t) => t.status === "completed");
+
+  // Filters only change what is listed — the counts above stay the whole picture.
+  const matchesFilters = (task) => {
+    if (onlyMine && isAdmin) {
+      const myEmail = (currentUser?.email || "").toLowerCase();
+      const myName = (currentUser?.full_name || "").trim();
+      const byEmail = myEmail && (task.assigned_to_email || "").toLowerCase() === myEmail;
+      const byName = myName && (task.assigned_to || "").trim() === myName;
+      if (!byEmail && !byName) return false;
+    }
+    if (sourceFilter === "image") return task.source_type === "image";
+    if (sourceFilter === "manual") return task.source_type !== "image";
+    return true;
+  };
+  const visiblePending = pendingTasks.filter(matchesFilters);
+  const visibleCompleted = completedTasks.filter(matchesFilters);
   const cleaningPending = todayCleaning && !todayCleaning.completed ? 1 : 0;
   const pendingCount =
     pendingTasks.length +
@@ -130,14 +153,18 @@ export default function MyAssignments() {
 
   const handleToggle = (task) => {
     const completing = task.status !== "completed";
-    updateMutation.mutate({
-      id: task.id,
-      data: {
-        status: completing ? "completed" : "todo",
-        completed_at: completing ? new Date().toISOString() : "",
-        completed_by: completing ? currentUser?.full_name || currentUser?.email || "" : "",
-      },
-    });
+    updateMutation
+      .mutateAsync({
+        id: task.id,
+        data: {
+          status: completing ? "completed" : "todo",
+          completed_at: completing ? new Date().toISOString() : "",
+          completed_by: completing ? currentUser?.full_name || currentUser?.email || "" : "",
+        },
+      })
+      // A picture task is checked off on its picture too, so both sides agree.
+      .then(() => syncImageTaskCompletion(task, completing))
+      .catch(() => {});
   };
 
   // Drops the task on the employee's own Google Calendar as an all-day event.
@@ -208,6 +235,41 @@ export default function MyAssignments() {
           ))}
         </div>
 
+        {/* Filters: my own work, or only the tasks that came from a picture */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setOnlyMine((prev) => !prev)}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                onlyMine
+                  ? "bg-indigo-600 border-indigo-600 text-white"
+                  : "bg-white border-slate-200 text-slate-600 hover:border-indigo-300"
+              }`}
+            >
+              Assigned to me
+            </button>
+          )}
+          {[
+            { key: "all", label: "All tasks" },
+            { key: "image", label: "From pictures" },
+            { key: "manual", label: "Typed tasks" },
+          ].map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              onClick={() => setSourceFilter(option.key)}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                sourceFilter === option.key
+                  ? "bg-slate-900 border-slate-900 text-white"
+                  : "bg-white border-slate-200 text-slate-600 hover:border-slate-400"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
         {isLoading ? (
           <div className="text-center py-12 text-slate-400">
             <Loader2 className="w-6 h-6 mx-auto animate-spin" />
@@ -255,13 +317,14 @@ export default function MyAssignments() {
                   </Link>
                 ))}
 
-              {pendingTasks.map((task) => (
+              {visiblePending.map((task) => (
                 <TaskItemRow
                   key={task.id}
                   task={task}
                   onToggle={handleToggle}
                   onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
                   showAssignee={isAdmin}
+                  onOpen={setOpenImageTask}
                 />
               ))}
             </div>
@@ -274,13 +337,21 @@ export default function MyAssignments() {
             />
 
             <CompletedTasksFolder
-              tasks={completedTasks}
+              tasks={visibleCompleted}
               onToggle={handleToggle}
               showAssignee={isAdmin}
             />
           </>
         )}
       </div>
+
+      <ImageTaskDialog
+        task={openImageTask}
+        open={!!openImageTask}
+        onOpenChange={(next) => { if (!next) setOpenImageTask(null); }}
+        onToggle={(task) => { handleToggle(task); setOpenImageTask(null); }}
+        showAssignee={isAdmin}
+      />
 
       <TaskCreateDialog
         open={showTaskDialog}
