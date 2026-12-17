@@ -76,7 +76,7 @@ export default function MyAssignments() {
 
   // Tasks assigned on other screens — a project checklist, a morning meeting, an
   // onsite photo — so the person's own list is the one place their work shows up.
-  const { data: elsewhere = [] } = useAssignedElsewhere(currentUser);
+  const { data: elsewhere = [] } = useAssignedElsewhere(currentUser, isAdmin);
   const [busyElsewhere, setBusyElsewhere] = useState("");
 
   const completeElsewhere = async (item) => {
@@ -180,7 +180,7 @@ export default function MyAssignments() {
             <h1 className="text-2xl font-bold text-slate-900">Tasks</h1>
             <p className="text-sm text-slate-500">
               {isAdmin
-                ? `${pendingTasks.length} open · ${completedTasks.length} completed`
+                ? `${pendingTasks.length + elsewhere.length} open · ${completedTasks.length} completed`
                 : `${pendingCount} pending task${pendingCount !== 1 ? "s" : ""}`}
             </p>
           </div>
@@ -270,6 +270,7 @@ export default function MyAssignments() {
               items={elsewhere}
               onComplete={completeElsewhere}
               busyKey={busyElsewhere}
+              showAssignee={isAdmin}
             />
 
             <CompletedTasksFolder

@@ -23,13 +23,18 @@ const prettyDate = (value) => {
  * meeting, an onsite photo — shown on their Tasks list with the same checkbox.
  * Ticking one completes it on its own record, so the screen it came from agrees.
  */
-export default function AssignedElsewhereList({ items = [], onComplete, busyKey = "" }) {
+export default function AssignedElsewhereList({
+  items = [],
+  onComplete,
+  busyKey = "",
+  showAssignee = false,
+}) {
   if (!items.length) return null;
 
   return (
     <section className="mt-5">
       <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">
-        Also assigned to you
+        {showAssignee ? "Assigned on other screens" : "Also assigned to you"}
       </h2>
       <div className="space-y-2">
         {items.map((item) => {
@@ -60,6 +65,11 @@ export default function AssignedElsewhereList({ items = [], onComplete, busyKey 
                   <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${style.tone}`}>
                     <Icon className="w-3 h-3" /> {style.label}
                   </span>
+                  {showAssignee && item.assignee && (
+                    <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded-full">
+                      {item.assignee}
+                    </span>
+                  )}
                   {item.date && (
                     <span className="text-[10px] text-slate-500">Due {prettyDate(item.date)}</span>
                   )}

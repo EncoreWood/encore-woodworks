@@ -773,21 +773,31 @@ export default async function (req) {
     // never ask for someone else's tasks. Only what a task list needs leaves the
     // server: the task's own text, its photo, project and room.
     if (action === "my_photo_tasks") {
+      // An admin may ask for everyone's open photo tasks, each with its owner, so
+      // the Tasks page can show the whole shop's work. Everyone else only ever
+      // gets their own, resolved from the staff roster by login email, so a
+      // browser can never ask for someone else's tasks.
+      const wantsAll = decision.isAdmin && body?.scope === "all";
       const email = normalizeEmail(user.email);
       const me = (employees || []).find(
         (employee) =>
           normalizeEmail(employee?.user_email) === email || normalizeEmail(employee?.email) === email
       );
-      if (!me) return Response.json({ allowed: true, tasks: [] });
+      if (!me && !wantsAll) return Response.json({ allowed: true, tasks: [] });
 
       const rows = await entities.RoomPhotoNoteTask.filter(
-        { assignee_id: me.id, kind: "task", done: false },
-        { limit: 60 }
+        wantsAll
+          ? { kind: "task", done: false }
+          : { assignee_id: me.id, kind: "task", done: false },
+        { limit: wantsAll ? 300 : 60 }
       );
-      const open = rows?.items || [];
-      const photoIds = [...new Set(open.map((row) => row.photo_id).filter(Boolean))].slice(0, 60);
+      // Unassigned photo tasks belong to nobody, so they are not "assigned work".
+      const open = (rows?.items || []).filter(
+        (row) => !wantsAll || row.assignee_id || row.assignee_name
+      );
+      const photoIds = [...new Set(open.map((row) => row.photo_id).filter(Boolean))].slice(0, 150);
       const photos = photoIds.length
-        ? await entities.RoomOnsiteImage.filter({ id: { $in: photoIds } }, { limit: 100 })
+        ? await entities.RoomOnsiteImage.filter({ id: { $in: photoIds } }, { limit: 200 })
         : { items: [] };
       const byId = new Map((photos?.items || []).map((photo) => [photo.id, photo]));
 
@@ -804,6 +814,7 @@ export default async function (req) {
             project_name: row.project_name || photo?.project_name || "",
             room_name: row.room_name || photo?.room_name || "",
             photo_file_name: photo?.file_name || "",
+            assignee_name: row.assignee_name || "",
             created_date: row.created_date || null,
           };
         }),
