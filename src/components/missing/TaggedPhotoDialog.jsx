@@ -4,7 +4,7 @@ import { markRegion } from "@/lib/onsitePhotoLinks";
 import useOnsitePhotoBlob from "@/components/production/room-workspace/useOnsitePhotoBlob";
 
 /** The tags on the picture, with the one this item hangs on picked out. */
-function TagBoxes({ overlay = [], highlight = -1 }) {
+export function TagBoxes({ overlay = [], highlight = -1 }) {
   return (
     <div className="pointer-events-none absolute inset-0">
       {overlay.map((mark, index) => {

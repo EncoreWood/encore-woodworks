@@ -24,6 +24,7 @@ import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import RoomFilesModal from "@/components/production/RoomFilesModal";
 import { useOpenPdfTab } from "@/hooks/useOpenPdfTab";
 import { cardPoints } from "@/lib/cardPoints";
+import MissingProductionCard from "@/components/production/missingCard/MissingProductionCard";
 
 const PRODUCTION_STAGES = [
   { id: "cut", label: "1. Cut" },
@@ -129,6 +130,31 @@ export default function ProductionCard({
 
   // Notes longer than a couple of lines are clamped on the card and open in a dialog
   const isLongNote = (item.notes || "").length > 80 || (item.notes || "").includes("\n");
+
+  // A missing-items card stays a short summary on the board — every detail and
+  // action moves into its own View Card popup.
+  if (item.stage === "missing" || (item.missing_details || []).length > 0) {
+    return (
+      <MissingProductionCard
+        item={item}
+        itemsById={itemsById}
+        isDragging={isDragging}
+        getProjectColor={getProjectColor}
+        currentUser={currentUser}
+        onToggleWorking={onToggleWorking}
+        onQuickReportMissing={onQuickReportMissing}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onMoveStage={onMoveStage}
+        onOpenRoomInfo={onOpenRoomInfo}
+        onViewMissingCard={onViewMissingCard}
+        onReturnToFolder={onReturnToFolder}
+        onOpenRoomFolder={onOpenRoomFolder}
+        roomFolderLabel={roomFolderLabel}
+        dialogLayerClass={dialogLayerClass}
+      />
+    );
+  }
 
   return (
     <>
