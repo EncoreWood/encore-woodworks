@@ -11,6 +11,7 @@ import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
 import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
+import TaskGroupList from "@/components/tasks/TaskGroupList";
 import useTaskThumbnails from "@/components/tasks/useTaskThumbnails";
 import { syncImageTaskCompletion } from "@/lib/imageTaskSync";
 import { resolveTaskPicture } from "@/components/tasks/useTaskPicture";
@@ -27,6 +28,8 @@ export default function MyAssignments() {
   // picture tasks.
   const [onlyMine, setOnlyMine] = useState(false);
   const [sourceFilter, setSourceFilter] = useState("all");
+  // Admins can roll the open list up by job, assignee or due date.
+  const [groupBy, setGroupBy] = useState("none");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -201,6 +204,18 @@ export default function MyAssignments() {
     );
   };
 
+  const renderTaskRow = (task) => (
+    <TaskItemRow
+      key={task.id}
+      task={task}
+      onToggle={handleToggle}
+      onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
+      showAssignee={isAdmin}
+      onOpen={openPictureTask}
+      thumbnailUrl={thumbnails[task.id]}
+    />
+  );
+
   if (!currentUser) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -288,6 +303,34 @@ export default function MyAssignments() {
           ))}
         </div>
 
+        {/* Admin only: roll the open list up by job, employee or due date */}
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-1.5 mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mr-1">
+              Group by
+            </span>
+            {[
+              { key: "none", label: "None" },
+              { key: "job", label: "Job" },
+              { key: "employee", label: "Employee" },
+              { key: "date", label: "Scheduled date" },
+            ].map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setGroupBy(option.key)}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  groupBy === option.key
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "bg-white border-slate-200 text-slate-600 hover:border-indigo-300"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {isLoading ? (
           <div className="text-center py-12 text-slate-400">
             <Loader2 className="w-6 h-6 mx-auto animate-spin" />
@@ -335,17 +378,11 @@ export default function MyAssignments() {
                   </Link>
                 ))}
 
-              {visiblePending.map((task) => (
-                <TaskItemRow
-                  key={task.id}
-                  task={task}
-                  onToggle={handleToggle}
-                  onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
-                  showAssignee={isAdmin}
-                  onOpen={openPictureTask}
-                  thumbnailUrl={thumbnails[task.id]}
-                />
-              ))}
+              {isAdmin && groupBy !== "none" ? (
+                <TaskGroupList tasks={visiblePending} groupBy={groupBy} renderTask={renderTaskRow} />
+              ) : (
+                visiblePending.map(renderTaskRow)
+              )}
             </div>
 
             <AssignedElsewhereList
