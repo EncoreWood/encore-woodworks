@@ -65,16 +65,25 @@ export default function ImageTask() {
   const ry = rect?.y || 0;
   const rw = rect?.w || 0;
   const rh = rect?.h || 0;
+  const hasSpot = !!rect;
+  const cx = rx + rw / 2;
+  const cy = ry + rh / 2;
 
-  // Zoom the marked box to about half the frame, then slide it to the middle.
+  // Zoom onto the marked spot and slide it to the middle. A mark saved as a bare
+  // point (zero width and height) is zoomed to like any other, and a task with no
+  // spot at all just opens the picture at its normal size.
   const zoom = useMemo(() => {
-    if (!rw && !rh) return { z: 1, tx: 0, ty: 0 };
-    const span = Math.max(rw, rh, 0.02);
-    const z = Math.min(4, Math.max(1, 0.55 / span));
-    const cx = rx + rw / 2;
-    const cy = ry + rh / 2;
+    if (!hasSpot) return { z: 1, tx: 0, ty: 0 };
+    const span = Math.max(rw, rh, 0.08);
+    const z = Math.min(4, Math.max(1, 0.5 / span));
     return { z, tx: (0.5 - cx) * 100 * z, ty: (0.5 - cy) * 100 * z };
-  }, [rx, ry, rw, rh]);
+  }, [hasSpot, cx, cy, rw, rh]);
+
+  // A point mark still needs a visible box to show where it is.
+  const markW = Math.max(rw, 0.03);
+  const markH = Math.max(rh, 0.03);
+  const markLeft = cx - markW / 2;
+  const markTop = cy - markH / 2;
 
   const toggle = async () => {
     const completing = task.status !== "completed";
@@ -179,14 +188,14 @@ export default function ImageTask() {
                   }
                   className="absolute inset-0 w-full h-full object-cover"
                 />
-                {rect && (
+                {hasSpot && (
                   <span
                     className="pointer-events-none absolute rounded-sm border-2 border-amber-400 bg-amber-300/20 shadow-[0_0_0_3px_rgba(251,191,36,0.3)]"
                     style={{
-                      left: `${rx * 100}%`,
-                      top: `${ry * 100}%`,
-                      width: `${rw * 100}%`,
-                      height: `${rh * 100}%`,
+                      left: `${markLeft * 100}%`,
+                      top: `${markTop * 100}%`,
+                      width: `${markW * 100}%`,
+                      height: `${markH * 100}%`,
                     }}
                   />
                 )}

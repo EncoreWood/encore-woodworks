@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
-import { Briefcase, BookOpen, CalendarCheck, CheckSquare, Droplets, Pencil, User } from "lucide-react";
+import { Briefcase, BookOpen, CalendarCheck, CheckSquare, Droplets, Image as ImageIcon, Pencil, User } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { denverDateStr } from "@/lib/stagePoints";
@@ -164,14 +164,34 @@ export default function TodayPanel({ inProductionProjects }) {
           <Row icon={CheckSquare} label="Tasks Due Today" color="text-red-400">
             {todayTasks.length > 0
               ? <div className="space-y-0.5">
-                  {todayTasks.map((t, i) => (
-                    <p key={t.id || i} className="text-sm font-medium text-slate-800">
-                      {t.title}
-                      {t.room_name ? <span className="text-slate-400 font-normal"> · {t.room_name}</span> : ""}
-                      {t.assigned_to ? <span className="text-slate-400 font-normal"> — {t.assigned_to}</span> : ""}
-                      {t.source_type === "image" ? <span className="text-amber-600 font-normal"> (image)</span> : ""}
-                    </p>
-                  ))}
+                  {todayTasks.map((t, i) => {
+                    const line = (
+                      <>
+                        {t.title}
+                        {t.room_name ? <span className="text-slate-400 font-normal"> · {t.room_name}</span> : ""}
+                        {t.assigned_to ? <span className="text-slate-400 font-normal"> — {t.assigned_to}</span> : ""}
+                      </>
+                    );
+                    // Only a task with a real picture behind it leads anywhere.
+                    const opensPicture = t.source_type === "image" && !!t.room_file_id;
+                    if (!opensPicture) {
+                      return (
+                        <p key={t.id || i} className="text-sm font-medium text-slate-800">
+                          {line}
+                        </p>
+                      );
+                    }
+                    return (
+                      <Link
+                        key={t.id || i}
+                        to={`/ImageTask?id=${t.id}`}
+                        className="flex items-center gap-1 text-sm font-medium text-slate-800 hover:text-amber-600 transition-colors"
+                      >
+                        <span className="min-w-0 truncate">{line}</span>
+                        <ImageIcon className="w-3 h-3 text-amber-600 flex-shrink-0" />
+                      </Link>
+                    );
+                  })}
                 </div>
               : <None />}
           </Row>
