@@ -90,6 +90,7 @@ export default function OnsitePhotoAnnotator({
   photoId,
   url,
   label = "Onsite photo",
+  projectId = "",
   projectName = "",
   roomName = "",
   // The photo's already-resolved tag contents, so a tag opened while drawing can
@@ -385,6 +386,7 @@ export default function OnsitePhotoAnnotator({
         }}
         overlay={marks}
         rev={rev}
+        projectId={projectId}
         projectName={projectName}
         roomName={roomName}
         photoName={label}

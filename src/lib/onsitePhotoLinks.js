@@ -126,6 +126,8 @@ export async function createPickupForMark({ invoke, photoId, overlay, rev, point
       title: form.title,
       type: form.type,
       priority: form.priority,
+      wood_type: form.wood_type || "",
+      finish: form.finish || "",
       notes: form.notes,
       files: form.files || [],
     });

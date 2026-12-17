@@ -184,8 +184,10 @@ export function adaptPickupItem(record) {
 
     title: record.title || "Pickup item",
     notes: record.notes || "",
-    material: "",
-    finish: "",
+    // The card's own recorded wood and finish, filled in when it was created.
+    wood_type: record.wood_type || "",
+    material: record.wood_type || "",
+    finish: record.finish || "",
     quantity: null,
     size_breakdown: null,
     width: "",

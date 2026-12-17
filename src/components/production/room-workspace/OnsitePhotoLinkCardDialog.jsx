@@ -57,6 +57,7 @@ export default function OnsitePhotoLinkCardDialog({
   overlay = [],
   rev = 0,
   links = [],
+  projectId = "",
   projectName = "",
   roomName = "",
   photoName = "",
@@ -319,6 +320,11 @@ export default function OnsitePhotoLinkCardDialog({
                             {KIND_LABEL[item.kind] || item.kind}
                             {item.exists && item.status ? ` · ${item.status}` : ""}
                           </span>
+                          {item.exists && (item.wood || item.finish) && (
+                            <span className="block truncate text-[10px] text-slate-400">
+                              {[item.wood, item.finish].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
                         </span>
                       </li>
                     ))}
@@ -390,6 +396,7 @@ export default function OnsitePhotoLinkCardDialog({
             <OnsitePickupCreateForm
               form={form}
               onChange={setForm}
+              projectId={projectId}
               projectName={projectName}
               roomName={roomName}
               disabled={busy || !!created}

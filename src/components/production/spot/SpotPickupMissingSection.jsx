@@ -19,7 +19,13 @@ const DIALOG_LAYER = "z-[300]";
 // Qty + size for a missing item, the pickup type for a pickup item. Read only from
 // the record's own fields.
 const detailLine = (item) => {
-  if (item._source !== "missing") return item.pickup_type ? `Type: ${item.pickup_type}` : "";
+  if (item._source !== "missing") {
+    return [
+      item.pickup_type ? `Type: ${item.pickup_type}` : "",
+      item.wood_type || "",
+      item.finish || "",
+    ].filter(Boolean).join(" · ");
+  }
   const qty = totalQty(item);
   const sizes = sizeSummary(item) || legacySizeSummary(item);
   return [qty != null && qty !== "" ? `Qty ${qty}` : "", sizes || ""].filter(Boolean).join(" · ");

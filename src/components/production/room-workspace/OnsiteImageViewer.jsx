@@ -332,6 +332,7 @@ export default function OnsiteImageViewer({
               photoId={image.id}
               url={url}
               label={label}
+              projectId={project?.id || image.project_id || ""}
               projectName={project?.project_name || ""}
               roomName={roomName}
               links={links}
@@ -462,6 +463,7 @@ export default function OnsiteImageViewer({
           overlay={overlay}
           rev={overlayRev}
           links={links}
+          projectId={project?.id || image.project_id || ""}
           projectName={project?.project_name || ""}
           roomName={roomName}
           photoName={image.file_name}

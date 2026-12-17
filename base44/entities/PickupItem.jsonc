@@ -59,6 +59,14 @@
       ],
       "default": "medium"
     },
+    "wood_type": {
+      "type": "string",
+      "description": "Wood species for this item. Pre-filled from the room's own selections when the card is created, then freely editable."
+    },
+    "finish": {
+      "type": "string",
+      "description": "Finish for this item. Pre-filled from the room's own selections when the card is created, then freely editable."
+    },
     "pts": {
       "type": "number",
       "description": "Point value for this pickup item"

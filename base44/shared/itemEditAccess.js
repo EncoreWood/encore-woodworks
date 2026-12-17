@@ -85,7 +85,7 @@ export const MISSING_DETAIL_FIELDS = [
   "size_breakdown",
 ];
 
-export const PICKUP_DETAIL_FIELDS = ["title", "notes", "priority"];
+export const PICKUP_DETAIL_FIELDS = ["title", "notes", "priority", "wood_type", "finish"];
 
 export const PRIORITIES = ["low", "medium", "high"];
 
@@ -94,6 +94,7 @@ const TEXT_LIMITS = {
   description: 2000,
   material: 120,
   finish: 120,
+  wood_type: 80,
   width: 40,
   length: 40,
   title: 200,

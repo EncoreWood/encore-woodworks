@@ -331,6 +331,8 @@ export default async function (req) {
           title: row.title || "",
           type: row.type || "",
           status: row.stage || row.status || "",
+          wood: row.wood_type || "",
+          finish: row.finish || "",
         });
       }
       for (const row of cards?.items || []) {
@@ -357,6 +359,10 @@ export default async function (req) {
           title: usable ? entry.title : "",
           type: usable ? entry.type : "",
           status: usable ? entry.status : "",
+          // A pickup card's own recorded wood and finish, so the tag reads the way
+          // the shop will build it. Production cards carry theirs on the card.
+          wood: usable ? entry.wood || "" : "",
+          finish: usable ? entry.finish || "" : "",
           // Finished means nothing is left to do on it: a production card is done
           // at Complete, a pickup/missing item once it is Resolved.
           done: usable
@@ -460,6 +466,8 @@ export default async function (req) {
       title: row.title || "",
       type: row.type || "",
       priority: row.priority || "",
+      wood_type: row.wood_type || "",
+      finish: row.finish || "",
       stage: row.stage || row.status || "",
       status: row.status || "",
       room_name: row.room_name || "",
@@ -903,6 +911,10 @@ export default async function (req) {
         .filter((file) => file.url);
       const type = PICKUP_TYPES.includes(body.type) ? body.type : "missing";
       const priority = PICKUP_PRIORITIES.includes(body.priority) ? body.priority : "medium";
+      // Pre-filled from the room's selections in the form, then freely editable, so
+      // whatever the shop typed is what the card keeps.
+      const woodType = text(body.wood_type, 80);
+      const finish = text(body.finish, 80);
 
       // Idempotency without a new field: the same room and the same title within a
       // few minutes is the same create arriving twice, so the item already made is
@@ -928,6 +940,8 @@ export default async function (req) {
         title,
         type,
         priority,
+        ...(woodType ? { wood_type: woodType } : {}),
+        ...(finish ? { finish } : {}),
         notes,
         ...(files.length ? { files } : {}),
         stage: "open",

@@ -18,7 +18,7 @@ export default function MissingItemCardBody({ item, linkedCard, showCabinet = tr
   const qty = totalQty(item);
 
   const specs = [
-    { label: "Material", entry: spec.material, empty: "Not specified" },
+    { label: spec.materialLabel || "Material", entry: spec.material, empty: "Not specified" },
     { label: "Finish", entry: spec.finish, empty: "Not specified" },
     { label: "Quantity", entry: qty != null && qty !== "" ? { value: String(qty) } : null, empty: "Not recorded" },
   ];

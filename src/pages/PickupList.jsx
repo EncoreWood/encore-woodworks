@@ -493,6 +493,11 @@ export default function PickupList() {
                                         <span className="text-[10px] font-semibold text-red-600 bg-red-50 border border-red-200 rounded px-1 py-0.5" title="Reported from the production board">reported</span>
                                       )}
                                     </div>
+                                    {item._source === "pickup" && (item.wood_type || item.finish) && (
+                                      <p className="text-[11px] font-medium text-slate-600 mt-0.5 truncate">
+                                        {[item.wood_type, item.finish].filter(Boolean).join(" · ")}
+                                      </p>
+                                    )}
                                     {item.notes && <p className="text-xs text-slate-500 mt-0.5 truncate">{item.notes}</p>}
                                     {item.reported_by && <p className="text-[11px] text-slate-400 mt-0.5">by {item.reported_by}</p>}
                                     {hasAttachments && (

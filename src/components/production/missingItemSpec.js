@@ -16,12 +16,15 @@ const clean = (v) => (typeof v === "string" ? v.trim() : "");
  * differ would invent a spec the shop would then build from.
  */
 export function resolveItemSpec(item, linkedCard) {
-  const ownMaterial = clean(item?.material);
+  // A pickup card records its own wood type; a missing item records material.
+  const ownWood = clean(item?.wood_type);
+  const ownMaterial = ownWood || clean(item?.material);
   const ownFinish = clean(item?.finish);
   const cardWood = clean(linkedCard?.wood_type);
   const cardFinish = clean(linkedCard?.finish);
 
   return {
+    materialLabel: ownWood ? "Wood Type" : "Material",
     material: ownMaterial
       ? { value: ownMaterial, fromCard: false }
       : cardWood

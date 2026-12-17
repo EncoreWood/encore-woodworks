@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Factory, PenLine, X } from "lucide-react";
 import FileUploader from "@/components/projects/FileUploader";
 import SketchPad from "@/components/production/SketchPad";
+import { getRoomSpecOptions } from "@/lib/roomSpec";
 
 const defaultForm = {
   title: "",
@@ -18,6 +19,8 @@ const defaultForm = {
   status: "open",
   priority: "medium",
   room_name: "",
+  wood_type: "",
+  finish: "",
   notes: "",
   pts: "",
   files: [],
@@ -51,6 +54,8 @@ export default function PickupItemForm({ open, onOpenChange, onSubmit, initialDa
         status: initialData.status || "open",
         priority: initialData.priority || "medium",
         room_name: initialData.room_name || "",
+        wood_type: initialData.wood_type || "",
+        finish: initialData.finish || "",
         notes: initialData.notes || "",
         pts: initialData.pts ?? "",
         files: initialData.files || [],
@@ -153,7 +158,20 @@ export default function PickupItemForm({ open, onOpenChange, onSubmit, initialDa
             <div>
               <Label>Room</Label>
               {projectRooms.length > 0 ? (
-                <Select value={form.room_name} onValueChange={(v) => setForm({ ...form, room_name: v })}>
+                <Select
+                  value={form.room_name}
+                  onValueChange={(v) => {
+                    // The chosen room's own selections fill these once; anything
+                    // already typed stays, and both remain editable.
+                    const roomSpec = getRoomSpecOptions(selectedProject, v);
+                    setForm((f) => ({
+                      ...f,
+                      room_name: v,
+                      wood_type: f.wood_type || roomSpec.wood,
+                      finish: f.finish || roomSpec.finish,
+                    }));
+                  }}
+                >
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Select room..." />
                   </SelectTrigger>
@@ -185,6 +203,27 @@ export default function PickupItemForm({ open, onOpenChange, onSubmit, initialDa
                   <SelectItem value="resolved">Resolved</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Wood Type</Label>
+              <Input
+                value={form.wood_type}
+                onChange={(e) => setForm({ ...form, wood_type: e.target.value })}
+                placeholder="Wood species"
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label>Finish</Label>
+              <Input
+                value={form.finish}
+                onChange={(e) => setForm({ ...form, finish: e.target.value })}
+                placeholder="Finish"
+                className="mt-1"
+              />
             </div>
           </div>
 
