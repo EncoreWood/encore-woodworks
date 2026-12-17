@@ -391,11 +391,21 @@ export default async function (req) {
         if (!row.done) current.open += 1;
         bySpot.set(key, current);
       }
-      const linkByIndex = new Map((links || []).map((link) => [link.index, link]));
+      // One tag can hold several records, so every live one on it counts: the tag
+      // reads red while any of them is unfinished and green once all of them are.
+      const linksByIndex = new Map();
+      for (const link of links || []) {
+        const list = linksByIndex.get(link.index) || [];
+        list.push(link);
+        linksByIndex.set(link.index, list);
+      }
       return spots.map(({ index, key }) => {
         const task = bySpot.get(key) || { total: 0, open: 0 };
-        const link = linkByIndex.get(index);
-        const linked = link?.exists ? { total: 1, open: link.done ? 0 : 1 } : { total: 0, open: 0 };
+        const attached = (linksByIndex.get(index) || []).filter((link) => link.exists);
+        const linked = {
+          total: attached.length,
+          open: attached.filter((link) => !link.done).length,
+        };
         return { key, open: task.open + linked.open, total: task.total + linked.total };
       });
     };

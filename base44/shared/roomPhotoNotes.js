@@ -15,11 +15,13 @@ export const MAX_TASK_NOTES = 1000;
 export const MAX_OVERLAY_MARKS = 60;
 export const MAX_MARK_POINTS = 400;
 export const MAX_ASSIGNEE_ID = 80;
-// A mark may carry a link to one real record: a Pickup item or a Production card.
-// Only the kind and the record id are ever stored — never a title, a person, a
-// file link or anything else copied from the record.
+// A tag may carry links to real records: Pickup items and Production cards. Only
+// the kind and the record id are ever stored — never a title, a person, a file
+// link or anything else copied from the record. A tag holds any number of them,
+// and every one of them belongs to that single tag.
 export const TARGET_KINDS = ["pickup", "production"];
 export const MAX_TARGET_ID = 80;
+export const MAX_TARGETS_PER_MARK = 12;
 
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
 
@@ -140,14 +142,45 @@ export function targetKey(target) {
   return clean ? `${clean.kind}:${clean.id}` : "";
 }
 
+/**
+ * Every link stored on one mark, deduped and in order. A tag saved before this
+ * carried them all has a single `target`; that link is read first so no existing
+ * hotspot loses what it pointed at.
+ */
+export function markTargets(mark) {
+  const list = [];
+  const add = (raw) => {
+    const target = normalizeTarget(raw);
+    if (!target) return;
+    if (list.some((kept) => kept.kind === target.kind && kept.id === target.id)) return;
+    list.push(target);
+  };
+  add(mark?.target);
+  if (Array.isArray(mark?.targets)) for (const raw of mark.targets) add(raw);
+  return list;
+}
+
+/** What is wrong with a mark's list of links, or null when it is fine. */
+export function markTargetsProblem(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (!Array.isArray(raw)) return "That card link is not valid.";
+  if (raw.length > MAX_TARGETS_PER_MARK) {
+    return `Keep this tag under ${MAX_TARGETS_PER_MARK} attached items.`;
+  }
+  for (const target of raw) {
+    const problem = markTargetProblem(target);
+    if (problem) return problem;
+  }
+  return null;
+}
+
 /** Every card link on an overlay, with the mark index it sits on. */
 export function overlayTargets(overlay = []) {
-  return (Array.isArray(overlay) ? overlay : [])
-    .map((mark, index) => {
-      const target = normalizeTarget(mark?.target);
-      return target ? { index, kind: target.kind, id: target.id } : null;
-    })
-    .filter(Boolean);
+  const rows = [];
+  (Array.isArray(overlay) ? overlay : []).forEach((mark, index) => {
+    for (const target of markTargets(mark)) rows.push({ index, kind: target.kind, id: target.id });
+  });
+  return rows;
 }
 
 /**
@@ -235,6 +268,8 @@ export function overlayProblem(raw) {
     if (!["pen", "arrow", "box"].includes(mark.tool)) return "That markup tool is not supported.";
     const targetProblem = markTargetProblem(mark.target);
     if (targetProblem) return targetProblem;
+    const targetsProblem = markTargetsProblem(mark.targets);
+    if (targetsProblem) return targetsProblem;
     const points = mark.points;
     if (!Array.isArray(points) || points.length < 2) return "That mark has too few points.";
     if (points.length > MAX_MARK_POINTS) return "That mark has too many points.";
@@ -262,8 +297,13 @@ export function normalizeOverlay(raw) {
       tool: mark.tool,
       points: mark.points.map((point) => ({ x: round4(point.x), y: round4(point.y) })),
     };
-    const target = normalizeTarget(mark.target);
-    if (target) stored.target = target;
+    // `target` stays the tag's first link so older readers keep working;
+    // `targets` is the whole set attached to this one tag.
+    const targets = markTargets(mark);
+    if (targets.length) {
+      stored.target = targets[0];
+      stored.targets = targets;
+    }
     return stored;
   });
 }
