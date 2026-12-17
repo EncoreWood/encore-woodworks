@@ -10,11 +10,14 @@ import TaggedPhotoDialog from "./TaggedPhotoDialog";
  */
 export default function TaggedPhotoButton({ item }) {
   const [open, setOpen] = useState(false);
-  const photo = useTaggedPhoto(item.project_id, [
-    item.id,
-    item.production_item_id,
-    item.missing_card_id,
-  ]);
+  const photo = useTaggedPhoto(
+    {
+      projectId: item.project_id,
+      projectName: item.project_name,
+      roomName: item.room_name,
+    },
+    [item.id, item.production_item_id, item.missing_card_id]
+  );
 
   if (!photo) return null;
 

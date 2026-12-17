@@ -8,44 +8,47 @@ import { markTargets } from "@/lib/onsitePhotoLinks";
  * The image one pickup or missing item is tagged on, if any.
  *
  * A tag lives on the image itself, so the only way to find it is to look through
- * the project's images for a tag carrying this record's id. Both lists are read
- * once per project and shared by every row on the page, so a long list costs two
- * reads, not two per row. A refusal on the onsite photos (they are admin-only to
- * read) simply means no photo is found for that viewer.
+ * the job's images for a tag carrying this record's id. Older records have no
+ * project id saved, so the job is matched by id when it is there and by name when
+ * it is not. Both lists are read once per job (and room, for onsite photos) and
+ * shared by every row on the page, so a long list costs two reads, not two per
+ * row. A refusal on the onsite photos (they are admin-only to read) simply means
+ * no photo is found for that viewer.
  *
  * Returns `{ kind, record, overlay, index }` — `index` is the tag carrying the
  * item — or null when this item was not tagged on any image.
  */
-export default function useTaggedPhoto(projectId, ids = []) {
+export default function useTaggedPhoto(scope = {}, ids = []) {
+  const { projectId, projectName, roomName } = scope;
+  const jobFilter = projectId ? { project_id: projectId } : { project_name: projectName };
+  const jobKey = projectId || projectName || "";
+
   const files = useQuery({
-    queryKey: ["taggedPhotos", projectId, "production"],
+    queryKey: ["taggedPhotos", "production", jobKey],
     queryFn: async () => {
-      const page = await base44.entities.RoomFile.filter({ project_id: projectId }, { limit: 500 });
+      const page = await base44.entities.RoomFile.filter(jobFilter, { limit: 500 });
       return page?.items || [];
     },
-    enabled: !!projectId,
+    enabled: !!jobKey,
     staleTime: 30 * 1000,
   });
 
   const photos = useQuery({
-    queryKey: ["taggedPhotos", projectId, "onsite"],
+    queryKey: ["taggedPhotos", "onsite", jobKey, roomName || ""],
     queryFn: async () => {
       try {
-        const page = await base44.entities.RoomOnsiteImage.filter(
-          { project_id: projectId },
-          { limit: 300 }
-        );
+        const filter = roomName ? { ...jobFilter, room_name: roomName } : jobFilter;
+        const page = await base44.entities.RoomOnsiteImage.filter(filter, { limit: 300 });
         return page?.items || [];
       } catch {
         return [];
       }
     },
-    enabled: !!projectId,
+    enabled: !!jobKey,
     staleTime: 30 * 1000,
   });
 
-  const wanted = ids.filter(Boolean).map(String);
-  const wantedKey = wanted.join(",");
+  const wantedKey = ids.filter(Boolean).map(String).join(",");
 
   return useMemo(() => {
     if (!wantedKey) return null;
