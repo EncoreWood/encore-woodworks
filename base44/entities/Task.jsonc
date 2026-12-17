@@ -57,7 +57,7 @@
     },
     "created_by_email": {
       "type": "string",
-      "description": "Email of the person who created the task \u2014 used to tell an employee's own task apart from an assigned one"
+      "description": "Email of the person who created the task"
     },
     "created_by_name": {
       "type": "string",
@@ -69,7 +69,7 @@
     },
     "completed_at": {
       "type": "string",
-      "description": "ISO timestamp of when the task was checked off \u2014 drives the day / week / month productivity tallies"
+      "description": "ISO timestamp of task completion"
     },
     "completed_by": {
       "type": "string",
@@ -84,35 +84,35 @@
       ],
       "enumColors": [
         "gray",
-        "amber",
+        "yellow",
         "blue"
       ],
       "default": "manual",
-      "description": "Where this task came from: manual = typed in, image = created on a jobsite picture, room = created from a room. Image tasks stay ordinary tasks and never touch production points, stages or pacing."
+      "description": "Task source. Image tasks never change production points, stages or pacing."
     },
     "room_file_id": {
       "type": "string",
-      "description": "The image record this task was created on \u2014 the RoomOnsiteImage (jobsite picture) id, so the task can be traced back to its picture and opened on it"
+      "description": "Real RoomFile record id for this picture. Legacy tasks may contain RoomOnsiteImage ids and must fall back to their room picture list."
     },
     "image_url": {
       "type": "string",
-      "description": "Public image URL for the task's thumbnail when the picture is not privately stored. Empty for jobsite photos, which are rendered from room_file_id."
+      "description": "Cached RoomFile.file_url fallback. Private storage references must be authorized and signed, never rendered directly or replaced with an expiring signed URL."
     },
     "room_name": {
       "type": "string",
-      "description": "Room the task belongs to, shown with the project for context"
+      "description": "Room the task belongs to"
     },
     "annotation": {
       "type": "object",
-      "description": "For an image task: the spot on the picture it points at, so opening the task can jump to that spot",
+      "description": "The task's exact photo annotation",
       "properties": {
         "spot_id": {
           "type": "string",
-          "description": "Geometry key of the marked box on the picture, as stored on the photo overlay"
+          "description": "Saved geometry key of the marked box"
         },
         "rect": {
           "type": "object",
-          "description": "The marked box read back from the spot key, normalized 0\u20131 against the picture",
+          "description": "Marked box normalized against the picture",
           "properties": {
             "x": {
               "type": "number"
@@ -130,7 +130,11 @@
         },
         "photo_task_id": {
           "type": "string",
-          "description": "ID of the picture's own annotation (RoomPhotoNoteTask) this task mirrors, so checking one off checks the other"
+          "description": "Mirrored RoomPhotoNoteTask id, not a picture or room-file id"
+        },
+        "onsite_photo_id": {
+          "type": "string",
+          "description": "Original RoomOnsiteImage id, used only for annotation completion syncing, never as room_file_id"
         }
       }
     }

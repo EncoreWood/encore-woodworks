@@ -1,7 +1,8 @@
-import { CalendarPlus, ChevronRight, Circle, Image as ImageIcon } from "lucide-react";
+import { useState } from "react";
+import { CalendarPlus, ChevronRight, Circle, Image as ImageIcon, Loader2 } from "lucide-react";
 import { format, isPast, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
+
 
 const PRIORITY_STYLES = {
   low: "bg-slate-100 text-slate-600",
@@ -18,10 +19,19 @@ const PRIORITY_STYLES = {
  */
 export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssignee, onOpen }) {
   const isOverdue = task.due_date && isPast(parseISO(task.due_date));
-  const opensPicture = task.source_type === "image" && !!task.room_file_id && !!onOpen;
+  const opensPicture = task.source_type === "image" && !!onOpen;
+  const [opening, setOpening] = useState(false);
+  const [pictureMessage, setPictureMessage] = useState("");
   const context = [task.project_name, task.room_name].filter(Boolean).join(" · ");
-  const open = () => {
-    if (opensPicture) onOpen(task);
+  const open = async () => {
+    if (!opensPicture || opening) return;
+    setOpening(true); setPictureMessage("");
+    try {
+      const result = await onOpen(task);
+      if (result?.state !== "linked") setPictureMessage("This picture is no longer available.");
+    } catch (error) {
+      setPictureMessage(error?.response?.data?.error || "Could not open this picture. Try again.");
+    } finally { setOpening(false); }
   };
 
   return (
@@ -58,7 +68,7 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
 
       {opensPicture && (
         <span className="mt-0.5 flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 block">
-          <OnsitePhoto photoId={task.room_file_id} alt="" className="w-full h-full object-cover" />
+          {/^https:\/\//i.test(task.image_url || "") ? <img src={task.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 m-3 text-slate-400" />}
         </span>
       )}
 
@@ -68,6 +78,7 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
           <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{task.description}</p>
         )}
         {context && <p className="text-xs text-slate-500 mt-0.5 truncate">{context}</p>}
+        {pictureMessage && <p role="status" className="text-xs text-muted-foreground mt-1">{pictureMessage}{task.project_id && task.room_name ? " Tap to open this room's pictures." : ""}</p>}
         <div className="flex flex-wrap gap-1.5 mt-2">
           {opensPicture && (
             <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
@@ -116,9 +127,7 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
         </div>
       </div>
 
-      {opensPicture && (
-        <ChevronRight className="w-4 h-4 text-slate-400 mt-1 flex-shrink-0" />
-      )}
+      {opensPicture && (opening ? <Loader2 className="w-4 h-4 text-slate-400 mt-1 flex-shrink-0 animate-spin" /> : <ChevronRight className="w-4 h-4 text-slate-400 mt-1 flex-shrink-0" />)}
     </div>
   );
 }

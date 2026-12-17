@@ -173,7 +173,7 @@ export default function TodayPanel({ inProductionProjects }) {
                       </>
                     );
                     // Only a task with a real picture behind it leads anywhere.
-                    const opensPicture = t.source_type === "image" && !!t.room_file_id;
+                    const opensPicture = t.source_type === "image";
                     if (!opensPicture) {
                       return (
                         <p key={t.id || i} className="text-sm font-medium text-slate-800">

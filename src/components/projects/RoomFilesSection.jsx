@@ -72,7 +72,7 @@ export default function RoomFilesSection({ project, roomName, roomId }) {
 
   const { data: files = [] } = useQuery({
     queryKey,
-    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id }),
+    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id, is_onsite_reference: { $ne: true } }),
     select: (all) => all.filter(f => f.room_name?.toLowerCase() === roomName?.toLowerCase()),
   });
 

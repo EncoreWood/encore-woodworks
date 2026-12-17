@@ -339,7 +339,7 @@ function RoomsSection({ project, user }) {
   const [viewing3d, setViewing3d] = useState(null); // { url, name }
 
   useEffect(() => {
-    base44.entities.RoomFile.filter({ project_id: project.id }).then(files => {
+    base44.entities.RoomFile.filter({ project_id: project.id, is_onsite_reference: { $ne: true } }).then(files => {
       setRoomFiles(files.filter(f => !f.is_shop_file));
     });
   }, [project.id]);

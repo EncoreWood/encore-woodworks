@@ -12,6 +12,7 @@ import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
 import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
 import { syncImageTaskCompletion } from "@/lib/imageTaskSync";
+import { resolveTaskPicture } from "@/components/tasks/useTaskPicture";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
 import CleaningTaskCard from "@/components/tasks/CleaningTaskCard";
 import { getTodayCleaning, cleaningWeekPayload } from "@/lib/cleaningToday";
@@ -29,11 +30,24 @@ export default function MyAssignments() {
   const navigate = useNavigate();
 
   // A task written on a picture opens on that picture, not on a generic page.
-  const openPictureTask = (task) => navigate(`/ImageTask?id=${task.id}`);
+  const openPictureTask = async (task) => {
+    const result = await resolveTaskPicture(task.id);
+    if (result?.state === "linked" || (task.project_id && task.room_name && ["unlinked", "unavailable"].includes(result?.state))) {
+      navigate(`/ImageTask?id=${encodeURIComponent(task.id)}`);
+    }
+    return result;
+  };
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    return base44.entities.Task.subscribe(() => {
+      queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
+    });
+  }, [currentUser?.id, queryClient]);
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -166,7 +180,7 @@ export default function MyAssignments() {
       })
       // A picture task is checked off on its picture too, so both sides agree.
       .then(() => syncImageTaskCompletion(task, completing))
-      .catch(() => {});
+      .catch((error) => { console.error("Picture task update failed", error); toast.error(error?.response?.data?.error || "Could not update this task on its picture."); });
   };
 
   // Drops the task on the employee's own Google Calendar as an all-day event.

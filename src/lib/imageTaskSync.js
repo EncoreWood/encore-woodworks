@@ -7,10 +7,9 @@ import { base44 } from "@/api/base44Client";
  */
 export async function syncImageTaskCompletion(task, completed) {
   const photoTaskId = task?.annotation?.photo_task_id;
-  if (!photoTaskId || task?.source_type !== "image" || !task?.room_file_id) return;
+  if (!photoTaskId || task?.source_type !== "image") return;
   await base44.functions.invoke("roomOnsiteImages", {
     action: "toggle_photo_task",
-    photo_id: task.room_file_id,
     annotation_id: photoTaskId,
     done: !!completed,
   });

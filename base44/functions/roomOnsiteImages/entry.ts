@@ -31,6 +31,7 @@ import {
   taskNotesProblem,
 } from "../../shared/roomPhotoNotes.js";
 import { spotKeyForMark, spotKeyProblem } from "../../shared/roomPhotoNotes.js";
+import { ensurePhotoRoomFile, verifyPictureTask, taskPictureAction } from "../../shared/roomTaskPictures.js";
 
 // Jobsite (onsite) photos are homeowner property, so every action runs through
 // this function: the caller is checked against the app's own staff roster and
@@ -53,6 +54,8 @@ const ACTIONS = [
   "add_photo_note",
   "add_photo_task",
   "my_photo_tasks",
+  "task_picture",
+  "task_picture_list",
   "toggle_photo_task",
   "update_photo_task",
   "delete_photo_annotation",
@@ -136,6 +139,16 @@ export default async function (req) {
     }
 
     const entities = base44.asServiceRole.entities;
+    if (action === "task_picture" || action === "task_picture_list") {
+      return await taskPictureAction({ base44, entities, user, decision, body });
+    }
+    // Completion can name the annotation alone. Its stored photo_id is authoritative.
+    if (action === "toggle_photo_task" && body.annotation_id) {
+      const entry = await entities.RoomPhotoNoteTask.get(text(body.annotation_id, 80))
+        .catch((e) => e.status === 404 ? null : Promise.reject(e));
+      if (!entry) return Response.json({ error: "Task not found" }, { status: 404 });
+      body.photo_id = entry.photo_id;
+    }
 
     // A task assigned on a picture is ordinary work, so it is also written as a
     // real Task record: that is what puts it on the assignee's own list, the
@@ -169,7 +182,7 @@ export default async function (req) {
         .catch((error) => console.warn("Picture task notice skipped:", error?.message));
     };
 
-    const imageTaskPayload = (row, photo) => {
+    const imageTaskPayload = (row, photo, roomFile) => {
       const rect = spotRect(row?.spot_id);
       return {
         title: text(row?.text, 200) || "Picture task",
@@ -184,12 +197,13 @@ export default async function (req) {
         project_id: row?.project_id || photo?.project_id || "",
         project_name: row?.project_name || photo?.project_name || "",
         room_name: row?.room_name || photo?.room_name || "",
-        room_file_id: photo?.id || row?.photo_id || "",
-        image_url: "",
+        room_file_id: roomFile.id,
+        image_url: roomFile.file_url || roomFile.original_file_url || "",
         source_type: "image",
         annotation: {
           spot_id: row?.spot_id || "",
           photo_task_id: row?.id || "",
+          onsite_photo_id: photo.id,
           ...(rect ? { rect } : {}),
         },
       };
@@ -976,7 +990,8 @@ export default async function (req) {
         }
       }
 
-      // Project and room come from the photo record, never from the caller.
+      const roomFile = await ensurePhotoRoomFile(entities, found.photo);
+      // Project and room come from the displayed photo record, never from a picker.
       const created = await entities.RoomPhotoNoteTask.create({
         photo_id: found.photo.id,
         project_id: found.photo.project_id,
@@ -1015,13 +1030,16 @@ export default async function (req) {
       // is written before this reports success. If it cannot be written, the
       // picture task is removed again rather than left invisible to its assignee.
       if (kind === "task" && kept?.assignee_id) {
+        let mirror;
         try {
-          const mirror = await entities.Task.create(imageTaskPayload(kept, found.photo));
+          mirror = await entities.Task.create(imageTaskPayload(kept, found.photo, roomFile));
+          await verifyPictureTask(entities, mirror.id, roomFile, found.photo);
           await entities.RoomPhotoNoteTask.update(kept.id, { task_id: mirror.id });
           kept = { ...kept, task_id: mirror.id };
           await notifyAssignee(kept, found.photo, mirror.id);
         } catch (mirrorError) {
-          await entities.RoomPhotoNoteTask.delete(kept.id).catch(() => {});
+          if (mirror?.id) await entities.Task.delete(mirror.id);
+          await entities.RoomPhotoNoteTask.delete(kept.id);
           throw mirrorError;
         }
       }
@@ -1114,8 +1132,15 @@ export default async function (req) {
               })
               .catch(() => {});
           } else {
-            const mirror = await entities.Task.create(imageTaskPayload(updated, found.photo));
-            await entities.RoomPhotoNoteTask.update(updated.id, { task_id: mirror.id });
+            const roomFile = await ensurePhotoRoomFile(entities, found.photo);
+            const mirror = await entities.Task.create(imageTaskPayload(updated, found.photo, roomFile));
+            try {
+              await verifyPictureTask(entities, mirror.id, roomFile, found.photo);
+              await entities.RoomPhotoNoteTask.update(updated.id, { task_id: mirror.id });
+            } catch (error) {
+              await entities.Task.delete(mirror.id);
+              throw error;
+            }
             updated.task_id = mirror.id;
           }
         } else if (updated.task_id) {
@@ -1180,6 +1205,7 @@ export default async function (req) {
     }
 
     await entities.RoomOnsiteImage.delete(photo.id);
+    await entities.RoomFile.deleteMany({ onsite_photo_id: photo.id, is_onsite_reference: true });
     return Response.json({ allowed: true, deleted: true });
   } catch (error) {
     console.error("Room onsite photos failed:", error);

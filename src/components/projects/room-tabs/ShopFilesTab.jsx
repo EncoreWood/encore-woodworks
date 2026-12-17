@@ -23,7 +23,7 @@ export default function ShopFilesTab({ project, roomName, roomId, currentUser })
 
   const { data: files = [] } = useQuery({
     queryKey: filesQK,
-    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id }),
+    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id, is_onsite_reference: { $ne: true } }),
     select: all => all.filter(f => f.room_name?.toLowerCase() === roomName?.toLowerCase() && f.is_shop_file === true)
   });
 

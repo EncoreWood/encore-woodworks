@@ -20,11 +20,11 @@
     },
     "file_url": {
       "type": "string",
-      "description": "URL of the uploaded file (flattened annotated image once annotations are saved)"
+      "description": "Displayed file URL, or a private storage reference for an onsite photo. Private references are resolved only after task/staff authorization."
     },
     "original_file_url": {
       "type": "string",
-      "description": "URL of the original un-annotated image, preserved so the image can be re-edited later without doubling up annotations"
+      "description": "Original image URL or private reference, preserved for re-editing and fallback"
     },
     "annotations": {
       "type": "string",
@@ -62,12 +62,35 @@
     "is_shop_file": {
       "type": "boolean",
       "default": false,
-      "description": "If true, this file is only visible to shop/admin \u2014 never shown in client portal"
+      "description": "If true, this file is only visible to shop/admin, never shown in client portal"
     },
     "flagged_for_production": {
       "type": "boolean",
       "default": false,
       "description": "Marks file as ready for shop/production review"
+    },
+    "onsite_photo_id": {
+      "type": "string",
+      "description": "Server-managed reference to the exact private RoomOnsiteImage",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "is_onsite_reference": {
+      "type": "boolean",
+      "default": false,
+      "description": "Server-managed private onsite photo reference, excluded from production drawings and client galleries",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -76,5 +99,63 @@
     "file_url",
     "file_name",
     "file_type"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.is_onsite_reference": {
+            "$ne": true
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.is_onsite_reference": {
+            "$ne": true
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.is_onsite_reference": {
+            "$ne": true
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.is_onsite_reference": {
+            "$ne": true
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

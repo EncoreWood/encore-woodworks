@@ -63,7 +63,7 @@ function CategorySection({ project, roomName, roomId, category, label, accept, i
   const queryKey = ["roomFiles", project.id, roomName];
   const { data: all = [] } = useQuery({
     queryKey,
-    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id }),
+    queryFn: () => base44.entities.RoomFile.filter({ project_id: project.id, is_onsite_reference: { $ne: true } }),
     select: (rows) => (rows || []).filter(f => f.room_name?.toLowerCase() === roomName?.toLowerCase() && f.category === category),
   });
 

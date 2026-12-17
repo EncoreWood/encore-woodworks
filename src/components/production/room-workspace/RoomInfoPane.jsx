@@ -46,7 +46,7 @@ export default function RoomInfoPane({ project, roomName, cardCount = 0, onViewC
 
   const { data: roomFiles = [], isLoading } = useQuery({
     queryKey: ["roomFiles", proj.id, roomName],
-    queryFn: () => base44.entities.RoomFile.filter({ project_id: proj.id }),
+    queryFn: () => base44.entities.RoomFile.filter({ project_id: proj.id, is_onsite_reference: { $ne: true } }),
     select: (all) => all.filter(f => f.room_name?.toLowerCase().trim() === (roomName || "").toLowerCase().trim()),
     enabled: !!proj.id && !!roomName,
   });
