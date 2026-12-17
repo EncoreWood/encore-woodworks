@@ -50,7 +50,7 @@ const loadRoster = () => {
   return _tabsPromise;
 };
 
-export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0 }) {
+export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
@@ -145,6 +145,12 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0 }) {
             {tab.page === "MyAssignments" && pendingTaskCount > 0 && (
               <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
                 {pendingTaskCount > 9 ? "9+" : pendingTaskCount}
+              </span>
+            )}
+            {/* Unread notifications — the same count the bell shows, reachable by thumb */}
+            {tab.page === MORE_PAGE && unreadCount > 0 && (
+              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
+                {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
             <span

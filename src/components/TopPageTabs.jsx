@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
   LayoutDashboard, Home, Users, GraduationCap, BookOpen, BarChart3,
-  ChevronDown, Pin, PinOff, Settings, UserCircle, Play, Square, ArrowLeftRight, Columns2,
+  ChevronDown, Pin, PinOff, Settings, UserCircle, Play, Square, ArrowLeftRight, Columns2, MoreHorizontal,
 } from "lucide-react";
 import ProductionIcon from "@/components/icons/ProductionIcon";
 import ShopAreasIcon from "@/components/icons/ShopAreasIcon";
@@ -52,13 +52,24 @@ export default function TopPageTabs({
   onToggleSplit,
 }) {
   const [openGroup, setOpenGroup] = useState(null);
+  // Below md the secondary header controls collapse into this "…" menu, so the
+  // bell keeps its own predictable place on the right.
+  const [overflowOpen, setOverflowOpen] = useState(false);
   const navRef = useRef(null);
 
   useEffect(() => {
     const onDown = (e) => {
-      if (navRef.current && !navRef.current.contains(e.target)) setOpenGroup(null);
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenGroup(null);
+        setOverflowOpen(false);
+      }
     };
-    const onKey = (e) => { if (e.key === "Escape") setOpenGroup(null); };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setOpenGroup(null);
+        setOverflowOpen(false);
+      }
+    };
     document.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
     return () => {
@@ -67,7 +78,7 @@ export default function TopPageTabs({
     };
   }, []);
 
-  useEffect(() => { setOpenGroup(null); }, [currentPageName]);
+  useEffect(() => { setOpenGroup(null); setOverflowOpen(false); }, [currentPageName]);
 
   const isPinned = (page) => pinnedPages.includes(page);
 
@@ -372,47 +383,127 @@ export default function TopPageTabs({
         {currentUser && (
           <NotificationBell notifications={notifications} triggerClassName="tpt-icon-btn" />
         )}
-        {currentUser?.role === "user" && (
-          clockInTime ? (
-            <>
-              <button type="button" className="tpt-tab tpt-clock-out" onClick={onClockOut} title="Clock out">
-                <Square />
-                <span>Out</span>
-                <span className="tpt-timer">{elapsedTime}</span>
+
+        {/* Secondary controls — full set from tablet up, collapsed into "…" below md */}
+        <div className="hidden md:flex items-center gap-1.5">
+          {currentUser?.role === "user" && (
+            clockInTime ? (
+              <>
+                <button type="button" className="tpt-tab tpt-clock-out" onClick={onClockOut} title="Clock out">
+                  <Square />
+                  <span>Out</span>
+                  <span className="tpt-timer">{elapsedTime}</span>
+                </button>
+                <button type="button" className="tpt-icon-btn" onClick={onSwitchJob} title="Switch job" aria-label="Switch job">
+                  <ArrowLeftRight />
+                </button>
+              </>
+            ) : (
+              <button type="button" className="tpt-tab tpt-clock-in" onClick={onClockIn} title="Clock in">
+                <Play />
+                <span>Clock In</span>
               </button>
-              <button type="button" className="tpt-icon-btn" onClick={onSwitchJob} title="Switch job" aria-label="Switch job">
-                <ArrowLeftRight />
-              </button>
-            </>
-          ) : (
-            <button type="button" className="tpt-tab tpt-clock-in" onClick={onClockIn} title="Clock in">
-              <Play />
-              <span>Clock In</span>
+            )
+          )}
+          {onToggleSplit && (
+            <button
+              type="button"
+              className="tpt-icon-btn"
+              data-on={splitEnabled}
+              onClick={onToggleSplit}
+              title={splitEnabled ? "Exit split screen" : "Split screen — work two pages side by side"}
+              aria-label="Split screen"
+              aria-pressed={splitEnabled}
+            >
+              <Columns2 />
             </button>
-          )
-        )}
-        {onToggleSplit && (
+          )}
+          {currentUser?.full_name && <span className="tpt-who hidden xl:inline">{currentUser.full_name}</span>}
+          <Link to={createPageUrl("AccountSettings")} className="tpt-icon-btn" title="Account" aria-label="Account">
+            <UserCircle />
+          </Link>
+          {currentUser?.role === "admin" && (
+            <button type="button" className="tpt-icon-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
+              <Settings />
+            </button>
+          )}
+        </div>
+
+        <div className="relative md:hidden">
           <button
             type="button"
             className="tpt-icon-btn"
-            data-on={splitEnabled}
-            onClick={onToggleSplit}
-            title={splitEnabled ? "Exit split screen" : "Split screen — work two pages side by side"}
-            aria-label="Split screen"
-            aria-pressed={splitEnabled}
+            onClick={() => setOverflowOpen((prev) => !prev)}
+            title="More controls"
+            aria-label="More controls"
+            aria-expanded={overflowOpen}
           >
-            <Columns2 />
+            <MoreHorizontal />
           </button>
-        )}
-        {currentUser?.full_name && <span className="tpt-who hidden xl:inline">{currentUser.full_name}</span>}
-        <Link to={createPageUrl("AccountSettings")} className="tpt-icon-btn" title="Account" aria-label="Account">
-          <UserCircle />
-        </Link>
-        {currentUser?.role === "admin" && (
-          <button type="button" className="tpt-icon-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
-            <Settings />
-          </button>
-        )}
+          {overflowOpen && (
+            <div
+              className="tpt-pop"
+              role="menu"
+              style={{ left: "auto", right: 0, top: "calc(100% + 10px)", width: 200 }}
+            >
+              {currentUser?.role === "user" && (
+                clockInTime ? (
+                  <>
+                    <button
+                      type="button"
+                      className="tpt-pop-link w-full mb-1"
+                      onClick={() => { setOverflowOpen(false); onClockOut(); }}
+                    >
+                      <Square /> <span>Clock out</span>
+                      <span className="tpt-timer ml-auto">{elapsedTime}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="tpt-pop-link w-full mb-1"
+                      onClick={() => { setOverflowOpen(false); onSwitchJob(); }}
+                    >
+                      <ArrowLeftRight /> <span>Switch job</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="tpt-pop-link w-full mb-1"
+                    onClick={() => { setOverflowOpen(false); onClockIn(); }}
+                  >
+                    <Play /> <span>Clock in</span>
+                  </button>
+                )
+              )}
+              {onToggleSplit && (
+                <button
+                  type="button"
+                  className="tpt-pop-link w-full mb-1"
+                  data-active={splitEnabled}
+                  onClick={() => { setOverflowOpen(false); onToggleSplit(); }}
+                >
+                  <Columns2 /> <span>Split screen</span>
+                </button>
+              )}
+              <Link
+                to={createPageUrl("AccountSettings")}
+                className="tpt-pop-link w-full mb-1"
+                onClick={() => setOverflowOpen(false)}
+              >
+                <UserCircle /> <span>Account</span>
+              </Link>
+              {currentUser?.role === "admin" && (
+                <button
+                  type="button"
+                  className="tpt-pop-link w-full"
+                  onClick={() => { setOverflowOpen(false); onOpenSettings(); }}
+                >
+                  <Settings /> <span>Settings</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

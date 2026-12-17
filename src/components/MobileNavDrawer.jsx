@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ChevronLeft, UserCircle, X } from "lucide-react";
+import { Bell, ChevronLeft, UserCircle, X } from "lucide-react";
 
 /**
  * Mobile navigation drawer. Rendered into document.body so it always sits above
@@ -13,6 +13,8 @@ export default function MobileNavDrawer({
   groups,
   currentPageName,
   pendingTaskCount = 0,
+  unreadCount = 0,
+  onOpenNotifications,
   onClose,
 }) {
   // Lock the page behind the drawer so touch scrolling can't leak through
@@ -62,6 +64,24 @@ export default function MobileNavDrawer({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-3"
             style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
           >
+            {/* Notifications first — the thumb-friendly way in from the bottom bar */}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenNotifications?.();
+              }}
+              className="encore-neu-link w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-medium touch-manipulation select-none min-h-[44px]"
+            >
+              <Bell className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>Notifications</span>
+              {unreadCount > 0 && (
+                <span className="ml-auto min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </button>
+
             {groups.map(({ key, name, items }) => (
               <div key={key}>
                 <p className="text-xs font-bold text-slate-600 uppercase px-2 mb-1 tracking-wider">

@@ -22,6 +22,7 @@ import { useAdminNotifications } from "@/hooks/useAdminNotifications";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
 import usePendingTaskCount from "@/hooks/usePendingTaskCount";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import NotificationsSheet from "@/components/notifications/NotificationsSheet";
 import TabBar from "@/components/tabs/TabBar";
 import { usePinnedPages } from "@/hooks/usePinnedPages";
 import { useSplitView, useIsDesktop } from "@/hooks/useSplitView";
@@ -43,6 +44,8 @@ const _layoutCache = {
 
 export default function Layout({ children, currentPageName }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Phone notification sheet — one panel, opened from the bell or the More tab.
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const location = useLocation();
 
   // Close mobile nav on route change
@@ -751,7 +754,7 @@ export default function Layout({ children, currentPageName }) {
           if (found) displayName = found.name;
         });
         return (
-          <div data-app-topbar className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 h-11 border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
+          <div data-app-topbar className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
             {!isRoot ? (
               <button
                 type="button"
@@ -765,7 +768,9 @@ export default function Layout({ children, currentPageName }) {
             {currentUser && (
               <NotificationBell
                 notifications={allNotifications}
-                triggerClassName="flex items-center justify-center touch-manipulation select-none active:opacity-60 min-w-[44px] min-h-[44px] text-slate-800"
+                sheet
+                onOpen={() => setNotificationsOpen(true)}
+                triggerClassName="flex items-center justify-center rounded-lg touch-manipulation select-none active:opacity-60 min-w-[44px] min-h-[44px] text-slate-800"
               />
             )}
             <button
@@ -803,7 +808,7 @@ export default function Layout({ children, currentPageName }) {
           </SplitView>
         ) : (
           <div className="h-full flex flex-col">
-            <div className="sm:hidden h-11 flex-shrink-0" style={{ paddingTop: "env(safe-area-inset-top)" }} />
+            <div className="sm:hidden flex-shrink-0" style={{ height: "calc(44px + env(safe-area-inset-top))" }} />
             {/* Open tabs stack: every tab stays mounted, only the active one is visible */}
             <div className="flex-1 min-h-0 relative">{children}</div>
             {/* Bottom spacer for mobile tab bar */}
@@ -816,6 +821,14 @@ export default function Layout({ children, currentPageName }) {
       <MobileTabBar
         onOpenMenu={() => setMobileNavOpen(true)}
         pendingTaskCount={pendingTaskCount}
+        unreadCount={allNotifications.length}
+      />
+
+      {/* Phone notifications — the same panel for the header bell and the More sheet */}
+      <NotificationsSheet
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        notifications={allNotifications}
       />
 
       {/* Mobile Nav Drawer — portalled above the tab bar so taps and scroll work */}
@@ -824,6 +837,8 @@ export default function Layout({ children, currentPageName }) {
           groups={mobileNavGroups}
           currentPageName={currentPageName}
           pendingTaskCount={pendingTaskCount}
+          unreadCount={allNotifications.length}
+          onOpenNotifications={() => setNotificationsOpen(true)}
           onClose={() => setMobileNavOpen(false)}
         />
       )}
