@@ -10,6 +10,7 @@ import { ArrowLeftRight, Factory, MoreVertical, Pencil } from "lucide-react";
 import MissingItemCardBody from "@/components/missing/MissingItemCardBody";
 import MissingItemCardStage from "@/components/missing/MissingItemCardStage";
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
+import TaggedPhotoButton from "@/components/missing/TaggedPhotoButton";
 import SendToProductionDialog from "./SendToProductionDialog";
 import TakeOutOfProductionDialog from "./TakeOutOfProductionDialog";
 import { CARD_STAGE_LABELS } from "@/lib/pickupMissingModel";
@@ -178,6 +179,8 @@ export default function MissingItemRow({ item, card, missingCard, canEdit, isAdm
 
       {/* The linked card's stage — deliberately separate from the item's own status */}
       <MissingItemCardStage item={item} linkedCard={linkedCard} onViewCard={onViewCard}>
+        {/* The picture this item was tagged on, when it came from one */}
+        <TaggedPhotoButton item={item} />
         {item.linked_card_id && !isDone && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
