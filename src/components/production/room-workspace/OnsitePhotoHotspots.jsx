@@ -85,7 +85,14 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
   const spots = overlay
     .map((mark, index) => ({ mark, index, key: spotKeyForMark(mark) }))
     .filter((spot) => spot.key);
-  const linkByIndex = new Map(links.map((link) => [link.index, link]));
+  // One tag holds any number of records, so every link is grouped by the mark it
+  // sits on. The first one names the tag; the rest are counted beside it.
+  const linksByIndex = new Map();
+  for (const link of links) {
+    const list = linksByIndex.get(link.index) || [];
+    list.push(link);
+    linksByIndex.set(link.index, list);
+  }
   // Each tag's own workload, counted by the server with the markup: a tag with
   // anything still open reads red, and green once everything on it is done.
   const stateByKey = new Map(spotStates.map((spot) => [spot.key, spot]));
@@ -98,7 +105,9 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
       style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
     >
       {spots.map(({ mark, index, key }, position) => {
-        const link = linkByIndex.get(index) || null;
+        const attached = linksByIndex.get(index) || [];
+        const link = attached[0] || null;
+        const extra = attached.length - 1;
         const pin = isPinMark(mark);
         const area = markRegion(mark);
         const center = pin
@@ -106,11 +115,12 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
           : { x: area.x + area.w / 2, y: area.y + area.h / 2 };
         const hitWidth = Math.max(pin ? 0 : area.w * box.width, TOUCH);
         const hitHeight = Math.max(pin ? 0 : area.h * box.height, TOUCH);
-        const label = link
+        const base = link
           ? link.exists
             ? `${linkKindLabel(link.kind)}: ${link.title || "Untitled"} · ${linkStatusLabel(link.status)}`
             : `${linkKindLabel(link.kind)}: card no longer available`
-          : `Marked spot ${position + 1}`;
+          : `Tag ${position + 1}`;
+        const label = extra > 0 ? `${base} +${extra} more` : base;
         // Only a pin that resolves to a real, scoped card shows its live name.
         // Nothing is stored for it, and an unavailable card keeps a plain pin.
         const pinLabel = pin && link?.exists && link.title ? link.title : "";
@@ -121,18 +131,19 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
         const needsWork = !!state && state.open > 0;
         const finished = !!state && state.total > 0 && state.open === 0;
         const stateLabel = needsWork ? " · Needs attention" : finished ? " · Done" : "";
+        const tagged = attached.length > 0;
         const frameClass = needsWork
           ? "border-red-400/90 bg-red-400/10 hover:bg-red-400/25"
           : finished
             ? "border-emerald-400/90 bg-emerald-400/10 hover:bg-emerald-400/25"
-            : link
+            : tagged
               ? "border-sky-400/90 bg-sky-400/10 hover:bg-sky-400/25"
               : "border-amber-300/90 bg-amber-300/10 hover:bg-amber-300/25";
         const dotClass = needsWork
           ? "bg-red-500"
           : finished
             ? "bg-emerald-500"
-            : link
+            : tagged
               ? "bg-sky-500"
               : "bg-amber-500";
 
@@ -142,7 +153,7 @@ export default function OnsitePhotoHotspots({ imgRef, stageRef, overlay = [], li
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                onOpen?.({ link, mark, index, key });
+                onOpen?.({ link, links: attached, mark, index, key });
               }}
               className={cn(
                 "pointer-events-auto absolute flex items-center justify-center rounded-lg outline-none",

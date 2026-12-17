@@ -1,11 +1,11 @@
-import { Loader2, MapPin, MoveHorizontal, RotateCcw, Trash2, X, ExternalLink } from "lucide-react";
+import { Loader2, MoveHorizontal, PackagePlus, RotateCcw, Tag, Trash2, X } from "lucide-react";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
-import SpotProductionCard from "@/components/production/spot/SpotProductionCard";
 import { linkKindLabel, linkStatusLabel } from "./OnsitePhotoHotspots";
 
 /**
- * One marked spot's panel: the pin header with its spot controls, then the spot's
- * own notes and tasks (and the card it points at, when it has one).
+ * One tag's panel: the pin header with its controls, everything attached to that
+ * one tag (pickup cards and linked production cards), the ways to attach more, and
+ * the tag's own notes and tasks.
  *
  * This is the single copy of that panel. The room view puts it in a floating,
  * draggable shell; a task opens it docked beside the photo or as a bottom sheet.
@@ -30,21 +30,22 @@ export default function MarkedSpotPanel({
   photoId,
   photoName,
   spotKey = "",
-  link = null,
+  // Every record attached to this one tag, resolved live by the server.
+  links = [],
   currentUser,
   onOpenLink,
+  onAdd,
+  onRemoveLink,
   onChanged,
   notesClassName = "h-[320px] min-h-[240px] flex-shrink-0",
 }) {
   if (!photoId) return null;
 
-  const isProductionLink = link?.kind === "production" && link?.exists;
-
   return (
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Marked spot"
+      aria-label="Tag"
       className={`flex flex-col overflow-hidden rounded-xl bg-white ring-1 ring-slate-300 ${
         dragging ? "shadow-2xl shadow-slate-900/30" : "shadow-2xl"
       } ${className}`}
@@ -69,8 +70,8 @@ export default function MarkedSpotPanel({
           }`}
           title={onHeaderKeyDown ? "Drag to move · arrow keys move · Home resets" : undefined}
         >
-          <MapPin className="h-4 w-4 flex-shrink-0 text-amber-600" />
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">Marked spot</p>
+          <Tag className="h-4 w-4 flex-shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">Tag</p>
         </div>
 
         {onMoveSide && (
@@ -130,37 +131,70 @@ export default function MarkedSpotPanel({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {toolbar}
 
-        {isProductionLink && (
-          <div className="flex-shrink-0 border-b border-slate-200 p-2">
-            <SpotProductionCard key={link.id} cardId={link.id} exists currentUser={currentUser} />
+        <div className="flex-shrink-0 border-b border-slate-200 px-2 py-2">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">On this tag</p>
+            <span className="text-[10px] font-semibold text-slate-400">{links.length}</span>
           </div>
-        )}
 
-        {link && !isProductionLink && (
-          <div className="flex-shrink-0 border-b border-slate-200 px-3 py-2">
-            {link.exists ? (
+          {links.length === 0 ? (
+            <p className="mt-1 rounded-md border border-dashed border-slate-200 px-2 py-2 text-[11px] text-slate-500">
+              Nothing attached yet. Add a pickup card or link a production card below.
+            </p>
+          ) : (
+            <ul className="mt-1 divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
+              {links.map((entry) => (
+                <li key={`${entry.kind}-${entry.id}`} className="flex items-center gap-1 px-1.5 py-1">
+                  <button
+                    type="button"
+                    onClick={() => entry.exists && onOpenLink?.(entry)}
+                    disabled={!entry.exists}
+                    className="min-w-0 flex-1 rounded px-1 py-0.5 text-left hover:bg-slate-50 disabled:opacity-60"
+                    title={entry.exists ? "Open this record" : "This record is no longer available"}
+                  >
+                    <span className="block truncate text-xs font-semibold text-slate-900">
+                      {entry.exists ? entry.title || "Untitled" : "No longer available"}
+                    </span>
+                    <span className="block truncate text-[10px] text-slate-500">
+                      {linkKindLabel(entry.kind)}
+                      {entry.exists ? ` · ${linkStatusLabel(entry.status)}` : ""}
+                    </span>
+                  </button>
+                  {onRemoveLink && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveLink(entry)}
+                      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      title="Take this off the tag"
+                      aria-label="Take this off the tag"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {onAdd && (
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => onOpenLink?.(link)}
-                className="flex w-full items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-left hover:bg-sky-100"
+                onClick={() => onAdd("pickup")}
+                className="flex min-h-[36px] items-center justify-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-[11px] font-semibold text-slate-800 hover:border-amber-300 hover:bg-amber-50"
               >
-                <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-sky-600" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-slate-900">
-                    {link.title || "Untitled"}
-                  </span>
-                  <span className="block truncate text-[10px] text-slate-500">
-                    {linkKindLabel(link.kind)} · {linkStatusLabel(link.status)}
-                  </span>
-                </span>
+                <PackagePlus className="h-3.5 w-3.5 text-amber-600" /> Pickup card
               </button>
-            ) : (
-              <p className="text-[11px] text-slate-500">
-                {linkKindLabel(link.kind)} no longer available. The markup is unchanged.
-              </p>
-            )}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => onAdd("production")}
+                className="flex min-h-[36px] items-center justify-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-[11px] font-semibold text-slate-800 hover:border-sky-300 hover:bg-sky-50"
+              >
+                <Tag className="h-3.5 w-3.5 text-sky-600" /> Production card
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className={notesClassName}>
           <OnsitePhotoNotesTasksPanel

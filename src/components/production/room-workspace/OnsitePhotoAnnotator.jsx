@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Link2, Loader2, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, PenLine, Square, Tag, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import useOnsitePhotoOverlay from "./useOnsitePhotoOverlay";
@@ -10,7 +10,7 @@ const TOOLS = [
   { key: "pen", label: "Pen", Icon: PenLine },
   { key: "arrow", label: "Arrow", Icon: ArrowUpRight },
   { key: "box", label: "Box", Icon: Square },
-  { key: "link", label: "Link Card", Icon: Link2 },
+  { key: "link", label: "Tag", Icon: Tag },
 ];
 
 // High-contrast ink that reads on a bright kitchen and on a dark garage alike,
@@ -92,6 +92,9 @@ export default function OnsitePhotoAnnotator({
   label = "Onsite photo",
   projectName = "",
   roomName = "",
+  // The photo's already-resolved tag contents, so a tag opened while drawing can
+  // show what is on it without a second read.
+  links = [],
   onExit,
   onSaved,
 }) {
@@ -231,8 +234,8 @@ export default function OnsitePhotoAnnotator({
     const finished = draftRef.current;
     setDraftMark(null);
     if (!finished) return;
-    // The link tool only marks an area: the card is chosen next, and the marks are
-    // written only when that choice is confirmed.
+    // The tag tool only marks the area: the tag panel opens next, and the marks are
+    // written only once something is put on the tag.
     if (finished.tool === "link") {
       setDraftMark(finished);
       setNotice("");
@@ -351,7 +354,7 @@ export default function OnsitePhotoAnnotator({
 
       {tool === "link" && !pendingLink && (
         <p className="px-3 pb-1 text-[11px] font-semibold text-sky-300 flex-shrink-0">
-          Tap a spot for a pin, or drag an area, then choose the card.
+          Tap a spot or drag an area, then add cards, notes and tasks to that one tag.
         </p>
       )}
 
@@ -366,27 +369,25 @@ export default function OnsitePhotoAnnotator({
         onClose={() => {
           setPendingLink(null);
           setDraftMark(null);
+          // Anything the tag panel wrote is already saved; the viewer re-reads it.
+          onSaved?.();
         }}
         photoId={photoId}
         points={pendingLink?.points || null}
+        links={links}
         onOverlaySaved={(saved) => {
-          // A spot saved from the dialog is now part of this photo's markup, so the
-          // editor's own copy follows it and a later save cannot drop it.
+          // A tag saved from the panel is now part of this photo's markup, so the
+          // editor's own copy follows it and a later save cannot drop it. The draft
+          // is cleared because the saved mark is already in that copy.
           if (Array.isArray(saved?.overlay)) setMarks(saved.overlay);
           if (Number.isFinite(saved?.rev)) setRev(saved.rev);
+          setDraftMark(null);
         }}
         overlay={marks}
         rev={rev}
         projectName={projectName}
         roomName={roomName}
         photoName={label}
-        onLinked={(saved) => {
-          if (Array.isArray(saved?.overlay)) setMarks(saved.overlay);
-          if (Number.isFinite(saved?.rev)) setRev(saved.rev);
-          setPendingLink(null);
-          setDraftMark(null);
-          onSaved?.();
-        }}
       />
     </div>
   );

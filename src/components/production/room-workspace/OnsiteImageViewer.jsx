@@ -10,7 +10,8 @@ import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import OnsitePhotoAnnotator from "./OnsitePhotoAnnotator";
 import OnsitePhotoHotspots from "./OnsitePhotoHotspots";
 import OnsiteSpotDialog from "./OnsiteSpotDialog";
-import { spotKeyForMark } from "@/lib/onsitePhotoLinks";
+import OnsitePhotoLinkCardDialog from "./OnsitePhotoLinkCardDialog";
+import { linkErrorMessage, linksForSpot, removeSpotTarget, spotIndexForKey, spotKeyForMark } from "@/lib/onsitePhotoLinks";
 import OnsitePhotoLinksPanel from "./OnsitePhotoLinksPanel";
 import MissingItemCardViewerDialog from "@/components/production/MissingItemCardViewerDialog";
 import ZoomableImage from "@/components/media/ZoomableImage";
@@ -81,38 +82,53 @@ export default function OnsiteImageViewer({
   // own floating panel (a plain mark with no card).
   const [spotView, setSpotView] = useState(null);
   const [spotPanel, setSpotPanel] = useState(null);
+  // Adding to an open tag: { spotKey, action } while that panel is up.
+  const [tagAdd, setTagAdd] = useState(null);
   // The hotspot that opened the spot panel, so focus goes back to it on close.
   const hotspotOpenerRef = useRef(null);
 
-  // A plain spot's own notes and tasks, in its floating panel.
-  const openSpot = (index, link = null) => {
+  // Every tap on a tag opens that one tag's panel: everything attached to it —
+  // pickup cards, linked production cards, its notes and its tasks — in one place,
+  // with the ways to attach more.
+  const openSpot = (index) => {
     const key = spotKeyForMark(overlay[index]);
     if (!key) return;
     hotspotOpenerRef.current = document.activeElement;
-    setSpotPanel({ link, key });
+    setSpotPanel({ key });
   };
 
-  // A pin that points at a live pickup item opens the side pane beside the photo
-  // with that item, its attachments and this spot's notes — never a popup. A pin on
-  // a production card opens the spot panel with the real card, its missing and
-  // pickup rows and this spot's notes. A spot with no card, or one whose card has
-  // gone, opens its own notes and tasks.
-  const openHotspot = ({ link, index } = {}) => {
-    const key = spotKeyForMark(overlay[index]);
-    if (link?.exists && link.kind === "pickup" && key) {
-      setNotesOpen(true);
-      setSpotView({ link, key });
+  const openHotspot = ({ index } = {}) => openSpot(index);
+
+  // The tag that is open, and everything currently attached to it. Read from the
+  // live links each render, so adding or removing a record shows up immediately.
+  const openSpotLinks = spotPanel
+    ? linksForSpot(links, spotIndexForKey(overlay, spotPanel.key))
+    : [];
+
+  // Taking a record off a tag removes only that link: the record itself stays in
+  // the Pickup list or on the production board exactly as it was.
+  const removeTagLink = async (entry) => {
+    if (!spotPanel?.key) return;
+    if (
+      !window.confirm(
+        `Take "${entry.title || "this record"}" off this tag? The record itself is not deleted.`
+      )
+    ) {
       return;
     }
-    if (link?.exists && key) {
-      openSpot(index, link);
-      return;
+    try {
+      await removeSpotTarget({
+        invoke: base44.functions.invoke,
+        photoId: image.id,
+        overlay,
+        rev: overlayRev,
+        spotKey: spotPanel.key,
+        target: entry,
+      });
+      afterLinksChanged();
+    } catch (err) {
+      window.alert(linkErrorMessage(err, "It was not taken off the tag. Try again."));
     }
-    if (link?.exists) {
-      openLinkedRecord(link);
-      return;
-    }
-    openSpot(index, link || null);
   };
 
   // Leaving the spot view returns to the photo's own notes, or hides the pane when
@@ -318,6 +334,7 @@ export default function OnsiteImageViewer({
               label={label}
               projectName={project?.project_name || ""}
               roomName={roomName}
+              links={links}
               onExit={() => setAnnotating(false)}
               onSaved={() => afterLinksChanged()}
             />
@@ -414,7 +431,7 @@ export default function OnsiteImageViewer({
       {spotPanel && (
         <OnsiteSpotDialog
           spotKey={spotPanel.key}
-          link={spotPanel.link}
+          links={openSpotLinks}
           photoId={image.id}
           photoName={image.file_name}
           currentUser={currentUser}
@@ -422,9 +439,33 @@ export default function OnsiteImageViewer({
             setSpotPanel(null);
             openLinkedRecord(link);
           }}
+          onAdd={(action) => setTagAdd({ spotKey: spotPanel.key, action })}
+          onRemoveLink={removeTagLink}
           onClose={closeSpotPanel}
           onChanged={afterLinksChanged}
           onDelete={() => deleteSpot(spotPanel.key)}
+        />
+      )}
+
+      {/* Adding to a tag that is already on the photo: the same panel the tag
+          opens with when it is first placed. */}
+      {tagAdd && (
+        <OnsitePhotoLinkCardDialog
+          open
+          onClose={() => {
+            setTagAdd(null);
+            afterLinksChanged();
+          }}
+          photoId={image.id}
+          spotKey={tagAdd.spotKey}
+          initialAction={tagAdd.action}
+          overlay={overlay}
+          rev={overlayRev}
+          links={links}
+          projectName={project?.project_name || ""}
+          roomName={roomName}
+          photoName={image.file_name}
+          onOverlaySaved={() => afterLinksChanged()}
         />
       )}
 

@@ -11,6 +11,7 @@ import {
   Loader2,
   PackagePlus,
   StickyNote,
+  Tag,
   X,
 } from "lucide-react";
 import OnsitePickupCreateForm from "./OnsitePickupCreateForm";
@@ -18,53 +19,75 @@ import OnsiteProductionCardPicker from "./OnsiteProductionCardPicker";
 import OnsitePhotoNotesTasksPanel from "./OnsitePhotoNotesTasksPanel";
 import useOnsiteLinkDraft from "@/components/production/room-workspace/useOnsiteLinkDraft";
 import {
+  addSpotTarget,
   createPickupForMark,
   linkErrorMessage,
   linkProductionCard,
+  markTargets,
   retryPickupLink,
   saveSpotMark,
+  spotIndexForKey,
   spotKeyForMark,
   spotMark,
 } from "@/lib/onsitePhotoLinks";
 
+const KIND_LABEL = { pickup: "Pickup card", production: "Production card" };
+
 /**
- * What a marked area on an onsite photo becomes: a new pickup item, or a link to
- * a production card that already exists in this job and room.
+ * One tag on an onsite photo, as a container.
  *
- * Nothing is written when this opens, when a tool is picked, or when it is closed.
- * Creating a pickup item and linking it to the area are two ordered writes: if the
- * link fails, the created item's id is kept on screen and "Retry link" repeats
- * only the link, so a retry can never make a second item.
+ * A tag is a single saved mark, and everything hanging on it — pickup cards,
+ * linked production cards, its notes and its tasks — belongs to that one tag. This
+ * panel opens the moment the tag is placed and again whenever it is tapped, shows
+ * everything already attached, and lets more of anything be added without ever
+ * making a second tag.
+ *
+ * Nothing is written when it opens, when a tool is picked, or when it is closed.
+ * Creating a pickup item and attaching it are two ordered writes: if the attach
+ * fails, the created item's id is kept on screen and "Retry" repeats only the
+ * attach, so a retry can never make a second item.
  */
 export default function OnsitePhotoLinkCardDialog({
   open,
   onClose,
   photoId,
-  points,
-  overlay,
-  rev,
-  projectName,
-  roomName,
-  photoName,
-  onLinked,
+  points = null,
+  // An existing tag on the photo, opened to see or add to it.
+  spotKey: existingSpotKey = "",
+  overlay = [],
+  rev = 0,
+  links = [],
+  projectName = "",
+  roomName = "",
+  photoName = "",
+  // Open straight on one action ("pickup" | "production") from a tag's Add row.
+  initialAction = "",
   onOverlaySaved,
 }) {
-  const { step, setStep, form, setForm, created, setCreated, clearDraft } = useOnsiteLinkDraft(photoId, points);
+  const { step, setStep, form, setForm, created, setCreated, clearDraft } = useOnsiteLinkDraft(
+    photoId,
+    existingSpotKey || points
+  );
+  // The photo's markup as this panel knows it: the editor's own copy at first,
+  // then whatever the last write actually stored.
+  const [working, setWorking] = useState({ overlay, rev, links });
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
-  const [error, setError] = useState("");
-  // The marked spot the notes and tasks belong to, once it exists on the photo.
-  const [spot, setSpot] = useState(null);
   const [spotBusy, setSpotBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [added, setAdded] = useState("");
 
-  // Never reset typed details or a created pickup id after a failed link.
   useEffect(() => {
     if (!open) return;
+    setWorking({ overlay, rev, links });
     setBusy(false);
     setBusyId("");
     setError("");
-    setSpot(null);
-  }, [open, photoId, points]);
+    setAdded("");
+    setStep(initialAction === "pickup" ? "create" : initialAction === "production" ? "production" : "choose");
+    // Only on open: a later render must never wipe a draft or a fresh write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, photoId, existingSpotKey, initialAction]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -75,44 +98,66 @@ export default function OnsitePhotoLinkCardDialog({
     return () => window.removeEventListener("keydown", keepDraft, true);
   }, [open]);
 
-  if (!open || !points) return null;
+  if (!open) return null;
 
-  const dismiss = () => { if (!busy && !busyId && !spotBusy) onClose?.(); };
-  const finish = (saved) => {
-    clearDraft();
-    onLinked?.(saved);
+  const spotKey = existingSpotKey || spotKeyForMark(spotMark({ points })) || "";
+  // Whether this tag is already saved on the photo: an existing tag takes new
+  // records onto itself, a new one becomes the tag they hang on.
+  const savedSpot = !!spotKey && spotIndexForKey(working.overlay, spotKey) >= 0;
+  const mark = savedSpot
+    ? working.overlay[spotIndexForKey(working.overlay, spotKey)]
+    : null;
+  const attached = markTargets(mark).map((target) => {
+    const live = (working.links || []).find(
+      (link) => link.kind === target.kind && link.id === target.id
+    );
+    return {
+      ...target,
+      exists: !!live?.exists,
+      title: live?.title || "",
+      status: live?.status || "",
+    };
+  });
+
+  const apply = (saved) => {
+    const next = {
+      overlay: Array.isArray(saved?.overlay) ? saved.overlay : working.overlay,
+      rev: Number.isFinite(saved?.rev) ? saved.rev : working.rev,
+      links: Array.isArray(saved?.links) ? saved.links : working.links,
+    };
+    setWorking(next);
+    onOverlaySaved?.(next);
+  };
+
+  const dismiss = () => {
+    if (busy || busyId || spotBusy) return;
     onClose?.();
   };
 
-  // Notes and tasks belong to a spot, so the spot has to exist first. A spot that
-  // is already on the photo is used as it is; a brand-new mark is saved once here,
-  // and the markup editor is told about it so a later save cannot drop it.
-  const openSpotNotes = async () => {
+  // Notes and tasks hang on the tag itself, so the tag has to be on the photo
+  // before they can be written. A brand-new mark is saved once here.
+  const openNotes = async () => {
     if (spotBusy) return;
     setError("");
-    const mark = spotMark({ points });
-    const key = spotKeyForMark(mark);
-    if (!key) {
+    if (!spotKey) {
       setError("Mark an area on the photo first.");
       return;
     }
     setSpotBusy(true);
     try {
-      const already = (Array.isArray(overlay) ? overlay : []).some((m) => spotKeyForMark(m) === key);
-      if (!already) {
+      if (!savedSpot) {
         const saved = await saveSpotMark({
           invoke: base44.functions.invoke,
           photoId,
-          overlay,
-          rev,
+          overlay: working.overlay,
+          rev: working.rev,
           points,
         });
-        onOverlaySaved?.(saved);
+        apply(saved);
       }
-      setSpot({ key });
       setStep("spot");
     } catch (err) {
-      setError(linkErrorMessage(err, "The marked spot did not save. Nothing else was written."));
+      setError(linkErrorMessage(err, "The tag did not save. Nothing else was written."));
     } finally {
       setSpotBusy(false);
     }
@@ -126,12 +171,14 @@ export default function OnsitePhotoLinkCardDialog({
     }
     setBusy(true);
     setError("");
+    setAdded("");
     const result = await createPickupForMark({
       invoke: base44.functions.invoke,
       photoId,
-      overlay,
-      rev,
+      overlay: working.overlay,
+      rev: working.rev,
       points,
+      spotKey: savedSpot ? spotKey : "",
       form,
     });
     setBusy(false);
@@ -141,7 +188,10 @@ export default function OnsitePhotoLinkCardDialog({
       if (result.pickup) setCreated(result.pickup);
       return;
     }
-    finish(result);
+    apply(result);
+    clearDraft();
+    setStep("choose");
+    setAdded("Pickup card attached to this tag.");
   };
 
   const retryLink = async () => {
@@ -149,15 +199,26 @@ export default function OnsitePhotoLinkCardDialog({
     setBusy(true);
     setError("");
     try {
-      const saved = await retryPickupLink({
-        invoke: base44.functions.invoke,
-        photoId,
-        overlay,
-        rev,
-        points,
-        pickupId: created.id,
-      });
-      finish(saved);
+      const saved = savedSpot
+        ? await addSpotTarget({
+            invoke: base44.functions.invoke,
+            photoId,
+            overlay: working.overlay,
+            rev: working.rev,
+            spotKey,
+            target: { kind: "pickup", id: created.id },
+          })
+        : await retryPickupLink({
+            invoke: base44.functions.invoke,
+            photoId,
+            overlay: working.overlay,
+            points,
+            pickupId: created.id,
+          });
+      apply(saved);
+      clearDraft();
+      setStep("choose");
+      setAdded("Pickup card attached to this tag.");
     } catch (err) {
       setError(linkErrorMessage(err, "The link did not save. Nothing was lost — retry again."));
     } finally {
@@ -169,16 +230,20 @@ export default function OnsitePhotoLinkCardDialog({
     if (busy || busyId) return;
     setBusyId(card.id);
     setError("");
+    setAdded("");
     try {
       const saved = await linkProductionCard({
         invoke: base44.functions.invoke,
         photoId,
-        overlay,
-        rev,
+        overlay: working.overlay,
+        rev: working.rev,
         points,
+        spotKey: savedSpot ? spotKey : "",
         cardId: card.id,
       });
-      finish(saved);
+      apply(saved);
+      setStep("choose");
+      setAdded("Production card linked to this tag.");
     } catch (err) {
       setError(linkErrorMessage(err, "That card could not be linked. Nothing was changed."));
     } finally {
@@ -187,7 +252,7 @@ export default function OnsitePhotoLinkCardDialog({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/80 p-3" onClick={dismiss}>
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-slate-950/80 p-3" onClick={dismiss}>
       <div
         className="flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -204,8 +269,15 @@ export default function OnsitePhotoLinkCardDialog({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">
-              {step === "choose" ? "Marked area" : step === "create" ? "Create pickup card" : "Link a production card"}
+            <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-900">
+              <Tag className="w-3.5 h-3.5 flex-shrink-0 text-amber-600" />
+              {step === "choose"
+                ? "Tag"
+                : step === "create"
+                  ? "Create pickup card"
+                  : step === "production"
+                    ? "Link a production card"
+                    : "Notes & tasks on this tag"}
             </p>
             <p className="truncate text-[11px] text-slate-400">
               {photoName || "Onsite photo"} · {projectName || "This job"} / {roomName || "this room"}
@@ -223,37 +295,67 @@ export default function OnsitePhotoLinkCardDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {step === "choose" && (
-            <div className="space-y-2">
+            <div className="space-y-3">
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  On this tag
+                </p>
+                {attached.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-[11px] text-slate-500">
+                    Nothing attached yet. Everything you add below stays on this one tag.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
+                    {attached.map((item) => (
+                      <li
+                        key={`${item.kind}-${item.id}`}
+                        className="flex min-h-[44px] items-center gap-2 px-2.5 py-1.5"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold text-slate-900">
+                            {item.exists ? item.title || "Untitled" : "No longer available"}
+                          </span>
+                          <span className="block truncate text-[10px] text-slate-500">
+                            {KIND_LABEL[item.kind] || item.kind}
+                            {item.exists && item.status ? ` · ${item.status}` : ""}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => setStep("create")}
-                className="flex w-full min-h-[68px] items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-left hover:border-amber-300 hover:bg-amber-50"
+                onClick={() => { setStep("create"); setError(""); setAdded(""); }}
+                className="flex w-full min-h-[64px] items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left hover:border-amber-300 hover:bg-amber-50"
               >
                 <PackagePlus className="w-5 h-5 flex-shrink-0 text-amber-600" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">Create Pickup Card</p>
-                  <p className="text-[11px] text-slate-500">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900">Create Pickup Card</span>
+                  <span className="block text-[11px] text-slate-500">
                     A real pickup item for this job and room, shown in the Pickup / Missing list.
-                  </p>
-                </div>
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
-                onClick={() => setStep("production")}
-                className="flex w-full min-h-[68px] items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-left hover:border-blue-300 hover:bg-blue-50"
+                onClick={() => { setStep("production"); setError(""); setAdded(""); }}
+                className="flex w-full min-h-[64px] items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left hover:border-blue-300 hover:bg-blue-50"
               >
                 <Link2 className="w-5 h-5 flex-shrink-0 text-blue-600" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">Link Production Card</p>
-                  <p className="text-[11px] text-slate-500">
-                    Point this area at a card that already exists. The card is not moved or changed.
-                  </p>
-                </div>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900">Link Production Card</span>
+                  <span className="block text-[11px] text-slate-500">
+                    Point this tag at a card that already exists. The card is not moved or changed.
+                  </span>
+                </span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={openSpotNotes}
+                  onClick={openNotes}
                   disabled={spotBusy}
                   className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 hover:border-amber-300 hover:bg-amber-50 disabled:opacity-50"
                 >
@@ -266,7 +368,7 @@ export default function OnsitePhotoLinkCardDialog({
                 </button>
                 <button
                   type="button"
-                  onClick={openSpotNotes}
+                  onClick={openNotes}
                   disabled={spotBusy}
                   className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
                 >
@@ -279,7 +381,7 @@ export default function OnsitePhotoLinkCardDialog({
                 </button>
               </div>
               <p className="px-1 text-[10px] text-slate-400">
-                Notes and tasks stay with this marked spot only, separate from the photo&apos;s own.
+                Notes and tasks stay with this tag only, separate from the photo&apos;s own.
               </p>
             </div>
           )}
@@ -305,11 +407,11 @@ export default function OnsitePhotoLinkCardDialog({
             </div>
           )}
 
-          {step === "spot" && spot && (
+          {step === "spot" && spotKey && (
             <div className="flex h-[52vh] min-h-[260px] flex-col overflow-hidden rounded-lg border border-slate-200">
               <OnsitePhotoNotesTasksPanel
                 image={{ id: photoId, file_name: photoName }}
-                spotKey={spot.key}
+                spotKey={spotKey}
               />
             </div>
           )}
@@ -319,14 +421,18 @@ export default function OnsitePhotoLinkCardDialog({
               <p className="flex items-center gap-1 text-xs font-semibold text-amber-900">
                 <Check className="w-3.5 h-3.5" /> Pickup card created
               </p>
-              <p className="mt-0.5 break-words text-[11px] text-amber-800">
-                {created.title} · saved as {created.id}
-              </p>
+              <p className="mt-0.5 break-words text-[11px] text-amber-800">{created.title}</p>
               <p className="mt-1 text-[11px] text-amber-800">
-                It is in the room's Pickup / Missing list now. Only the photo link is left — retrying
-                will not create another card.
+                It is in the room&apos;s Pickup / Missing list now. Only the tag link is left —
+                retrying will not create another card.
               </p>
             </div>
+          )}
+
+          {added && !created && (
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+              <Check className="w-3.5 h-3.5 flex-shrink-0" /> {added}
+            </p>
           )}
 
           {error && (
@@ -349,7 +455,7 @@ export default function OnsitePhotoLinkCardDialog({
                 disabled={busy}
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                Retry link
+                Retry
               </Button>
             ) : (
               <Button

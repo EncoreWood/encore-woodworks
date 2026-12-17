@@ -22,11 +22,13 @@ import useMarkedSpotPanel from "./useMarkedSpotPanel";
  */
 export default function OnsiteSpotDialog({
   spotKey,
-  link,
+  links = [],
   photoId,
   photoName,
   currentUser,
   onOpenLink,
+  onAdd,
+  onRemoveLink,
   onClose,
   onChanged,
   onDelete,
@@ -116,9 +118,11 @@ export default function OnsiteSpotDialog({
         photoId={photoId}
         photoName={photoName}
         spotKey={spotKey}
-        link={link}
+        links={links}
         currentUser={currentUser}
         onOpenLink={onOpenLink}
+        onAdd={onAdd}
+        onRemoveLink={onRemoveLink}
         onChanged={onChanged}
       />
     </div>,

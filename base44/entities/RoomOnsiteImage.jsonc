@@ -60,7 +60,7 @@
     },
     "overlay": {
       "type": "array",
-      "description": "Optional staff markup drawn over this photo: pen strokes, arrows and boxes, each stored in image-relative coordinates (0-1 of the photo's own box) so the marks line up at any size. The original photo file is never altered or re-uploaded. Empty when the photo has no markup.",
+      "description": "Optional staff markup drawn over this photo: pen strokes, arrows and boxes, each stored in image-relative coordinates (0-1 of the photo's own box) so the marks line up at any size. A box is a tag and can carry any number of attached records. The original photo file is never altered or re-uploaded. Empty when the photo has no markup.",
       "items": {
         "type": "object",
         "properties": {
@@ -116,7 +116,38 @@
               "kind",
               "id"
             ],
-            "description": "Optional typed reference to one existing card. Only its kind and record id are stored."
+            "description": "The tag's first attached record, kept for older readers. Only its kind and record id are stored."
+          },
+          "targets": {
+            "type": "array",
+            "description": "Every record attached to this one tag: pickup cards and linked production cards. Only each record's kind and id are stored; titles, statuses and files are always read live.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "pickup",
+                    "production"
+                  ],
+                  "enumColors": [
+                    "blue",
+                    "purple"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            }
           }
         }
       }

@@ -9,7 +9,7 @@ import { AlertTriangle, ExternalLink, Loader2, Pencil, Unlink } from "lucide-rea
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
 import SendPickupToProductionButton from "@/components/pickup/SendPickupToProductionButton";
 import useItemEditCapability from "@/hooks/useItemEditCapability";
-import { linkErrorMessage, unlinkMark } from "@/lib/onsitePhotoLinks";
+import { linkErrorMessage, removeSpotTarget, spotKeyForMark } from "@/lib/onsitePhotoLinks";
 import { adaptPickupItem } from "@/lib/pickupMissingModel";
 import { sendPickupToProduction, takePickupOutOfProduction } from "@/lib/sendPickupToProduction";
 
@@ -160,22 +160,27 @@ export default function OnsiteSpotCardSection({
     }
   };
 
+  // Only this item comes off the tag: the tag keeps everything else attached to
+  // it, and the pickup item itself stays in the list.
   const unlink = async () => {
-    if (!window.confirm("Remove this pin from the photo? The pickup item stays in the list.")) return;
+    if (!window.confirm("Take this item off the tag? The pickup item stays in the list.")) return;
+    const spotKey = spotKeyForMark(overlay[link.index]);
+    if (!spotKey) return;
     setBusy(true);
     setError("");
     try {
-      await unlinkMark({
+      await removeSpotTarget({
         invoke: base44.functions.invoke,
         photoId,
         overlay,
         rev,
-        index: link.index,
+        spotKey,
+        target: { kind: link.kind, id: link.id },
       });
       onUnlinked?.();
       onChanged?.();
     } catch (err) {
-      setError(linkErrorMessage(err, "The pin was not removed. Try again."));
+      setError(linkErrorMessage(err, "It was not taken off the tag. Try again."));
     } finally {
       setBusy(false);
     }

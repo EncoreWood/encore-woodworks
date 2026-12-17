@@ -83,25 +83,30 @@ export function linkErrorMessage(error, fallback) {
   return error?.response?.data?.error || error?.message || fallback;
 }
 
-async function saveOverlay(invoke, { photoId, overlay, rev, mark }) {
-  const next = withLinkMark(overlay, mark);
+async function saveOverlayNext(invoke, { photoId, overlay, rev }) {
   try {
     const { data } = await invoke("roomOnsiteImages", {
       action: "save_photo_overlay",
       photo_id: photoId,
-      overlay: next,
+      overlay,
       rev,
     });
     if (data?.error) throw new Error(data.error);
     return {
-      overlay: Array.isArray(data?.overlay) ? data.overlay : next,
+      overlay: Array.isArray(data?.overlay) ? data.overlay : overlay,
       rev: Number(data?.rev) || rev + 1,
+      links: Array.isArray(data?.links) ? data.links : null,
+      spots: Array.isArray(data?.spots) ? data.spots : null,
     };
   } catch (error) {
     // The function's own words (a conflict, a refusal, an unsupported storage)
     // are what the person needs to see.
     throw new Error(linkErrorMessage(error, "The photo link did not save."));
   }
+}
+
+async function saveOverlay(invoke, { photoId, overlay, rev, mark }) {
+  return saveOverlayNext(invoke, { photoId, overlay: withLinkMark(overlay, mark), rev });
 }
 
 /**
@@ -112,7 +117,7 @@ async function saveOverlay(invoke, { photoId, overlay, rev, mark }) {
  * created item's id is returned with `needsLink` — the dialog keeps showing that
  * card and offers "Retry link", which never creates again.
  */
-export async function createPickupForMark({ invoke, photoId, overlay, rev, points, form }) {
+export async function createPickupForMark({ invoke, photoId, overlay, rev, points, spotKey, form }) {
   let pickup = null;
   try {
     const { data } = await invoke("roomOnsiteImages", {
@@ -134,8 +139,12 @@ export async function createPickupForMark({ invoke, photoId, overlay, rev, point
   }
 
   try {
-    const mark = linkMark({ points, target: { kind: LINK_PICKUP, id: pickup.id } });
-    const saved = await saveOverlay(invoke, { photoId, overlay, rev, mark });
+    const target = { kind: LINK_PICKUP, id: pickup.id };
+    // An existing tag takes the new card onto itself; a brand-new mark becomes
+    // the tag that card hangs on.
+    const saved = spotKey
+      ? await addSpotTarget({ invoke, photoId, overlay, rev, spotKey, target })
+      : await saveOverlay(invoke, { photoId, overlay, rev, mark: linkMark({ points, target }) });
     return { pickup, ...saved };
   } catch (error) {
     return {
@@ -170,9 +179,10 @@ export async function retryPickupLink({ invoke, photoId, overlay, points, pickup
 }
 
 /** Link an existing production card. Linking never moves or edits the card. */
-export async function linkProductionCard({ invoke, photoId, overlay, rev, points, cardId }) {
-  const mark = linkMark({ points, target: { kind: LINK_PRODUCTION, id: cardId } });
-  return saveOverlay(invoke, { photoId, overlay, rev, mark });
+export async function linkProductionCard({ invoke, photoId, overlay, rev, points, spotKey, cardId }) {
+  const target = { kind: LINK_PRODUCTION, id: cardId };
+  if (spotKey) return addSpotTarget({ invoke, photoId, overlay, rev, spotKey, target });
+  return saveOverlay(invoke, { photoId, overlay, rev, mark: linkMark({ points, target }) });
 }
 
 /** The room's own production cards, as the picker offers them. */
@@ -223,6 +233,87 @@ export async function saveSpotMark({ invoke, photoId, overlay, rev, points }) {
   const mark = spotMark({ points });
   if (!mark) throw new Error("Mark an area on the photo first.");
   return saveOverlay(invoke, { photoId, overlay, rev, mark });
+}
+
+// ---- One tag, many records ----------------------------------------------
+// A tag is one saved mark. Everything attached to it — pickup cards, production
+// cards, its notes and its tasks — hangs on that single mark, so opening it once
+// shows the whole story instead of a scatter of separate tags.
+
+/** Every record attached to one tag: its first link plus the full list. */
+export function markTargets(mark) {
+  const list = [];
+  const add = (raw) => {
+    if (!raw || typeof raw !== "object") return;
+    const kind = raw.kind;
+    const id = raw.id ? String(raw.id) : "";
+    if (!kind || !id) return;
+    if (list.some((kept) => kept.kind === kind && kept.id === id)) return;
+    list.push({ kind, id });
+  };
+  add(mark?.target);
+  if (Array.isArray(mark?.targets)) for (const raw of mark.targets) add(raw);
+  return list;
+}
+
+/** The mark index carrying this spot key, or -1 when the tag is not saved yet. */
+export function spotIndexForKey(overlay, spotKey) {
+  return (Array.isArray(overlay) ? overlay : []).findIndex(
+    (mark) => spotKeyForMark(mark) === spotKey
+  );
+}
+
+/** One mark with a record added to it, keeping its first link where it was. */
+function withMarkTarget(mark, target) {
+  const targets = markTargets(mark);
+  const id = String(target.id);
+  if (!targets.some((kept) => kept.kind === target.kind && kept.id === id)) {
+    targets.push({ kind: target.kind, id });
+  }
+  return { ...mark, target: targets[0], targets };
+}
+
+/** The overlay with one record added to the tag at this key. Never a second tag. */
+export function withSpotTarget(overlay, spotKey, target) {
+  return (Array.isArray(overlay) ? overlay : []).map((mark) =>
+    spotKeyForMark(mark) === spotKey ? withMarkTarget(mark, target) : mark
+  );
+}
+
+/** The overlay with one record taken off the tag. The record itself is untouched. */
+export function withoutSpotTarget(overlay, spotKey, target) {
+  const id = String(target?.id || "");
+  return (Array.isArray(overlay) ? overlay : []).map((mark) => {
+    if (spotKeyForMark(mark) !== spotKey) return mark;
+    const targets = markTargets(mark).filter(
+      (kept) => !(kept.kind === target?.kind && kept.id === id)
+    );
+    const next = { ...mark };
+    delete next.target;
+    delete next.targets;
+    if (targets.length) {
+      next.target = targets[0];
+      next.targets = targets;
+    }
+    return next;
+  });
+}
+
+/** Attach one record to a tag that is already on the photo. */
+export async function addSpotTarget({ invoke, photoId, overlay, rev, spotKey, target }) {
+  const next = withSpotTarget(overlay, spotKey, target);
+  return saveOverlayNext(invoke, { photoId, overlay: next, rev });
+}
+
+/** Take one record off a tag, leaving the tag and every other record on it. */
+export async function removeSpotTarget({ invoke, photoId, overlay, rev, spotKey, target }) {
+  const next = withoutSpotTarget(overlay, spotKey, target);
+  return saveOverlayNext(invoke, { photoId, overlay: next, rev });
+}
+
+/** The resolved links sitting on one mark index. */
+export function linksForSpot(links, index) {
+  return (Array.isArray(links) ? links : []).filter((link) => link.index === index);
 }
 
 /** Remove one hotspot from the photo. The card itself is never deleted. */
