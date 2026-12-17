@@ -40,7 +40,15 @@ export default function ImageTask() {
           {picture.isFetching && <Loader2 className="mx-auto h-6 w-6 animate-spin" />}
           {picture.isError && <p role="alert" className="rounded-xl border bg-card p-4 text-sm text-destructive">{picture.error?.response?.data?.error || "Could not load this picture."} <button className="underline" onClick={() => picture.refetch()}>Retry</button></p>}
           {missing && <p role="status" className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">This picture is no longer available.</p>}
-          {picture.url && <FocusedTaskPicture key={picture.url} url={picture.url} title={task.title} annotation={picture.data?.focus_annotation ? task.annotation : null} />}
+          {picture.url && (
+            <FocusedTaskPicture
+              key={picture.url}
+              url={picture.url}
+              title={task.title}
+              taskSpotKey={picture.data?.task_spot_key || ""}
+              annotations={picture.data?.annotations || []}
+            />
+          )}
           {missing && <TaskRoomPictures task={task} onSelect={setSelection} />}
         </>}
       </main>

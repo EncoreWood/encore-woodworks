@@ -4,6 +4,105 @@ const room = (value) => clean(value).replace(/\s+/g, " ").toLowerCase();
 const sameRoom = (a, b) => a?.project_id === b?.project_id && room(a?.room_name) === room(b?.room_name);
 const fileRef = (file) => clean(file?.file_url) || clean(file?.original_file_url);
 
+const spotRect = (key) => {
+  const match = /^b:([0-9.]+),([0-9.]+),([0-9.]+),([0-9.]+)$/.exec(String(key || ""));
+  if (!match) return null;
+  const [x1, y1, x2, y2] = match.slice(1).map(Number);
+  if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+  return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+};
+
+const markRegion = (mark) => {
+  const points = Array.isArray(mark?.points) ? mark.points : [];
+  if (points.length < 2) return null;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (![first?.x, first?.y, last?.x, last?.y].every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  return { x: Math.min(first.x, last.x), y: Math.min(first.y, last.y), w: Math.abs(last.x - first.x), h: Math.abs(last.y - first.y) };
+};
+
+const spotKeyOf = (mark) => {
+  if (mark?.tool !== "box") return "";
+  const points = Array.isArray(mark.points) ? mark.points : [];
+  if (points.length < 2) return "";
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (![first?.x, first?.y, last?.x, last?.y].every((n) => typeof n === "number" && Number.isFinite(n))) return "";
+  const r = (v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
+  return `b:${r(first.x)},${r(first.y)},${r(last.x)},${r(last.y)}`;
+};
+
+/**
+ * Every annotation on one picture, merged from the stores that actually hold
+ * them: the onsite photo's own overlay marks, the RoomPhotoNoteTask rows hanging
+ * notes and tasks on those spots, the Task records pointing at the same spots,
+ * and RoomFile.annotations text marks in absolute pixels against the natural
+ * image size. Ratio markers are 0-1 of the picture; px markers stay raw pixels
+ * so the browser can divide by the image's natural size.
+ */
+async function pictureAnnotations({ entities, file, photo, task }) {
+  const spots = new Map();
+  const addSpot = (key, rect) => {
+    if (!key) return null;
+    if (spots.has(key)) return spots.get(key);
+    const region = rect || spotRect(key);
+    if (!region) return null;
+    const spot = { key, unit: "ratio", x: region.x, y: region.y, w: region.w, h: region.h, notes: [], tasks: [] };
+    spots.set(key, spot);
+    return spot;
+  };
+
+  if (photo) {
+    const [rows, linked] = await Promise.all([
+      entities.RoomPhotoNoteTask.filter({ photo_id: photo.id }, { limit: 300 }),
+      file ? entities.Task.filter({ room_file_id: file.id, source_type: "image" }, { limit: 100 }) : { items: [] },
+    ]);
+    for (const mark of Array.isArray(photo.overlay) ? photo.overlay : []) {
+      addSpot(spotKeyOf(mark), markRegion(mark));
+    }
+    for (const row of rows?.items || []) {
+      const spot = addSpot(row.spot_id);
+      if (!spot) continue;
+      if (row.kind === "note") spot.notes.push(clean(row.text));
+      else spot.tasks.push({ title: clean(row.text), done: !!row.done, task_id: clean(row.task_id) });
+    }
+    for (const row of linked?.items || []) {
+      const key = clean(row.annotation?.spot_id);
+      const spot = addSpot(key, row.annotation?.rect || null);
+      if (!spot || spot.tasks.some((entry) => entry.task_id === row.id)) continue;
+      spot.tasks.push({ title: clean(row.title), done: row.status === "completed", task_id: row.id });
+    }
+  }
+
+  const markers = [...spots.values()].map((spot) => ({
+    ...spot,
+    is_task_spot: !!clean(task?.annotation?.spot_id) && spot.key === clean(task.annotation.spot_id),
+  }));
+
+  let raw = [];
+  try {
+    raw = JSON.parse(clean(file?.annotations) || "[]");
+  } catch {
+    raw = [];
+  }
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    if (typeof entry?.x !== "number" || typeof entry?.y !== "number") continue;
+    markers.push({
+      key: `px:${entry.x},${entry.y}`,
+      unit: "px",
+      x: entry.x,
+      y: entry.y,
+      w: 0,
+      h: 0,
+      notes: clean(entry.text) ? [clean(entry.text)] : [],
+      tasks: [],
+      color: clean(entry.color),
+      is_task_spot: false,
+    });
+  }
+  return markers;
+}
+
 // Onsite photos and production drawings are different collections. Create a
 // private RoomFile reference to the SAME stored object, never a room-name guess,
 // a public copy, a signed URL, or an annotation/optimistic id.
@@ -75,6 +174,12 @@ export async function taskPictureAction({ base44, entities, user, decision, body
 
   let file = task.room_file_id ? await entities.RoomFile.get(task.room_file_id).catch(missing) : null;
   let photo = null;
+  // Older tasks stored the onsite photo id in room_file_id. Resolve it only when
+  // it is a real photo of this task's own project and room.
+  if (!file && task.room_file_id) {
+    const legacy = await entities.RoomOnsiteImage.get(task.room_file_id).catch(missing);
+    if (legacy && sameRoom(legacy, task)) photo = legacy;
+  }
   const selected = clean(body.picture_id).slice(0, 80);
   if (selected) {
     if (body.source === "onsite") {
@@ -106,5 +211,12 @@ export async function taskPictureAction({ base44, entities, user, decision, body
     } else if (/^https:\/\//i.test(ref)) urls.push(ref);
   }
   if (!urls.length) return Response.json({ state: "unavailable" });
-  return Response.json({ state: "linked", urls, room_file_id: file?.id || "", file_name: file?.file_name || photo?.file_name || "", focus_annotation: !selected });
+  return Response.json({
+    state: "linked", urls,
+    room_file_id: file?.id || "",
+    file_name: file?.file_name || photo?.file_name || "",
+    focus_annotation: !selected,
+    task_spot_key: clean(task.annotation?.spot_id),
+    annotations: await pictureAnnotations({ entities, file, photo, task }),
+  });
 }
