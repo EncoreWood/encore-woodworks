@@ -1,23 +1,47 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Tag } from "lucide-react";
 import ImageAnnotator from "@/components/measurements/ImageAnnotator";
+import ProductionImageTagLayer from "./ProductionImageTagLayer";
+import ProductionImageTagDialog from "./ProductionImageTagDialog";
 import { useToast } from "@/components/ui/use-toast";
+import { readOverlay, resolveTagLinks } from "@/lib/roomFileTags";
+import { cn } from "@/lib/utils";
 
 /**
  * Room image viewer for the Room Workspace right pane: one main image with
- * prev / next arrows and a counter, a thumbnail strip, and an Edit button that
- * opens the annotation editor. Saving flattens the marks into the displayed
- * image and keeps the clean original for re-editing.
+ * prev / next arrows and a counter, a thumbnail strip, an Edit button that opens
+ * the annotation editor, and a Tag button that lets the shop hang pickup and
+ * production cards on a marked area of the picture.
+ *
+ * Saving the annotation editor flattens the marks into the displayed image and
+ * keeps the clean original for re-editing; tags are stored separately on the same
+ * record and never touch the file itself.
  */
 export default function RoomImageGallery({ projectId, roomName, images = [] }) {
   const [idx, setIdx] = useState(0);
   const [annotating, setAnnotating] = useState(false);
+  const [tagging, setTagging] = useState(false);
+  const [pendingPoints, setPendingPoints] = useState(null);
+  const [openSpotKey, setOpenSpotKey] = useState("");
+  const imgRef = useRef(null);
+  const stageRef = useRef(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const current = images[Math.min(idx, images.length - 1)];
+  const overlay = readOverlay(current?.overlay);
+
+  const { data: links = [] } = useQuery({
+    queryKey: ["roomFileTagLinks", current?.id, overlay],
+    queryFn: () => resolveTagLinks(overlay),
+    enabled: !!current?.id && overlay.length > 0,
+    staleTime: 15 * 1000,
+  });
+
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["roomFiles", projectId, roomName] });
 
   const handleSaveAnnotations = async ({ flattenedBlob, annotations }) => {
     if (!current) return;
@@ -38,13 +62,18 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
         update.file_url = current.original_file_url;
       }
       await base44.entities.RoomFile.update(current.id, update);
-      await queryClient.invalidateQueries({ queryKey: ["roomFiles", projectId, roomName] });
+      await refresh();
     } catch (err) {
       console.error("Failed to save annotations:", err);
       toast({ title: "Couldn't save annotations", variant: "destructive" });
     } finally {
       setAnnotating(false);
     }
+  };
+
+  const closeTagDialog = () => {
+    setPendingPoints(null);
+    setOpenSpotKey("");
   };
 
   if (!current) return null;
@@ -55,6 +84,20 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
         <p className="text-[11px] text-slate-500 truncate flex-1 min-w-0">{current.label || current.file_name || "Image"}</p>
         <button
           type="button"
+          onClick={() => setTagging((on) => !on)}
+          aria-pressed={tagging}
+          className={cn(
+            "flex items-center gap-1 flex-shrink-0 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors",
+            tagging
+              ? "bg-sky-600 hover:bg-sky-700 text-white"
+              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          )}
+          title="Mark an area and hang pickup or production cards on it"
+        >
+          <Tag className="w-3 h-3" /> Tag
+        </button>
+        <button
+          type="button"
           onClick={() => setAnnotating(true)}
           className="flex items-center gap-1 flex-shrink-0 px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors"
         >
@@ -62,11 +105,33 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
         </button>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden bg-slate-900/5 border border-slate-200">
+      {tagging && (
+        <p className="mb-1.5 text-[11px] font-semibold text-sky-700">
+          Tap a spot or drag an area on the image, then add cards to that one tag.
+        </p>
+      )}
+
+      <div
+        ref={stageRef}
+        className="relative rounded-xl overflow-hidden bg-slate-900/5 border border-slate-200"
+      >
         <img
+          ref={imgRef}
           src={current.file_url}
           alt={current.label || current.file_name}
           className="w-full max-h-[38vh] object-contain bg-slate-50"
+        />
+        <ProductionImageTagLayer
+          imgRef={imgRef}
+          stageRef={stageRef}
+          overlay={overlay}
+          links={links}
+          tagging={tagging}
+          onPlace={(points) => {
+            setTagging(false);
+            setPendingPoints(points);
+          }}
+          onOpen={(spot) => setOpenSpotKey(spot.key)}
         />
         {images.length > 1 && (
           <>
@@ -110,6 +175,20 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
           ))}
         </div>
       )}
+
+      <ProductionImageTagDialog
+        open={!!pendingPoints || !!openSpotKey}
+        onClose={closeTagDialog}
+        roomFile={current}
+        points={pendingPoints}
+        spotKey={openSpotKey}
+        overlay={overlay}
+        links={links}
+        projectId={projectId}
+        projectName={current.project_name || ""}
+        roomName={roomName}
+        onSaved={refresh}
+      />
 
       <ImageAnnotator
         open={annotating}

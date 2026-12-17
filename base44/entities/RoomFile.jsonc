@@ -91,6 +91,103 @@
           }
         }
       }
+    },
+    "overlay": {
+      "type": "array",
+      "description": "Tags drawn on this production image: one box (or a tap pin) per tag, each holding the pickup cards and production cards attached to it, in image-relative 0-1 coordinates. Only each card's kind and id are stored; titles, statuses and files are read live from the card itself. The image file is never altered.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "box"
+            ],
+            "description": "Which markup tool drew this tag"
+          },
+          "points": {
+            "type": "array",
+            "description": "The tag's area in image-relative coordinates, first corner to last",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "description": "Horizontal position, 0-1 of the image's width"
+                },
+                "y": {
+                  "type": "number",
+                  "description": "Vertical position, 0-1 of the image's height"
+                }
+              }
+            }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pickup",
+                  "production"
+                ],
+                "enumColors": [
+                  "blue",
+                  "purple"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "description": "The tag's first attached card, kept for older readers. Only its kind and record id are stored."
+          },
+          "targets": {
+            "type": "array",
+            "description": "Every card attached to this one tag: pickup cards and linked production cards. Only each card's kind and id are stored.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "pickup",
+                    "production"
+                  ],
+                  "enumColors": [
+                    "blue",
+                    "purple"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "overlay_rev": {
+      "type": "number",
+      "default": 0,
+      "description": "Incremented on every saved tag markup, so an older copy can be spotted instead of silently overwriting newer tags."
     }
   },
   "required": [
