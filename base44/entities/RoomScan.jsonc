@@ -1,0 +1,470 @@
+{
+  "name": "RoomScan",
+  "type": "object",
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "description": "Reference to the Project (job) this scan belongs to"
+    },
+    "room_id": {
+      "type": "string",
+      "description": "Stable identifier of the room the scan was taken in"
+    },
+    "job_name": {
+      "type": "string",
+      "description": "Project name at the time of the scan"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room name at the time of the scan"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name for this scan, e.g. 'Kitchen Scan \u00b7 Dec 17'"
+    },
+    "scanned_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the room was scanned"
+    },
+    "summary": {
+      "type": "object",
+      "description": "Counts and headline measurements derived from the scan",
+      "properties": {
+        "wallCount": {
+          "type": "number"
+        },
+        "doorCount": {
+          "type": "number"
+        },
+        "windowCount": {
+          "type": "number"
+        },
+        "openingCount": {
+          "type": "number"
+        },
+        "objectCount": {
+          "type": "number"
+        },
+        "estimatedFloorAreaSqFt": {
+          "type": "number"
+        },
+        "ceilingHeightInches": {
+          "type": "number"
+        }
+      }
+    },
+    "walls": {
+      "type": "array",
+      "description": "Walls detected by the scanner",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "widthMeters": {
+            "type": "number"
+          },
+          "heightMeters": {
+            "type": "number"
+          },
+          "widthInches": {
+            "type": "number"
+          },
+          "heightInches": {
+            "type": "number"
+          },
+          "widthFeetInches": {
+            "type": "string"
+          },
+          "heightFeetInches": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "rotationYDegrees": {
+            "type": "number"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": false,
+            "description": "True once someone verified the dimension on site, so it reads as checked"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Shop note for this wall"
+          }
+        }
+      }
+    },
+    "doors": {
+      "type": "array",
+      "description": "Doors detected by the scanner",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "widthMeters": {
+            "type": "number"
+          },
+          "heightMeters": {
+            "type": "number"
+          },
+          "widthInches": {
+            "type": "number"
+          },
+          "heightInches": {
+            "type": "number"
+          },
+          "widthFeetInches": {
+            "type": "string"
+          },
+          "heightFeetInches": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "rotationYDegrees": {
+            "type": "number"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "windows": {
+      "type": "array",
+      "description": "Windows detected by the scanner",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "widthMeters": {
+            "type": "number"
+          },
+          "heightMeters": {
+            "type": "number"
+          },
+          "widthInches": {
+            "type": "number"
+          },
+          "heightInches": {
+            "type": "number"
+          },
+          "widthFeetInches": {
+            "type": "string"
+          },
+          "heightFeetInches": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "rotationYDegrees": {
+            "type": "number"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "openings": {
+      "type": "array",
+      "description": "Open doorways and cased openings detected by the scanner",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "widthMeters": {
+            "type": "number"
+          },
+          "heightMeters": {
+            "type": "number"
+          },
+          "widthInches": {
+            "type": "number"
+          },
+          "heightInches": {
+            "type": "number"
+          },
+          "widthFeetInches": {
+            "type": "string"
+          },
+          "heightFeetInches": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "rotationYDegrees": {
+            "type": "number"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "description": "Fixtures and appliances detected by the scanner (refrigerator, stove, sink, storage\u2026)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "widthInches": {
+            "type": "number"
+          },
+          "heightInches": {
+            "type": "number"
+          },
+          "depthInches": {
+            "type": "number"
+          },
+          "widthMeters": {
+            "type": "number"
+          },
+          "heightMeters": {
+            "type": "number"
+          },
+          "depthMeters": {
+            "type": "number"
+          },
+          "widthFeetInches": {
+            "type": "string"
+          },
+          "heightFeetInches": {
+            "type": "string"
+          },
+          "depthFeetInches": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "rotationYDegrees": {
+            "type": "number"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Shop notes about this scan"
+    },
+    "usdz_url": {
+      "type": "string",
+      "description": "Private storage reference to the 3D .usdz scan, signed when someone opens or downloads it. Never a public URL."
+    }
+  },
+  "required": [
+    "job_id",
+    "room_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

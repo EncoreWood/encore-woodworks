@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/use-toast";
+import { base44 } from "@/api/base44Client";
+import FloorPlanViewer from "./FloorPlanViewer";
+import RoomScanMeasurements from "./RoomScanMeasurements";
+import { openScanUsdz } from "@/lib/roomScanBridge";
+import { formatFeetInches } from "@/lib/roomScanModel";
+
+function Stat({ icon: Icon, label, value }) {
+  return (
+    <span className="flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+      <Icon className="w-3 h-3 text-slate-400" />
+      <span className="font-semibold text-slate-800">{value}</span>
+      {label}
+    </span>
+  );
+}
+
+/**
+ * One saved room scan: the interactive floor plan beside its measurements, where
+ * dimensions can be overridden, verified and noted, and the 3D .usdz downloaded.
+ */
+export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDeleted }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [record, setRecord] = useState(scan);
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setRecord(scan);
+    setSelectedKey(null);
+    setConfirmDelete(false);
+  }, [scan?.id]);
+
+  if (!record) return null;
+
+  const summary = record.summary || {};
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["roomScans", record.job_id, record.room_name] });
+
+  const updateItem = async (kind, id, patch) => {
+    const list = (record[kind] || []).map((item) => (item.id === id ? { ...item, ...patch } : item));
+    setRecord((prev) => ({ ...prev, [kind]: list }));
+    try {
+      await base44.entities.RoomScan.update(record.id, { [kind]: list });
+      invalidate();
+    } catch (error) {
+      toast({ title: "Could not save the measurement", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const downloadUsdz = async () => {
+    if (!record.usdz_url) return;
+    setDownloading(true);
+    try {
+      await openScanUsdz(record.usdz_url);
+    } catch (error) {
+      toast({ title: "Could not open the 3D scan", description: error.message, variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    try {
+      await base44.entities.RoomScan.delete(record.id);
+      invalidate();
+      onOpenChange?.(false);
+      onDeleted?.();
+    } catch (error) {
+      toast({ title: "Could not delete the scan", description: error.message, variant: "destructive" });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[96vw] lg:max-w-6xl w-full h-[86dvh] p-0 gap-0 overflow-hidden flex flex-col">
+        <div className="flex items-start justify-between gap-2 px-4 pr-12 py-3 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+          <div className="min-w-0">
+            <DialogTitle className="text-sm font-bold text-slate-900 truncate">
+              {record.name || "Room scan"}
+            </DialogTitle>
+            <p className="text-[11px] text-slate-500 truncate">
+              {[record.job_name, record.room_name].filter(Boolean).join(" / ")}
+              {record.scanned_at ? ` · ${format(new Date(record.scanned_at), "MMM d, yyyy h:mm a")}` : ""}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <Stat icon={SquareDashed} label="walls" value={summary.wallCount ?? 0} />
+              <Stat icon={DoorOpen} label="doors" value={summary.doorCount ?? 0} />
+              <Stat icon={Box} label="fixtures" value={summary.objectCount ?? 0} />
+              <Stat icon={Ruler} label="floor" value={`${summary.estimatedFloorAreaSqFt ?? 0} sq ft`} />
+              {summary.ceilingHeightInches > 0 && (
+                <Stat icon={Ruler} label="ceiling" value={formatFeetInches(summary.ceilingHeightInches)} />
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            {record.usdz_url && (
+              <button
+                type="button"
+                onClick={downloadUsdz}
+                disabled={downloading}
+                className="flex items-center gap-1 h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                title="Download the 3D scan (.usdz)"
+              >
+                {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                3D Scan
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={remove}
+              className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-xs font-semibold ${
+                confirmDelete
+                  ? "border-red-300 bg-red-600 text-white hover:bg-red-700"
+                  : "border-slate-300 bg-white text-slate-500 hover:bg-red-50 hover:text-red-600"
+              }`}
+              title={confirmDelete ? "Tap again to delete this scan" : "Delete this scan"}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {confirmDelete ? "Confirm" : ""}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+          <div className="flex-1 min-h-[240px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200">
+            <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+          </div>
+          <div className="lg:w-[360px] min-h-0 flex-shrink-0 overflow-y-auto bg-white">
+            {record.notes && (
+              <p className="px-3 pt-2 text-xs text-slate-500 italic">{record.notes}</p>
+            )}
+            <RoomScanMeasurements
+              scan={record}
+              selectedKey={selectedKey}
+              onSelect={setSelectedKey}
+              onUpdateItem={updateItem}
+            />
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
