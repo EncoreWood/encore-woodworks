@@ -11,6 +11,7 @@ import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
 import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
 import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
+import useTaskThumbnails from "@/components/tasks/useTaskThumbnails";
 import { syncImageTaskCompletion } from "@/lib/imageTaskSync";
 import { resolveTaskPicture } from "@/components/tasks/useTaskPicture";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
@@ -159,6 +160,7 @@ export default function MyAssignments() {
     return true;
   };
   const visiblePending = pendingTasks.filter(matchesFilters);
+  const thumbnails = useTaskThumbnails(visiblePending);
   const visibleCompleted = completedTasks.filter(matchesFilters);
   const cleaningPending = todayCleaning && !todayCleaning.completed ? 1 : 0;
   const pendingCount =
@@ -341,6 +343,7 @@ export default function MyAssignments() {
                   onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
                   showAssignee={isAdmin}
                   onOpen={openPictureTask}
+                  thumbnailUrl={thumbnails[task.id]}
                 />
               ))}
             </div>

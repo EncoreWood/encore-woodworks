@@ -7,6 +7,8 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { denverDateStr } from "@/lib/stagePoints";
 import TodayEditForm from "./TodayEditForm";
+import TaskThumb from "@/components/tasks/TaskThumb";
+import useTaskThumbnails from "@/components/tasks/useTaskThumbnails";
 
 const todayStr = denverDateStr(new Date());
 
@@ -64,6 +66,7 @@ export default function TodayPanel({ inProductionProjects }) {
     ...tasks,
     ...imageTasks.filter((task) => !tasks.some((row) => row.id === task.id)),
   ];
+  const thumbnails = useTaskThumbnails(todayTasks);
 
   const { data: dashboardSettings = [] } = useQuery({
     queryKey: ["dashboardSettings"],
@@ -185,8 +188,9 @@ export default function TodayPanel({ inProductionProjects }) {
                       <Link
                         key={t.id || i}
                         to={`/ImageTask?id=${t.id}`}
-                        className="flex items-center gap-1 text-sm font-medium text-slate-800 hover:text-amber-600 transition-colors"
+                        className="flex items-center gap-1.5 text-sm font-medium text-slate-800 hover:text-amber-600 transition-colors"
                       >
+                        <TaskThumb url={thumbnails[t.id]} size="sm" />
                         <span className="min-w-0 truncate">{line}</span>
                         <ImageIcon className="w-3 h-3 text-amber-600 flex-shrink-0" />
                       </Link>

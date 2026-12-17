@@ -1,19 +1,39 @@
-import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useMemo, useState } from "react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import TaskAnnotationLayer from "./TaskAnnotationLayer";
+import usePictureZoom from "./usePictureZoom";
 
 const ratio = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
 
 /**
- * The task's picture with every annotation on it. Ratio markers arrive in 0-1
- * image space; RoomFile text marks arrive in absolute pixels against the natural
- * image size and are converted once the picture has loaded.
+ * The task's picture, shown whole. The photo is laid out at its own aspect ratio
+ * inside the frame, so nothing is cropped, and the marked spots sit on that exact
+ * box. It opens fitted; zooming in is always the person's own choice.
  */
 export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [], title }) {
   const [natural, setNatural] = useState(null);
+  const [box, setBox] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [fit, setFit] = useState(false);
   const [selectedKey, setSelectedKey] = useState("");
+  const { frameRef, view, zoomed, fit, zoomAt, handlers } = usePictureZoom();
+
+  // The frame is a fixed height, so the picture's box is the largest whole fit
+  // inside it. Markers use that box, which keeps every spot on its own part of
+  // the photo at any screen size.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || !natural) return undefined;
+    const measure = () => {
+      const rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const scale = Math.min(rect.width / natural.w, rect.height / natural.h);
+      setBox({ w: Math.max(1, Math.round(natural.w * scale)), h: Math.max(1, Math.round(natural.h * scale)) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [natural, frameRef]);
 
   const markers = useMemo(
     () =>
@@ -23,17 +43,12 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
             if (!natural?.w || !natural?.h) return null;
             return { ...marker, x: ratio(marker.x / natural.w), y: ratio(marker.y / natural.h), w: 0, h: 0 };
           }
-          return marker;
+          return { ...marker, is_task_spot: marker.is_task_spot || (!!taskSpotKey && marker.key === taskSpotKey) };
         })
         .filter(Boolean),
-    [annotations, natural]
+    [annotations, natural, taskSpotKey]
   );
 
-  const taskMarker = markers.find((marker) => marker.key === taskSpotKey && (marker.w > 0 || marker.h > 0));
-  const focus = !fit && taskMarker ? taskMarker : null;
-  const cx = focus ? focus.x + focus.w / 2 : 0.5;
-  const cy = focus ? focus.y + focus.h / 2 : 0.5;
-  const z = focus ? Math.min(4, Math.max(1, 0.5 / Math.max(focus.w, focus.h, 0.08))) : 1;
   const selected = markers.find((marker) => marker.key === selectedKey);
   const selectedText = selected ? [...selected.notes, ...selected.tasks.map((task) => task.title)].filter(Boolean) : [];
 
@@ -46,19 +61,30 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
   }
 
   return (
-    <section className="relative h-[54vh] overflow-hidden rounded-xl border bg-muted" aria-label="Task picture">
+    <section
+      className="relative h-[60vh] min-h-[220px] overflow-hidden rounded-xl border bg-slate-950"
+      aria-label="Task picture"
+    >
       <div
-        className="absolute left-0 right-0 top-1/2 -translate-y-1/2"
-        style={{ aspectRatio: natural ? `${natural.w} / ${natural.h}` : "4 / 3" }}
+        ref={frameRef}
+        className="absolute inset-0 flex items-center justify-center overflow-hidden"
+        style={{ touchAction: "none" }}
+        {...handlers}
       >
         <div
-          className="relative h-full w-full transition-transform duration-300"
-          style={{ transform: `translate(${focus ? (0.5 - cx) * 100 * z : 0}%, ${focus ? (0.5 - cy) * 100 * z : 0}%) scale(${z})` }}
+          className="relative"
+          style={{
+            width: box?.w ?? "100%",
+            height: box?.h ?? "100%",
+            transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
+            transition: "transform 140ms ease-out",
+          }}
         >
           <img
             src={url}
             alt={title || "Task picture"}
-            className="absolute inset-0 h-full w-full object-contain"
+            draggable={false}
+            className="h-full w-full select-none object-contain"
             onError={() => setFailed(true)}
             onLoad={(event) =>
               setNatural({
@@ -67,7 +93,7 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
               })
             }
           />
-          <TaskAnnotationLayer markers={markers} selectedKey={selectedKey} onSelect={setSelectedKey} />
+          {box && <TaskAnnotationLayer markers={markers} selectedKey={selectedKey} onSelect={setSelectedKey} />}
         </div>
       </div>
 
@@ -88,16 +114,44 @@ export default function FocusedTaskPicture({ url, taskSpotKey, annotations = [],
         </div>
       )}
 
-      {focus && (
-        <Button variant="secondary" size="sm" className="absolute right-2 top-2" onClick={() => setFit(true)}>
-          Show whole picture
-        </Button>
-      )}
-      {fit && taskMarker && (
-        <Button variant="secondary" size="sm" className="absolute right-2 top-2" onClick={() => setFit(false)}>
-          Focus annotation
-        </Button>
-      )}
+      <div
+        className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-black/55 px-1 py-1 text-white shadow-lg"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => zoomAt(1 / 1.5)}
+          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/20"
+          title="Zoom out"
+          aria-label="Zoom out"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <span className="min-w-[38px] text-center text-[11px] font-semibold tabular-nums">
+          {Math.round(view.scale * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={() => zoomAt(1.5)}
+          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/20"
+          title="Zoom in"
+          aria-label="Zoom in"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+        {zoomed && (
+          <button
+            type="button"
+            onClick={fit}
+            className="flex h-9 items-center gap-1 rounded-full px-2 hover:bg-white/20"
+            title="Fit to screen"
+            aria-label="Fit to screen"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span className="text-[11px] font-semibold">Fit</span>
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -42,6 +42,7 @@ export default function TaskAnnotationLayer({ markers, selectedKey, onSelect }) 
             )}
             <button
               type="button"
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 onSelect(isOpen ? "" : marker.key);

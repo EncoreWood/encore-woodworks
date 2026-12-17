@@ -56,6 +56,7 @@ const ACTIONS = [
   "my_photo_tasks",
   "task_picture",
   "task_picture_list",
+  "task_thumbnails",
   "toggle_photo_task",
   "update_photo_task",
   "delete_photo_annotation",
@@ -198,7 +199,7 @@ export default async function (req) {
         project_name: row?.project_name || photo?.project_name || "",
         room_name: row?.room_name || photo?.room_name || "",
         room_file_id: roomFile.id,
-        image_url: roomFile.file_url || roomFile.original_file_url || "",
+        image_url: roomFile.file_url || roomFile.original_file_url || photo?.file_uri || "",
         source_type: "image",
         annotation: {
           spot_id: row?.spot_id || "",
@@ -250,7 +251,7 @@ export default async function (req) {
     // check their own task off — and only a picture that really holds one of
     // their tasks. Everything else stays refused, exactly as before.
     if (decision.assignedOnly) {
-      const VIEW_ONLY = ["sign", "photo_notes", "photo_overlay", "toggle_photo_task"];
+      const VIEW_ONLY = ["sign", "photo_notes", "photo_overlay", "toggle_photo_task", "task_thumbnails"];
       const refused = () =>
         Response.json(
           { allowed: false, error: "You need access to this room. Ask your shop admin." },
@@ -582,6 +583,37 @@ export default async function (req) {
         expires_in: SIGNED_URL_TTL,
       });
       return Response.json({ allowed: true, signed_url, expires_in: SIGNED_URL_TTL });
+    }
+
+    // A small signed thumbnail for each picture task on a list. The task's stored
+    // room-file reference decides which file is shown; an older task that still
+    // carries the photo id is resolved through that photo instead. Signed links
+    // are handed back for display only and are never written onto the task.
+    if (action === "task_thumbnails") {
+      const ids = (Array.isArray(body.task_ids) ? body.task_ids : [])
+        .map((id) => text(id, 80))
+        .filter(Boolean)
+        .slice(0, 24);
+      const thumbnails: Record<string, string> = {};
+      for (const id of ids) {
+        const task = await entities.Task.get(id).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+        const ref = text(task?.room_file_id, 80);
+        if (!task || !ref) continue;
+        const file = await entities.RoomFile.get(ref).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+        const direct = text(file?.file_url, 1000) || text(file?.original_file_url, 1000);
+        if (/^https:\/\//i.test(direct)) {
+          thumbnails[id] = direct;
+          continue;
+        }
+        const photo = await photoById(text(file?.onsite_photo_id, 80) || ref);
+        if (!photo?.file_uri) continue;
+        const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({
+          file_uri: photo.file_uri,
+          expires_in: SIGNED_URL_TTL,
+        });
+        if (signed_url) thumbnails[id] = signed_url;
+      }
+      return Response.json({ thumbnails });
     }
 
     if (action === "link") {

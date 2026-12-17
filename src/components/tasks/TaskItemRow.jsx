@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarPlus, ChevronRight, Circle, Image as ImageIcon, Loader2 } from "lucide-react";
 import { format, isPast, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import TaskThumb from "./TaskThumb";
 
 
 const PRIORITY_STYLES = {
@@ -17,7 +18,7 @@ const PRIORITY_STYLES = {
  * Every other task is a plain row: no thumbnail, no arrow, and tapping it goes
  * nowhere, so nobody is led to a dead end.
  */
-export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssignee, onOpen }) {
+export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssignee, onOpen, thumbnailUrl }) {
   const isOverdue = task.due_date && isPast(parseISO(task.due_date));
   const opensPicture = task.source_type === "image" && !!onOpen;
   const [opening, setOpening] = useState(false);
@@ -67,8 +68,8 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
       </button>
 
       {opensPicture && (
-        <span className="mt-0.5 flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 block">
-          {/^https:\/\//i.test(task.image_url || "") ? <img src={task.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 m-3 text-slate-400" />}
+        <span className="mt-0.5 flex-shrink-0">
+          <TaskThumb url={thumbnailUrl} />
         </span>
       )}
 
