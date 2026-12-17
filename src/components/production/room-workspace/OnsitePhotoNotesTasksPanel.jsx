@@ -170,9 +170,12 @@ export default function OnsitePhotoNotesTasksPanel({
               notes={notes}
               busy={busy}
               canRemove={canRemove}
-              onAdd={(text) => run("note", "add_photo_note", { text, ...(spotKey ? { spot_id: spotKey } : {}) })}
+              onAdd={(text, extra) =>
+                run("note", "add_photo_note", { text, ...extra, ...(spotKey ? { spot_id: spotKey } : {}) })
+              }
               onRemove={remove}
               focusRequest={focusRequest}
+              canSetClientVisibility={currentUser?.role === "admin"}
             />
             <OnsitePhotoTasksSection
               tasks={tasks}

@@ -16,8 +16,11 @@ export default function OnsitePhotoNotesSection({
   onAdd,
   onRemove,
   focusRequest = 0,
+  // Sharing with the client is an admin decision, so only admins see the choice.
+  canSetClientVisibility = false,
 }) {
   const [text, setText] = useState("");
+  const [visibleToClient, setVisibleToClient] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -28,7 +31,10 @@ export default function OnsitePhotoNotesSection({
   const submit = async () => {
     const value = text.trim();
     if (!value || busy) return;
-    if (await onAdd(value)) setText("");
+    if (await onAdd(value, { is_visible_to_client: visibleToClient })) {
+      setText("");
+      setVisibleToClient(false);
+    }
   };
 
   return (
@@ -76,6 +82,17 @@ export default function OnsitePhotoNotesSection({
           aria-label="Add a note about this photo"
           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300 resize-none"
         />
+        {canSetClientVisibility && (
+          <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600">
+            <input
+              type="checkbox"
+              checked={visibleToClient}
+              onChange={(e) => setVisibleToClient(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-amber-600"
+            />
+            Visible to client
+          </label>
+        )}
         <button
           type="button"
           onClick={submit}

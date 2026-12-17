@@ -72,6 +72,11 @@
       "type": "string",
       "description": "Optional extra notes for this task, separate from its title. Empty for existing tasks."
     },
+    "is_visible_to_client": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this note may be shown to the client. Admin-controlled: the roomOnsiteImages function only saves it as true when an admin sets it, so a staff member's note stays internal until an admin shares it."
+    },
     "spot_id": {
       "type": "string",
       "minLength": 9,

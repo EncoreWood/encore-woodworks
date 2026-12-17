@@ -59,6 +59,9 @@ export function publicAnnotation(row) {
     // The marked spot this entry belongs to, when it belongs to one. Empty for a
     // whole-photo note or task.
     spot_id: row.spot_id || "",
+    // Admin-controlled sharing with the client. Always false on a note saved
+    // before this existed, and on every task.
+    is_visible_to_client: row.kind === "task" ? false : !!row.is_visible_to_client,
   };
 }
 

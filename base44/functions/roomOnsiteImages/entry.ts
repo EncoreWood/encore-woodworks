@@ -1037,6 +1037,9 @@ export default async function (req) {
         notes: taskNotes,
         assignee_id: assignee?.id || "",
         assignee_name: assignee?.name || "",
+        // Sharing a note with the client stays an admin decision: anyone else's
+        // note is saved internal, whatever the browser sends.
+        is_visible_to_client: kind === "note" && decision.isAdmin && body.is_visible_to_client === true,
         ...(spotId ? { spot_id: spotId } : {}),
       });
 
