@@ -290,6 +290,27 @@ export function buildAllItems({ pickupItems = [], missingItems = [] }) {
 }
 
 /**
+ * Fills in the missing-items card for a record whose own link was never written.
+ * The card already lists the report in its missing_details, so the pair is proven
+ * by the card itself — nothing is guessed, and a record that already carries a
+ * link is returned untouched.
+ */
+export function linkMissingCards(items = [], cardsById = new Map()) {
+  const cardForItem = new Map();
+  for (const card of cardsById.values()) {
+    for (const detail of card?.missing_details || []) {
+      if (detail?.missing_item_id) cardForItem.set(detail.missing_item_id, card.id);
+    }
+  }
+  return items.map((item) => {
+    if (item._source !== "missing" || item.missing_card_id) return item;
+    const cardId = cardForItem.get(item.id);
+    if (!cardId) return item;
+    return { ...item, missing_card_id: cardId, linked_card_id: cardId };
+  });
+}
+
+/**
  * Drops a pickup entry only where an explicit, unambiguous link already ties it
  * to a missing record of the same part: the missing record's dedicated card, or
  * a card that belongs to one pickup item (type "pickup"). A shared parent cabinet

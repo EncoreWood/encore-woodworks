@@ -58,9 +58,18 @@ export async function ensureMissingItemCard({ parentItem, rows, notes }) {
 
   // Link each MissingItem record to the new card (used by the Missing Items tab
   // to move THE CARD through production instead of the parent)
-  const linkedIds = detailRows.map(r => r.missing_item_id).filter(Boolean);
+  // One write per report, deduped: several reported sizes of the same part point at
+  // the same record, and a repeated id made the old single bulk call fail, leaving
+  // the item unlinked (so its row showed the parent card instead of this one).
+  const linkedIds = [...new Set(detailRows.map(r => r.missing_item_id).filter(Boolean))];
   if (linkedIds.length && child?.id) {
-    await base44.entities.MissingItem.bulkUpdate(linkedIds.map(id => ({ id, missing_card_id: child.id })));
+    for (const id of linkedIds) {
+      try {
+        await base44.entities.MissingItem.update(id, { missing_card_id: child.id });
+      } catch (err) {
+        console.error("Failed to link missing item to its card:", id, err);
+      }
+    }
   }
 
   return child;

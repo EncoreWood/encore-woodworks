@@ -309,6 +309,7 @@ export default function QuickReportMissingDialog({ open, onOpenChange, item, cur
         const data = await base44.functions.invoke("reportMissingItem", {
           production_item_id: item?.id,
           production_item_name: item?.name,
+          project_id: item?.project_id,
           project_name: item?.project_name,
           room,
           cabinet,

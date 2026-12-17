@@ -14,7 +14,7 @@ import useItemEditCapability from "@/hooks/useItemEditCapability";
 import ActionQueueList from "./ActionQueueList";
 import { STATUS_CONFIG, STATUS_FLOW, DONE_STATUSES } from "./missingItemStatusConfig";
 import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER } from "@/components/pickup/pickupStages";
-import { buildAllItems, dedupeByExplicitLink } from "@/lib/pickupMissingModel";
+import { buildAllItems, dedupeByExplicitLink, linkMissingCards } from "@/lib/pickupMissingModel";
 import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
 import { format } from "date-fns";
@@ -278,7 +278,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   // deduped only where an explicit card link already ties a pickup item to a missing
   // record of that same part. Archived records are excluded; nothing is copied.
   const allItems = useMemo(
-    () => dedupeByExplicitLink(buildAllItems({ pickupItems, missingItems }), cardById),
+    () => dedupeByExplicitLink(linkMissingCards(buildAllItems({ pickupItems, missingItems }), cardById), cardById),
     [pickupItems, missingItems, cardById]
   );
   const visible = allItems;

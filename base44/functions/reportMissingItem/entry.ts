@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
   const {
     production_item_id,
     production_item_name,
+    project_id,
     project_name,
     room,
     cabinet,
@@ -83,6 +84,14 @@ Deno.serve(async (req) => {
 
   const reporterName = user.full_name || user.email || 'Unknown';
   const incomingRows = toRows(size_breakdown, quantity, width, length);
+
+  // The report must carry the job's real id, not only its name: the item's own
+  // status is edited through a project-scoped gate that needs the link.
+  let projectId = typeof project_id === 'string' && project_id ? project_id : null;
+  if (!projectId && project_name) {
+    const found = await base44.asServiceRole.entities.Project.filter({ project_name }, { limit: 1 });
+    projectId = found?.items?.[0]?.id || null;
+  }
 
   // Check for an existing open/ordered report matching this card + room + cabinet + description.
   // Different sizes on the same card merge into the same record (appended per-size rows).
@@ -147,6 +156,7 @@ Deno.serve(async (req) => {
       ? (match.quantity || 0) + (rowsTotalQty(merged) || 0)
       : rowsTotalQty(merged);
     const updates = {
+      ...(match.project_id || !projectId ? {} : { project_id: projectId }),
       size_breakdown: merged,
       quantity: total ?? match.quantity ?? null,
       width: joinedDims(merged, 'width') ?? match.width ?? null,
@@ -171,6 +181,7 @@ Deno.serve(async (req) => {
   const newItem = await base44.asServiceRole.entities.MissingItem.create({
     production_item_id: production_item_id || null,
     production_item_name: production_item_name || null,
+    project_id: projectId,
     project_name: project_name || null,
     room_name: room || null,
     cabinet_name: cabinet || null,

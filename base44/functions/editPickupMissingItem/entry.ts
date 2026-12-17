@@ -100,6 +100,14 @@ export default async function (req) {
           { status: 403 }
         );
       }
+    } else if (item.project_name) {
+      // A report written straight from a production card only ever carried the job's
+      // NAME. Look that project up so the item can still be edited, instead of
+      // refusing every status change on it.
+      const named = await reader.Project
+        .filter({ project_name: item.project_name }, { limit: 5 })
+        .catch(() => null);
+      project = (named?.items || [])[0] || null;
     }
 
     // Rooms already used by this project's production cards count as part of it,
@@ -113,7 +121,13 @@ export default async function (req) {
       cardRooms = (cards?.items || []).map((card) => card.room_name).filter(Boolean);
     }
 
-    const scopeProblem = itemScopeProblem({ item, project, source, cardRooms });
+    // The resolved project stands in for a legacy record's missing project id, so the
+    // room check below decides access exactly as it does for a linked record.
+    const scopeItem = project && !item.project_id ? { ...item, project_id: project.id } : item;
+    let scopeProblem = itemScopeProblem({ item: scopeItem, project, source, cardRooms });
+    // Admins manage every record in the app; a legacy item saved without any project
+    // link is not a reason to refuse them. Staff keep the full project + room gate.
+    if (scopeProblem && !item.project_id && decision.isAdmin) scopeProblem = null;
     if (scopeProblem) {
       return Response.json({ error: scopeProblem }, { status: project ? 403 : 404 });
     }
