@@ -8,10 +8,13 @@ import { addDays, format, parseISO } from "date-fns";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { Button } from "@/components/ui/button";
 import TaskCreateDialog from "@/components/productivity/TaskCreateDialog";
+import AssignedElsewhereList from "@/components/tasks/AssignedElsewhereList";
+import useAssignedElsewhere, { completeAssignedElsewhere } from "@/hooks/useAssignedElsewhere";
 import TaskItemRow from "@/components/tasks/TaskItemRow";
 import CompletedTasksFolder from "@/components/tasks/CompletedTasksFolder";
 import CleaningTaskCard from "@/components/tasks/CleaningTaskCard";
 import { getTodayCleaning, cleaningWeekPayload } from "@/lib/cleaningToday";
+import { toast } from "sonner";
 import { RANGE_OPTIONS, completedInRange } from "@/lib/productivity";
 
 export default function MyAssignments() {
@@ -71,6 +74,23 @@ export default function MyAssignments() {
     return mine ? cleaning : null;
   }, [cleaningSchedules, employees, currentUser, isAdmin]);
 
+  // Tasks assigned on other screens — a project checklist, a morning meeting, an
+  // onsite photo — so the person's own list is the one place their work shows up.
+  const { data: elsewhere = [] } = useAssignedElsewhere(currentUser);
+  const [busyElsewhere, setBusyElsewhere] = useState("");
+
+  const completeElsewhere = async (item) => {
+    setBusyElsewhere(item.key);
+    try {
+      await completeAssignedElsewhere(item, currentUser);
+      queryClient.invalidateQueries({ queryKey: ["assignedElsewhere"] });
+    } catch (err) {
+      toast.error(err?.message || "Could not complete that task");
+    } finally {
+      setBusyElsewhere("");
+    }
+  };
+
   const [savingCleaning, setSavingCleaning] = useState(false);
 
   const toggleCleaning = async (completed) => {
@@ -103,7 +123,10 @@ export default function MyAssignments() {
   const completedTasks = tasks.filter((t) => t.status === "completed");
   const cleaningPending = todayCleaning && !todayCleaning.completed ? 1 : 0;
   const pendingCount =
-    pendingTasks.length + (isAdmin ? 0 : myDrawingsProjects.length) + cleaningPending;
+    pendingTasks.length +
+    elsewhere.length +
+    (isAdmin ? 0 : myDrawingsProjects.length) +
+    cleaningPending;
 
   const handleToggle = (task) => {
     const completing = task.status !== "completed";
@@ -189,7 +212,7 @@ export default function MyAssignments() {
           <div className="text-center py-12 text-slate-400">
             <Loader2 className="w-6 h-6 mx-auto animate-spin" />
           </div>
-        ) : pendingCount === 0 && tasks.length === 0 && !todayCleaning ? (
+        ) : pendingCount === 0 && tasks.length === 0 && elsewhere.length === 0 && !todayCleaning ? (
           <div className="text-center py-16 text-slate-400">
             <CheckCircle2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="font-medium">{isAdmin ? "No tasks yet" : "No tasks assigned to you"}</p>
@@ -242,6 +265,12 @@ export default function MyAssignments() {
                 />
               ))}
             </div>
+
+            <AssignedElsewhereList
+              items={elsewhere}
+              onComplete={completeElsewhere}
+              busyKey={busyElsewhere}
+            />
 
             <CompletedTasksFolder
               tasks={completedTasks}

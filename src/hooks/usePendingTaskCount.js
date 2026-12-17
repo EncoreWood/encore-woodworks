@@ -1,59 +1,49 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import useAssignedElsewhere from "@/hooks/useAssignedElsewhere";
 
 // Count of tasks still to do for this user. Older tasks were assigned by name
 // only, so match either the email or the full name.
-const openTaskQuery = (user) => {
-  if (!user) return null;
-  if (!user.full_name) {
-    return { status: { $ne: "completed" }, assigned_to_email: user.email };
-  }
+const openTaskQuery = (email, fullName) => {
+  if (!email) return null;
+  if (!fullName) return { status: { $ne: "completed" }, assigned_to_email: email };
   return {
     status: { $ne: "completed" },
-    $or: [
-      { assigned_to_email: user.email },
-      { assigned_to: user.full_name },
-    ],
+    $or: [{ assigned_to_email: email }, { assigned_to: fullName }],
   };
 };
 
 /**
- * Live "tasks left" count for the signed-in user: recounted whenever a task is
- * created, checked off, reassigned or deleted, so a newly assigned task shows up
- * in the nav bubble without a reload.
+ * Live "tasks left" count for the signed-in user: their own Task records plus the
+ * tasks assigned to them on other screens, recounted whenever a task is created,
+ * checked off, reassigned or deleted.
  */
 export default function usePendingTaskCount(user) {
-  const [count, setCount] = useState(0);
-  const email = user?.email;
-  const fullName = user?.full_name;
+  const email = user?.email || "";
+  const fullName = user?.full_name || "";
+
+  const { data: ownCount = 0, refetch } = useQuery({
+    queryKey: ["pendingTaskCount", email, fullName],
+    enabled: !!email,
+    queryFn: () => base44.entities.Task.count(openTaskQuery(email, fullName)),
+    staleTime: 30 * 1000,
+  });
+
+  const { data: elsewhere = [] } = useAssignedElsewhere(user);
 
   useEffect(() => {
-    const query = openTaskQuery({ email, full_name: fullName });
-    if (!query) {
-      setCount(0);
-      return;
-    }
-
-    let cancelled = false;
-    const load = () =>
-      base44.entities.Task.count(query)
-        .then((n) => { if (!cancelled) setCount(n || 0); })
-        .catch(() => {});
-
-    load();
-
+    if (!email) return;
     let timer = null;
     const unsubscribe = base44.entities.Task.subscribe(() => {
       clearTimeout(timer);
-      timer = setTimeout(load, 700);
+      timer = setTimeout(() => refetch(), 700);
     });
-
     return () => {
-      cancelled = true;
       clearTimeout(timer);
       if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, [email, fullName]);
+  }, [email, fullName, refetch]);
 
-  return count;
+  return (ownCount || 0) + elsewhere.length;
 }

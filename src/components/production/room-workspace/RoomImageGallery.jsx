@@ -74,7 +74,7 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
               type="button"
               onClick={() => setIdx(i => Math.max(0, i - 1))}
               disabled={idx === 0}
-              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-white/90 border border-slate-200 text-slate-700 shadow disabled:opacity-30"
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full bg-white/90 border border-slate-200 text-slate-700 shadow disabled:opacity-30 touch-manipulation"
               title="Previous image"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -83,7 +83,7 @@ export default function RoomImageGallery({ projectId, roomName, images = [] }) {
               type="button"
               onClick={() => setIdx(i => Math.min(images.length - 1, i + 1))}
               disabled={idx >= images.length - 1}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-white/90 border border-slate-200 text-slate-700 shadow disabled:opacity-30"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full bg-white/90 border border-slate-200 text-slate-700 shadow disabled:opacity-30 touch-manipulation"
               title="Next image"
             >
               <ChevronRight className="w-4 h-4" />

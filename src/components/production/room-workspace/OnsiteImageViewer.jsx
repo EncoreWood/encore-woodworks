@@ -128,6 +128,21 @@ export default function OnsiteImageViewer({
     hotspotOpenerRef.current = null;
   };
 
+  // A tap on the photo backs out one layer at a time — an open spot, then the
+  // photo's own notes, then the viewer itself — so a touch screen always has a way
+  // to close what is open without hunting for a small button.
+  const handlePaneTap = () => {
+    if (spotPanel) {
+      closeSpotPanel();
+      return;
+    }
+    if (spotView) {
+      closeSidebar();
+      return;
+    }
+    onClose?.();
+  };
+
   const openLinkedRecord = (link) => {
     if (!link?.exists) return;
     // A production hotspot uses the app's existing jump-to-card viewer; a pickup
@@ -224,7 +239,7 @@ export default function OnsiteImageViewer({
           <button
             type="button"
             onClick={() => setAnnotating(true)}
-            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            className="flex items-center gap-1 h-9 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold touch-manipulation"
             title="Mark up this photo"
           >
             <PenLine className="w-4 h-4" />
@@ -236,7 +251,7 @@ export default function OnsiteImageViewer({
           <button
             type="button"
             onClick={() => setShowCards(true)}
-            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            className="flex items-center gap-1 h-9 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold touch-manipulation"
             title="Cards linked to marked areas on this photo"
           >
             <Layers className="w-4 h-4" />
@@ -252,7 +267,7 @@ export default function OnsiteImageViewer({
             setNotesOpen(true);
             setFocusRequest((n) => n + 1);
           }}
-          className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+          className="flex items-center gap-1 h-9 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold touch-manipulation"
           title="Notes and tasks for this photo"
           aria-label="Notes and tasks for this photo"
         >
@@ -264,7 +279,7 @@ export default function OnsiteImageViewer({
           <button
             type="button"
             onClick={() => onLink(image)}
-            className="flex items-center gap-1 h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+            className="flex items-center gap-1 h-9 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold touch-manipulation"
             title="Link this photo to a pickup/missing item"
           >
             <Link2 className="w-4 h-4" /> <span className="hidden sm:inline">Link</span>
@@ -283,7 +298,7 @@ export default function OnsiteImageViewer({
         <button
           type="button"
           onClick={onClose}
-          className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20"
+          className="flex items-center justify-center w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 touch-manipulation"
           title="Close"
           aria-label="Close"
         >
@@ -295,7 +310,7 @@ export default function OnsiteImageViewer({
         {/* Tapping the photo itself still closes, as it always has — except in
             markup mode, where every touch is a stroke, and while a marked spot is
             open, so the photo behind it can be read and panned untouched. */}
-        <div className={PHOTO_PANE} onClick={annotating || spotView || spotPanel ? undefined : onClose}>
+        <div className={PHOTO_PANE} onClick={annotating ? undefined : handlePaneTap}>
           {annotating && url && !isError ? (
             <OnsitePhotoAnnotator
               photoId={image.id}
@@ -314,7 +329,7 @@ export default function OnsiteImageViewer({
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onPrev?.(); }}
                   disabled={!onPrev}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-11 h-11 rounded-full bg-black/40 hover:bg-black/60 text-white disabled:opacity-25 disabled:cursor-default"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-12 h-12 rounded-full bg-black/50 hover:bg-black/70 text-white disabled:opacity-25 disabled:cursor-default touch-manipulation"
                   title="Previous photo"
                   aria-label="Previous photo"
                 >
@@ -324,7 +339,7 @@ export default function OnsiteImageViewer({
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onNext?.(); }}
                   disabled={!onNext}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-11 h-11 rounded-full bg-black/40 hover:bg-black/60 text-white disabled:opacity-25 disabled:cursor-default"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-12 h-12 rounded-full bg-black/50 hover:bg-black/70 text-white disabled:opacity-25 disabled:cursor-default touch-manipulation"
                   title="Next photo"
                   aria-label="Next photo"
                 >

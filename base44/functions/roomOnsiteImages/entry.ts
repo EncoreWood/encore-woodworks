@@ -51,6 +51,7 @@ const ACTIONS = [
   "create_pickup_from_photo",
   "add_photo_note",
   "add_photo_task",
+  "my_photo_tasks",
   "toggle_photo_task",
   "update_photo_task",
   "delete_photo_annotation",
@@ -764,6 +765,49 @@ export default async function (req) {
         source: "project",
       });
       return Response.json({ allowed: true, pickup: publicPickup(created) });
+    }
+
+    // Every open task assigned to the signed-in staff member, across every photo,
+    // so an onsite task reaches the same list as the rest of their work. The
+    // assignee is resolved from the staff roster by login email, so a browser can
+    // never ask for someone else's tasks. Only what a task list needs leaves the
+    // server: the task's own text, its photo, project and room.
+    if (action === "my_photo_tasks") {
+      const email = normalizeEmail(user.email);
+      const me = (employees || []).find(
+        (employee) =>
+          normalizeEmail(employee?.user_email) === email || normalizeEmail(employee?.email) === email
+      );
+      if (!me) return Response.json({ allowed: true, tasks: [] });
+
+      const rows = await entities.RoomPhotoNoteTask.filter(
+        { assignee_id: me.id, kind: "task", done: false },
+        { limit: 60 }
+      );
+      const open = rows?.items || [];
+      const photoIds = [...new Set(open.map((row) => row.photo_id).filter(Boolean))].slice(0, 60);
+      const photos = photoIds.length
+        ? await entities.RoomOnsiteImage.filter({ id: { $in: photoIds } }, { limit: 100 })
+        : { items: [] };
+      const byId = new Map((photos?.items || []).map((photo) => [photo.id, photo]));
+
+      return Response.json({
+        allowed: true,
+        tasks: open.map((row) => {
+          const photo = byId.get(row.photo_id);
+          return {
+            id: row.id,
+            photo_id: row.photo_id || "",
+            text: row.text || "",
+            notes: row.notes || "",
+            project_id: row.project_id || photo?.project_id || "",
+            project_name: row.project_name || photo?.project_name || "",
+            room_name: row.room_name || photo?.room_name || "",
+            photo_file_name: photo?.file_name || "",
+            created_date: row.created_date || null,
+          };
+        }),
+      });
     }
 
     if (action === "add_photo_note" || action === "add_photo_task") {

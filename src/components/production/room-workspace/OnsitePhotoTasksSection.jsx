@@ -73,7 +73,7 @@ export default function OnsitePhotoTasksSection({
                 type="button"
                 onClick={() => onToggle(task)}
                 disabled={!!busy}
-                className={cn("flex-shrink-0 mt-0.5 disabled:opacity-40", task.done ? "text-emerald-600" : "text-slate-400 hover:text-amber-600")}
+                className={cn("-m-1 mt-0.5 p-1 flex-shrink-0 touch-manipulation disabled:opacity-40", task.done ? "text-emerald-600" : "text-slate-400 hover:text-amber-600")}
                 title={task.done ? "Mark as not done" : "Mark as done"}
                 aria-label={task.done ? "Mark as not done" : "Mark as done"}
               >
@@ -102,7 +102,7 @@ export default function OnsitePhotoTasksSection({
                   type="button"
                   onClick={() => setDetailsTask(task)}
                   disabled={!!busy}
-                  className="text-slate-300 hover:text-slate-700 disabled:opacity-40"
+                  className="-m-1 flex h-8 w-8 items-center justify-center rounded text-slate-300 hover:text-slate-700 disabled:opacity-40 touch-manipulation"
                   title="Assign or add notes"
                   aria-label="Assign or add notes"
                 >
@@ -113,7 +113,7 @@ export default function OnsitePhotoTasksSection({
                     type="button"
                     onClick={() => onRemove(task)}
                     disabled={!!busy}
-                    className="text-slate-300 hover:text-red-500 disabled:opacity-40"
+                    className="-m-1 flex h-8 w-8 items-center justify-center rounded text-slate-300 hover:text-red-500 disabled:opacity-40 touch-manipulation"
                     title="Remove task"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

@@ -68,7 +68,7 @@ export default function TabBar({ navGroups = {} }) {
                 }}
                 disabled={tabs.length === 1}
                 className={cn(
-                  "w-4 h-4 rounded flex items-center justify-center flex-shrink-0",
+                  "w-6 h-6 -mr-0.5 rounded flex items-center justify-center flex-shrink-0 touch-manipulation",
                   tabs.length === 1
                     ? "opacity-0 pointer-events-none"
                     : "text-slate-400 hover:text-red-600 hover:bg-slate-200"
