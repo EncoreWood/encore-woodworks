@@ -329,11 +329,11 @@ export default function RoomWorkspace({
           <Button
             type="button"
             onClick={onClose}
-            className="h-9 px-2.5 sm:px-3 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex-shrink-0"
+            className="h-8 px-2 gap-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex-shrink-0 sm:h-9 sm:px-3 sm:gap-1.5 sm:text-xs"
             title={wide ? "Exit room view" : backLabel || "Back"}
             aria-label={wide ? "Exit room view" : backLabel || "Back"}
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span className="whitespace-nowrap">{wide ? "Exit View" : backLabel || "Back"}</span>
           </Button>
           <div className="min-w-0 flex-1 basis-32">
@@ -389,7 +389,7 @@ export default function RoomWorkspace({
                 type="button"
                 onClick={() => setNarrowView("cards")}
                 aria-pressed={narrowView === "cards"}
-                className={`flex items-center gap-1 h-9 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-9 sm:px-2.5 sm:text-xs ${
                   narrowView === "cards"
                     ? "bg-slate-900 border-slate-900 text-white"
                     : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
@@ -401,7 +401,7 @@ export default function RoomWorkspace({
                 type="button"
                 onClick={() => setNarrowView("info")}
                 aria-pressed={narrowView === "info"}
-                className={`flex items-center gap-1 h-9 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-9 sm:px-2.5 sm:text-xs ${
                   narrowView === "info"
                     ? "bg-slate-900 border-slate-900 text-white"
                     : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
@@ -420,7 +420,7 @@ export default function RoomWorkspace({
               <button
                 type="button"
                 onClick={() => setPaneTab("cards")}
-                className={`flex items-center gap-1 h-11 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-11 sm:px-2.5 sm:text-xs ${
                   paneTab === "cards"
                     ? "bg-amber-600 border-amber-600 text-white"
                     : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
@@ -434,7 +434,7 @@ export default function RoomWorkspace({
               <button
                 type="button"
                 onClick={() => setPaneTab("pickup")}
-                className={`flex items-center gap-1 h-11 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-11 sm:px-2.5 sm:text-xs ${
                   paneTab === "pickup"
                     ? "bg-amber-600 border-amber-600 text-white"
                     : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"

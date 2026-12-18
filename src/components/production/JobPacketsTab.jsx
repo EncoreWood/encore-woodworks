@@ -87,6 +87,20 @@ function RoomFolder({ project, roomName, items, onAddCard, onSendToProduction, s
 export default function JobPacketsTab({ projects, items, openFolderContext, onFolderOpened, onAddCard, onSendToProduction, sharedCardProps, scrollToProjectId }) {
   const [search, setSearch] = useState("");
 
+  // Jobs stay closed until one is opened, so the tab reads as a short index of
+  // jobs and the rooms you want are one tap away.
+  const [openProjects, setOpenProjects] = useState(() => new Set());
+  const toggleProject = (id) => setOpenProjects(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+  useEffect(() => {
+    const id = scrollToProjectId || openFolderContext?.projectId;
+    if (!id) return;
+    setOpenProjects(prev => (prev.has(id) ? prev : new Set(prev).add(id)));
+  }, [scrollToProjectId, openFolderContext?.projectId]);
+
   useEffect(() => {
     if (!scrollToProjectId) return;
     const el = document.getElementById(`job-packets-project-${scrollToProjectId}`);
@@ -163,7 +177,7 @@ export default function JobPacketsTab({ projects, items, openFolderContext, onFo
           </div>
         )
       ) : (
-      <div className="space-y-8">
+      <div className="space-y-2 sm:space-y-8">
       {(() => {
         // Group order follows the project's production-board stage, then job name
         const stageRank = (p) => {
@@ -177,23 +191,34 @@ export default function JobPacketsTab({ projects, items, openFolderContext, onFo
       })().map(project => {
         const rooms = project.rooms?.map(r => r.room_name).filter(Boolean) || [];
         const projectItems = items.filter(i => i.project_id === project.id && !i.is_job_info && !i.stage);
+        const isOpen = openProjects.has(project.id);
 
         return (
           <div key={project.id} id={`job-packets-project-${project.id}`} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            {/* Project header */}
+            {/* Project header — tap to open or close the job's rooms */}
             <div
-              className="px-5 py-4 flex items-center gap-3 border-b border-slate-100"
+              className="px-3 py-2.5 sm:px-5 sm:py-4 flex items-center gap-2 sm:gap-3"
               style={project.card_color ? { borderLeftColor: project.card_color, borderLeftWidth: 4 } : {}}
             >
-              {project.card_color && (
-                <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: project.card_color }} />
-              )}
-              <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-bold text-slate-900 truncate">{project.project_name}</h2>
-                <p className="text-xs text-slate-400">
-                  {rooms.length} room{rooms.length !== 1 ? "s" : ""} · {projectItems.length} job packet{projectItems.length !== 1 ? "s" : ""}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => toggleProject(project.id)}
+                aria-expanded={isOpen}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              >
+                {project.card_color && (
+                  <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: project.card_color }} />
+                )}
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm font-bold text-slate-900 truncate sm:text-lg">{project.project_name}</h2>
+                  <p className="text-[11px] text-slate-400 sm:text-xs">
+                    {rooms.length} room{rooms.length !== 1 ? "s" : ""} · {projectItems.length} job packet{projectItems.length !== 1 ? "s" : ""}
+                  </p>
+                </div>
+                <ChevronRight
+                  className={`w-4 h-4 flex-shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                />
+              </button>
               <Link
                 to={`${createPageUrl("ProjectDetails")}?id=${project.id}`}
                 className="flex-shrink-0 text-slate-400 hover:text-amber-600 transition-colors p-1"
@@ -202,19 +227,20 @@ export default function JobPacketsTab({ projects, items, openFolderContext, onFo
                 <ExternalLink className="w-4 h-4" />
               </Link>
               <Badge
-                className="capitalize text-xs"
+                className="hidden sm:inline-flex capitalize text-xs"
                 variant="outline"
               >
                 {project.status?.replace(/_/g, " ")}
               </Badge>
             </div>
 
-            {/* Room folders grid */}
-            <div className="p-5">
+            {/* Room folders — one per row on a phone so a room name always fits */}
+            {isOpen && (
+            <div className="border-t border-slate-100 p-3 sm:p-5">
               {rooms.length === 0 ? (
                 <p className="text-sm text-slate-400">No rooms defined for this project.</p>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
                   {rooms.map(roomName => {
                     const autoOpen = !!(openFolderContext && openFolderContext.projectId === project.id && openFolderContext.roomName === roomName);
                     return (
@@ -234,6 +260,7 @@ export default function JobPacketsTab({ projects, items, openFolderContext, onFo
                 </div>
               )}
             </div>
+            )}
           </div>
         );
       })}

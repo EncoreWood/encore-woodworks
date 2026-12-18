@@ -28,6 +28,7 @@ import { BarChart3 } from "lucide-react";
 import { useProjectNotifications, countsFor } from "@/hooks/useProjectNotifications";
 import UnreadBadge from "@/components/projects/UnreadBadge";
 import ProjectStageChecklist from "@/components/projects/checklists/ProjectStageChecklist";
+import ProjectMobileCard from "@/components/projects/ProjectMobileCard";
 
 const allStatusOptions = [
   { id: "inquiry", label: "Inquiry" },
@@ -527,7 +528,11 @@ export default function Kanban() {
                                           {...provided.draggableProps}
                                           {...provided.dragHandleProps}
                                         >
-                                          <Link to={createPageUrl("ProjectDetails") + "?id=" + project.id}>
+                                          {/* Phones: one short row per job — tap opens the project */}
+                                          <div className="sm:hidden">
+                                            <ProjectMobileCard project={project} unread={unread} />
+                                          </div>
+                                          <Link className="hidden sm:block" to={createPageUrl("ProjectDetails") + "?id=" + project.id}>
                                            <Card
                                              className={`relative p-4 cursor-pointer hover:shadow-md transition-all overflow-hidden ${
                                                snapshot.isDragging ? "shadow-lg rotate-2" : ""
@@ -665,10 +670,10 @@ export default function Kanban() {
                                              </div>
                                            </Card>
                                          </Link>
-                                         <div className="mt-2">
+                                         <div className="mt-2 hidden sm:block">
                                            <ProjectStageChecklist project={project} />
                                          </div>
-                                         <div className="flex gap-1 mt-2 flex-wrap">
+                                         <div className="hidden sm:flex gap-1 mt-2 flex-wrap">
                                            <Button
                                              variant="outline"
                                              size="sm"

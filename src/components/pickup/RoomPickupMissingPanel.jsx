@@ -129,7 +129,7 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 pl-3 pr-9 py-2 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-3 pr-9 py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0">
         <div className="min-w-0">
           <p className="text-sm font-bold text-slate-900 truncate">Pickup / Missing</p>
           <p className="text-[11px] text-slate-500 truncate">
@@ -137,7 +137,10 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
           </p>
         </div>
         {activeTab === "items" && (
-          <Button className="bg-amber-600 hover:bg-amber-700 gap-1.5 h-11 px-3 text-xs" onClick={() => setShowForm(true)}>
+          <Button
+            className="bg-amber-600 hover:bg-amber-700 gap-1 h-8 px-2.5 text-[11px] sm:h-11 sm:px-3 sm:text-xs"
+            onClick={() => setShowForm(true)}
+          >
             <Plus className="w-3.5 h-3.5" /> Add Item
           </Button>
         )}
