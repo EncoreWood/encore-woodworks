@@ -1,0 +1,106 @@
+{
+  "name": "ChatReport",
+  "type": "object",
+  "properties": {
+    "room_id": {
+      "type": "string",
+      "description": "Chat room the reported message was in"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room name snapshot, so the report still reads correctly if the room is renamed"
+    },
+    "message_id": {
+      "type": "string",
+      "description": "ID of the reported ChatMessage"
+    },
+    "message_text": {
+      "type": "string",
+      "description": "Snapshot of the reported message text"
+    },
+    "message_author": {
+      "type": "string",
+      "description": "Display name of the person who wrote the reported message"
+    },
+    "message_author_email": {
+      "type": "string",
+      "description": "Email of the person who wrote the reported message, when known"
+    },
+    "reporter_name": {
+      "type": "string",
+      "description": "Display name of the person who reported the message"
+    },
+    "reporter_email": {
+      "type": "string",
+      "description": "Email of the person who reported the message"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "Harassment",
+        "Inappropriate content",
+        "Spam",
+        "Other"
+      ],
+      "enumColors": [
+        "red",
+        "orange",
+        "yellow",
+        "gray"
+      ],
+      "description": "Why the message was reported"
+    },
+    "details": {
+      "type": "string",
+      "description": "Optional note from the reporter"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "reviewed",
+        "dismissed"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "open",
+      "description": "Where the report stands. Reviewed = an admin looked at it, dismissed = no action needed."
+    }
+  },
+  "required": [
+    "room_id",
+    "message_id",
+    "reporter_email",
+    "reason"
+  ],
+  "rls": {
+    "create": {
+      "data.reporter_email": "{{user.email}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

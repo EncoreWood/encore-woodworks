@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { shopTime } from '@/lib/shopTime';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -17,6 +17,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import MessageActions from '@/components/chat/MessageActions';
+import ReportMessageDialog from '@/components/chat/ReportMessageDialog';
+import BlockUserDialog from '@/components/chat/BlockUserDialog';
+import BlockedUsersDialog from '@/components/chat/BlockedUsersDialog';
+import ChatReportsDialog from '@/components/chat/ChatReportsDialog';
+import useChatBlocks from '@/hooks/useChatBlocks';
 
 function PhotoGallery({ photos }) {
   const [lightbox, setLightbox] = useState(null);
@@ -188,7 +194,7 @@ function RoomItem({ room, selectedRoomId, unreadCounts = {}, projects = [], onSe
   );
 }
 
-function MessageBubble({ msg, currentUser, onReply, replySource, accentColor, onImageClick }) {
+function MessageBubble({ msg, currentUser, onReply, onReport, onBlock, replySource, accentColor, onImageClick }) {
   const isMe = msg.user_name === (currentUser?.full_name || currentUser?.email);
   const time = shopTime(msg.created_date);
 
@@ -232,14 +238,23 @@ function MessageBubble({ msg, currentUser, onReply, replySource, accentColor, on
         )}
       </div>
 
-      {/* Reply button (visible on hover) */}
-      <button
-        onClick={() => onReply(msg)}
-        className="self-center opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-slate-200 rounded-full"
-        title="Reply"
-      >
-        <Reply className="w-3.5 h-3.5 text-slate-500" />
-      </button>
+      {/* Reply and safety actions (visible on hover) */}
+      <div className="self-center flex items-center">
+        <button
+          onClick={() => onReply(msg)}
+          className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-slate-200 rounded-full"
+          title="Reply"
+        >
+          <Reply className="w-3.5 h-3.5 text-slate-500" />
+        </button>
+        {!isMe && (
+          <MessageActions
+            authorName={msg.user_name}
+            onReport={() => onReport(msg)}
+            onBlock={() => onBlock(msg)}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -261,6 +276,10 @@ export default function ChatBoard() {
   const [lightboxImages, setLightboxImages] = useState([]);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [unreadCounts, setUnreadCounts] = useState({});
+  const [reportTarget, setReportTarget] = useState(null);
+  const [blockTarget, setBlockTarget] = useState(null);
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [showReports, setShowReports] = useState(false);
   const [lastSeenTimestamps, setLastSeenTimestamps] = useState(() => {
     try { return JSON.parse(localStorage.getItem('chatLastSeen') || '{}'); } catch { return {}; }
   });
@@ -274,6 +293,14 @@ export default function ChatBoard() {
     };
     fetchUser();
   }, []);
+
+  const { blocks, block, unblock, isBlocked } = useChatBlocks(currentUser?.email);
+
+  const { data: openReportCount = 0 } = useQuery({
+    queryKey: ['chatReportsOpenCount'],
+    queryFn: () => base44.entities.ChatReport.count({ status: 'open' }),
+    enabled: currentUser?.role === 'admin'
+  });
 
   const { data: projects = [] } = useQuery({
     queryKey: ['projects'],
@@ -306,13 +333,13 @@ export default function ChatBoard() {
   useEffect(() => {
     const counts = {};
     chatRooms.forEach(room => {
-      const roomMessages = allMessages.filter(m => m.room_id === room.id);
+      const roomMessages = allMessages.filter(m => m.room_id === room.id && !isBlocked(m));
       const lastSeen = lastSeenTimestamps[room.id] || '1970-01-01';
       const unread = roomMessages.filter(m => m.created_date > lastSeen && m.user_name !== (currentUser?.full_name || currentUser?.email)).length;
       if (unread > 0) counts[room.id] = unread;
     });
     setUnreadCounts(counts);
-  }, [allMessages, chatRooms, lastSeenTimestamps, currentUser]);
+  }, [allMessages, chatRooms, lastSeenTimestamps, currentUser, isBlocked]);
 
   const { data: folders = [] } = useQuery({
     queryKey: ['chatFolders', selectedRoom?.id],
@@ -370,6 +397,7 @@ export default function ChatBoard() {
         room_id: selectedRoom.id,
         message: payload.message,
         user_name: currentUser?.full_name || currentUser?.email,
+        user_email: currentUser?.email,
         attachments: payload.attachments,
         reply_to_id: payload.reply_to_id || null,
       }),
@@ -447,6 +475,9 @@ export default function ChatBoard() {
   // Build reply source map from messages
   const messageMap = Object.fromEntries(messages.map(m => [m.id, m]));
 
+  // Messages from people this user blocked stay out of their own view
+  const visibleMessages = messages.filter(m => !isBlocked(m));
+
   // Collect all images in the current room for lightbox navigation
   const chatImages = messages.flatMap(m =>
     (m.attachments || []).filter(a => {
@@ -505,6 +536,19 @@ export default function ChatBoard() {
               )}
             </div>
             <div className="flex gap-1">
+              {currentUser?.role === 'admin' && openReportCount > 0 && (
+                <button onClick={() => setShowReports(true)} className="relative p-1.5 hover:bg-slate-100 rounded-lg transition-colors" title="Reported messages">
+                  <Flag className="w-4 h-4 text-red-500" />
+                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full px-1 min-w-[14px] text-center">
+                    {openReportCount}
+                  </span>
+                </button>
+              )}
+              {blocks.length > 0 && (
+                <button onClick={() => setShowBlocked(true)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors" title="Blocked people">
+                  <Ban className="w-4 h-4 text-slate-500" />
+                </button>
+              )}
               {currentUser?.role === 'admin' && (
                 <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors" title="Manage Rooms">
                   <Settings className="w-4 h-4 text-slate-500" />
@@ -596,18 +640,20 @@ export default function ChatBoard() {
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto py-4 space-y-0.5">
-              {messages.length === 0 ? (
+              {visibleMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-400">
                   <Hash className="w-12 h-12 opacity-30" />
                   <p className="text-sm">No messages yet. Start the conversation!</p>
                 </div>
               ) : (
-                messages.map(msg => (
+                visibleMessages.map(msg => (
                   <MessageBubble
                     key={msg.id}
                     msg={msg}
                     currentUser={currentUser}
                     onReply={setReplyTo}
+                    onReport={setReportTarget}
+                    onBlock={setBlockTarget}
                     replySource={msg.reply_to_id ? messageMap[msg.reply_to_id] : null}
                     accentColor={accentColor}
                     onImageClick={handleImageClick}
@@ -775,6 +821,35 @@ export default function ChatBoard() {
         <ChatImageLightbox images={lightboxImages} index={lightboxIndex} onClose={handleLightboxClose} />,
         document.body
       )}
+
+      {/* Report a message */}
+      <ReportMessageDialog
+        open={!!reportTarget}
+        onOpenChange={(open) => !open && setReportTarget(null)}
+        message={reportTarget}
+        room={selectedRoom}
+        currentUser={currentUser}
+      />
+
+      {/* Block a person */}
+      <BlockUserDialog
+        open={!!blockTarget}
+        onOpenChange={(open) => !open && setBlockTarget(null)}
+        name={blockTarget?.user_name}
+        onBlock={() => block.mutateAsync({ name: blockTarget.user_name, email: blockTarget.user_email })}
+      />
+
+      {/* Blocked people */}
+      <BlockedUsersDialog
+        open={showBlocked}
+        onOpenChange={setShowBlocked}
+        blocks={blocks}
+        onUnblock={(id) => unblock.mutate(id)}
+        unblocking={unblock.isPending}
+      />
+
+      {/* Reported messages — admins only */}
+      <ChatReportsDialog open={showReports} onOpenChange={setShowReports} />
 
       {/* Settings Dialog */}
       <Dialog open={showSettings} onOpenChange={setShowSettings}>
