@@ -51,7 +51,7 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
       role={opensPicture ? "button" : undefined}
       tabIndex={opensPicture ? 0 : undefined}
       className={cn(
-        "flex items-start gap-3 p-4 rounded-xl border transition-all bg-white shadow-sm",
+        "flex items-start gap-3 p-2.5 rounded-xl border transition-all bg-white shadow-sm sm:p-4",
         isOverdue ? "border-red-200 bg-red-50/30" : "border-slate-200",
         opensPicture && "cursor-pointer hover:border-amber-300 hover:shadow-md"
       )}

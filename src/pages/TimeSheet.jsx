@@ -687,12 +687,12 @@ export default function TimeSheet() {
 
   return (
     <div className="min-h-screen bg-slate-100 pb-10">
-      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-6">
+      <div className="max-w-2xl mx-auto px-4 pt-2 space-y-3 sm:pt-6 sm:space-y-6">
 
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Time Sheet</h1>
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Time Sheet</h1>
             {selectedEmployee && (
               <p className="text-sm text-slate-500">{selectedEmployee.full_name} · {format(today, "EEEE, MMMM d")}</p>
             )}

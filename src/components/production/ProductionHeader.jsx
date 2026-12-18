@@ -63,19 +63,22 @@ export default function ProductionHeader({
   return (
     <div className="mb-1 flex items-center justify-between gap-2">
       <div className="min-w-0">
-        <h1 className="truncate text-xl font-bold tracking-tight text-slate-900 lg:text-2xl">Shop Production</h1>
+        <h1 className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">Shop Production</h1>
         <p className="mt-0.5 hidden text-xs text-slate-500 xl:block">Track projects through production stages</p>
       </div>
 
       <div className="flex min-w-0 flex-shrink-0 items-center gap-1.5">
-        <PacingHeaderSummary
-          points={points}
-          series={series}
-          loading={loading}
-          onOpen={onOpenPacing}
-        />
+        {/* Phone keeps the row to the title and its actions; pacing lives in its own tab */}
+        <div className="hidden items-center gap-1.5 sm:flex">
+          <PacingHeaderSummary
+            points={points}
+            series={series}
+            loading={loading}
+            onOpen={onOpenPacing}
+          />
 
-        <StageStrip points={points} loading={loading} error={error} onOpen={onOpenPacing} />
+          <StageStrip points={points} loading={loading} error={error} onOpen={onOpenPacing} />
+        </div>
 
         <div className="hidden items-center gap-1.5 lg:flex">
           {actions.map((action) => renderAction(action, true))}

@@ -1,9 +1,11 @@
-import React from "react";
-import { ChevronDown, ChevronRight, Hammer, AlertTriangle } from "lucide-react";
+import React, { useState } from "react";
+import { ChevronRight, Hammer, AlertTriangle } from "lucide-react";
+import ResponsiveDetail from "@/components/ui/ResponsiveDetail";
 
 /**
- * Phone-only compact production card: shows job name, room name and card name.
- * Tapping it expands to render the full ProductionCard (passed as children).
+ * Phone-only compact production card: job name, room name and card name in one
+ * row. Tapping it opens the full ProductionCard (passed as children) in a bottom
+ * sheet, so opening a card never pushes the rest of the column down.
  */
 export default function MobileCompactCard({
   jobName,
@@ -11,18 +13,18 @@ export default function MobileCompactCard({
   cardName,
   isUrgent,
   isBeingWorked,
-  expanded,
-  onToggle,
   moveStages = [],
   onMove,
-  children
+  children,
 }) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <div>
+    <>
       <button
         type="button"
-        onClick={onToggle}
-        className="w-full text-left rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-sm active:bg-slate-50 transition-colors"
+        onClick={() => setOpen(true)}
+        className="w-full text-left rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm active:bg-slate-50 transition-colors"
       >
         <div className="flex items-center gap-1.5">
           {isBeingWorked && <Hammer className="w-3 h-3 text-blue-600 flex-shrink-0" />}
@@ -33,33 +35,36 @@ export default function MobileCompactCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-slate-800 truncate">{cardName}</span>
-          {expanded
-            ? <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
-            : <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />}
+          <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
         </div>
       </button>
-      {expanded && (
-        <div className="mt-2 space-y-2">
-          {moveStages.length > 0 && onMove && (
-            <div className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Move to</div>
-              <div className="flex flex-wrap gap-1.5">
-                {moveStages.map(stage => (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    onClick={() => onMove(stage.id)}
-                    className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-full px-2.5 py-1.5 transition-colors"
-                  >
-                    {stage.label}
-                  </button>
-                ))}
-              </div>
+
+      <ResponsiveDetail
+        open={open}
+        onOpenChange={setOpen}
+        title={cardName}
+        description={[jobName, roomName].filter(Boolean).join(" · ")}
+        className="md:max-w-2xl"
+      >
+        {moveStages.length > 0 && onMove && (
+          <div className="mb-2 rounded-lg border border-slate-200 bg-white p-2">
+            <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Move to</div>
+            <div className="flex flex-wrap gap-1.5">
+              {moveStages.map(stage => (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => { onMove(stage.id); setOpen(false); }}
+                  className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-full px-2.5 py-1.5 transition-colors"
+                >
+                  {stage.label}
+                </button>
+              ))}
             </div>
-          )}
-          {children}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+        {children}
+      </ResponsiveDetail>
+    </>
   );
 }

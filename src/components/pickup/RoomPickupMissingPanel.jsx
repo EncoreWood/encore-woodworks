@@ -129,19 +129,27 @@ export default function RoomPickupMissingPanel({ project, roomName, showPhotosTa
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 pl-3 pr-9 py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-slate-900 truncate">Pickup / Missing</p>
-          <p className="text-[11px] text-slate-500 truncate">
-            <span className="text-slate-400">{project.project_name} /</span> {roomName} · {openCount} open · {unified.length} total
+      {/* Embedded in the room workspace the room name is already in the header above,
+          so the repeated heading goes away and only the count and Add stay */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1 pr-9 flex-shrink-0">
+        {showPhotosTab ? (
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900 truncate">Pickup / Missing</p>
+            <p className="text-[11px] text-slate-500 truncate">
+              <span className="text-slate-400">{project.project_name} /</span> {roomName} · {openCount} open · {unified.length} total
+            </p>
+          </div>
+        ) : (
+          <p className="truncate text-[11px] font-medium text-slate-500">
+            {openCount} open · {unified.length} total
           </p>
-        </div>
+        )}
         {activeTab === "items" && (
           <Button
-            className="bg-amber-600 hover:bg-amber-700 gap-1 h-8 px-2.5 text-[11px] sm:h-11 sm:px-3 sm:text-xs"
+            className="bg-amber-600 hover:bg-amber-700 gap-1 h-8 flex-shrink-0 px-2.5 text-[11px] sm:h-11 sm:px-3 sm:text-xs"
             onClick={() => setShowForm(true)}
           >
-            <Plus className="w-3.5 h-3.5" /> Add Item
+            <Plus className="w-3.5 h-3.5" /> Add
           </Button>
         )}
       </div>
