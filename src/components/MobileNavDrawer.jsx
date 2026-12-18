@@ -2,7 +2,15 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Bell, ChevronLeft, UserCircle, X } from "lucide-react";
+import { Bell, Calendar, ChevronLeft, Clock, LayoutDashboard, UserCircle, X } from "lucide-react";
+
+// The pages that left the bottom bar live here, one tap from the More sheet.
+const QUICK_LINKS = [
+  { name: "Time", page: "TimeSheet", icon: Clock },
+  { name: "Calendar", page: "Calendar", icon: Calendar },
+  { name: "Dashboard", page: "Dashboard", icon: LayoutDashboard },
+];
+const QUICK_PAGES = new Set(QUICK_LINKS.map((link) => link.page));
 
 /**
  * Mobile navigation drawer. Rendered into document.body so it always sits above
@@ -31,7 +39,7 @@ export default function MobileNavDrawer({
 
   const drawer = (
     <div
-      className="sm:hidden fixed inset-0 z-[100] flex"
+      className="md:hidden fixed inset-0 z-[100] flex"
       style={{ height: "100dvh", overscrollBehavior: "contain" }}
     >
       {/* Backdrop — tap anywhere outside the panel to close */}
@@ -82,13 +90,33 @@ export default function MobileNavDrawer({
               )}
             </button>
 
-            {groups.map(({ key, name, items }) => (
+            {/* Time, Calendar and Dashboard — the tabs that moved off the bar */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {QUICK_LINKS.map((link) => (
+                <Link
+                  key={link.page}
+                  to={createPageUrl(link.page)}
+                  onClick={onClose}
+                  data-active={currentPageName === link.page}
+                  className="encore-neu-link flex flex-col items-center justify-center gap-1 px-1 py-2.5 rounded-lg text-[11px] font-semibold touch-manipulation select-none min-h-[52px]"
+                >
+                  <link.icon className="w-4 h-4 flex-shrink-0" />
+                  <span className="leading-none">{link.name}</span>
+                </Link>
+              ))}
+            </div>
+
+            {groups.map(({ key, name, items }) => {
+              // Time, Calendar and Dashboard are already in the quick row above
+              const rest = items.filter((item) => !QUICK_PAGES.has(item.page));
+              if (rest.length === 0) return null;
+              return (
               <div key={key}>
                 <p className="text-xs font-bold text-slate-600 uppercase px-2 mb-1 tracking-wider">
                   {name}
                 </p>
                 <div className="space-y-0.5">
-                  {items.map((item) => (
+                  {rest.map((item) => (
                     <Link
                       key={item.page}
                       to={createPageUrl(item.page)}
@@ -107,7 +135,8 @@ export default function MobileNavDrawer({
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </nav>
 
           <div className="p-3 border-t border-slate-400 shrink-0">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { LayoutDashboard, Home, Factory, MessageSquare, Clock, Menu, ListTodo, Calendar } from "lucide-react";
+import { Home, Factory, MessageSquare, Menu, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { base44 } from "@/api/base44Client";
@@ -9,10 +9,9 @@ import useVisualViewportBottom from "@/hooks/useVisualViewportBottom";
 
 const MORE_PAGE = "__more__";
 
+// Five iOS-style tabs. Everything else (Time, Calendar, Dashboard, …) lives in
+// the More sheet, so each tab keeps a readable label and a thumb-sized target.
 const ALL_TABS = [
-  { label: "Time", icon: Clock, page: "TimeSheet", scope: ["TimeSheet"] },
-  { label: "Calendar", icon: Calendar, page: "Calendar", scope: ["Calendar"] },
-  { label: "Dashboard", icon: LayoutDashboard, page: "Dashboard", scope: ["Dashboard"] },
   { label: "Projects", icon: Home, page: "Kanban", scope: ["Kanban", "ProjectDetails"] },
   { label: "Shop", icon: Factory, page: "ShopProduction", scope: ["ShopProduction"] },
   { label: "Tasks", icon: ListTodo, page: "MyAssignments", scope: ["MyAssignments"] },
@@ -21,10 +20,6 @@ const ALL_TABS = [
 ];
 
 const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "Calendar"]);
-
-// Salaried employees don't clock in, so they get no Time tab — the Calendar stays.
-const tabsFor = (salaried) =>
-  ALL_TABS.filter((tab) => !(salaried && tab.page === "TimeSheet"));
 
 // One place decides what "current" means, so the highlight and the tap target
 // can never disagree.
@@ -65,16 +60,15 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
     loadRoster()
       .then(({ user, emp }) => {
         if (cancelled) return;
-        const available = tabsFor(emp?.pay_type === "salary");
-        if (user?.role === "admin") { setTabs(available); return; }
+        if (user?.role === "admin") { setTabs(ALL_TABS); return; }
         if (emp) {
           const allowed = new Set(emp.allowed_pages || []);
-          setTabs(available.filter(tab =>
+          setTabs(ALL_TABS.filter(tab =>
             tab.page === MORE_PAGE ||
             tab.scope.some(p => allowed.has(p) || ALWAYS_ALLOWED.has(p))
           ));
         } else {
-          setTabs(available.filter(tab =>
+          setTabs(ALL_TABS.filter(tab =>
             tab.page === MORE_PAGE ||
             tab.scope.some(p => ALWAYS_ALLOWED.has(p))
           ));
@@ -119,7 +113,7 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
   return (
     <nav
       aria-label="Main navigation"
-      className="sm:hidden fixed left-0 right-0 z-50 flex flex-nowrap items-stretch overflow-hidden border-t border-slate-300"
+      className="md:hidden fixed left-0 right-0 z-50 flex flex-nowrap items-stretch overflow-hidden border-t border-slate-300"
       style={{
         bottom: bottomOffset,
         backgroundColor: "#9ca3af",
@@ -136,26 +130,26 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
             onClick={handleTabPress}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex-[1_1_0%] min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-0.5 py-1.5",
+              "relative flex-[1_1_0%] min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-1 px-1 py-1.5",
               "touch-manipulation select-none transition-colors active:opacity-60",
               active ? "text-amber-800" : "text-slate-700"
             )}
           >
-            <tab.icon className="w-5 h-5 flex-shrink-0" />
+            <tab.icon className="w-[22px] h-[22px] flex-shrink-0" />
             {tab.page === "MyAssignments" && pendingTaskCount > 0 && (
-              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
+              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
                 {pendingTaskCount > 9 ? "9+" : pendingTaskCount}
               </span>
             )}
             {/* Unread notifications — the same count the bell shows, reachable by thumb */}
             {tab.page === MORE_PAGE && unreadCount > 0 && (
-              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
+              <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
             <span
               className={cn(
-                "block w-full text-center text-[10px] leading-tight font-semibold truncate",
+                "block w-full text-center text-[11px] leading-none font-semibold whitespace-nowrap",
                 active ? "text-amber-800" : "text-slate-700"
               )}
             >
