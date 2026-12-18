@@ -125,7 +125,6 @@ export default function ModernCalendarView({
             onOpenEvent={onOpenEvent}
             onShowDay={(day) => setDayDialog(day)}
             onKeyNavigate={(delta) => onSelectDate(addDays(selectedDate, delta))}
-            onQuickAdd={onAddForDate}
             agenda={
               <MonthDayAgenda
                 date={selectedDate}
