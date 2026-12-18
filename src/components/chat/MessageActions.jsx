@@ -16,7 +16,7 @@ export default function MessageActions({ authorName, onReport, onBlock }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="self-center opacity-0 group-hover:opacity-100 focus:opacity-100 data-[state=open]:opacity-100 transition-opacity p-1.5 hover:bg-slate-200 rounded-full"
+          className="self-center p-1.5 hover:bg-slate-200 rounded-full"
           title="More"
         >
           <MoreHorizontal className="w-3.5 h-3.5 text-slate-500" />
