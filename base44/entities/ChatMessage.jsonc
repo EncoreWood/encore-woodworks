@@ -14,6 +14,10 @@
       "type": "string",
       "description": "User's name"
     },
+    "user_email": {
+      "type": "string",
+      "description": "Email of the person who sent this message. Used so a block hides exactly that person's messages. Older messages may not have it, in which case the display name is used."
+    },
     "reply_to_id": {
       "type": "string",
       "description": "ID of the message being replied to"
