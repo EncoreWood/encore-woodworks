@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Clock, Plus, Trash2, Play, Square, Settings, Circle,
+  Clock, Plus, Trash2, Play, Square, Settings, Circle, Coffee,
   Calendar, Pencil, Briefcase, ArrowLeftRight, Sunrise,
   UtensilsCrossed, ChevronDown, ChevronRight, PencilLine, User
 } from "lucide-react";
@@ -264,31 +264,34 @@ function DayRow({ date, entries, isToday, isAdmin, onEdit, onDelete, onDeductLun
   );
 }
 
-function ClockWidget({ isClockedIn, elapsedTime, currentProjectName, todayHours, onClockIn, onClockOut, onSwitch, loading }) {
+function ClockWidget({ isClockedIn, onBreak, elapsedTime, currentProjectName, todayHours, onClockIn, onClockOut, onSwitch, onStartBreak, onEndBreak, loading }) {
+  const working = isClockedIn || onBreak;
   return (
     <div className={cn(
       "rounded-3xl p-8 text-center transition-all shadow-xl",
-      isClockedIn
-        ? "bg-gradient-to-br from-green-600 to-emerald-700 text-white"
-        : "bg-gradient-to-br from-slate-700 to-slate-900 text-white"
+      onBreak
+        ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white"
+        : isClockedIn
+          ? "bg-gradient-to-br from-green-600 to-emerald-700 text-white"
+          : "bg-gradient-to-br from-slate-700 to-slate-900 text-white"
     )}>
       <div className="flex items-center justify-center gap-2 mb-4">
-        <span className={cn("w-3 h-3 rounded-full", isClockedIn ? "bg-green-200 animate-pulse" : "bg-slate-500")} />
+        <span className={cn("w-3 h-3 rounded-full", working ? "bg-green-200 animate-pulse" : "bg-slate-500")} />
         <span className="text-sm font-semibold uppercase tracking-widest opacity-80">
-          {isClockedIn ? "Clocked In" : "Clocked Out"}
+          {onBreak ? "On Break" : isClockedIn ? "Clocked In" : "Clocked Out"}
         </span>
       </div>
-      <div className="font-mono text-6xl font-bold tracking-tight mb-2 tabular-nums">
-        {isClockedIn ? elapsedTime : "--:--:--"}
+      <div className={cn("font-mono font-bold tracking-tight mb-2 tabular-nums", onBreak ? "text-4xl" : "text-6xl")}>
+        {isClockedIn ? elapsedTime : onBreak ? "ON BREAK" : "--:--:--"}
       </div>
-      {isClockedIn && currentProjectName && (
+      {working && currentProjectName && (
         <div className="flex items-center justify-center gap-2 mb-5 opacity-90">
           <Briefcase className="w-4 h-4" />
           <span className="text-lg font-semibold">{currentProjectName}</span>
         </div>
       )}
-      {isClockedIn && !currentProjectName && <div className="mb-5" />}
-      {!isClockedIn && <div className="mb-5" />}
+      {working && !currentProjectName && <div className="mb-5" />}
+      {!working && <div className="mb-5" />}
       {todayHours > 0 && (
         <div className="inline-flex items-center gap-1.5 bg-white/20 rounded-full px-4 py-1.5 text-sm font-semibold mb-6">
           <Clock className="w-4 h-4" />
@@ -296,7 +299,12 @@ function ClockWidget({ isClockedIn, elapsedTime, currentProjectName, todayHours,
         </div>
       )}
       {todayHours === 0 && <div className="mb-6" />}
-      {isClockedIn ? (
+      {onBreak ? (
+        <button onClick={onEndBreak} disabled={loading}
+          className="flex items-center gap-2 mx-auto bg-white text-slate-900 font-bold text-lg px-8 py-4 rounded-2xl shadow-lg transition-all active:scale-95 hover:bg-amber-50 disabled:opacity-60">
+          <Play className="w-5 h-5 text-green-600" /> End Break
+        </button>
+      ) : isClockedIn ? (
         <div className="flex gap-3 justify-center">
           <button onClick={onClockOut} disabled={loading}
             className="flex items-center gap-2 bg-red-500 hover:bg-red-600 text-white font-bold text-lg px-8 py-4 rounded-2xl shadow-lg transition-all active:scale-95 disabled:opacity-60">
@@ -311,6 +319,14 @@ function ClockWidget({ isClockedIn, elapsedTime, currentProjectName, todayHours,
         <button onClick={onClockIn} disabled={loading}
           className="flex items-center gap-3 mx-auto bg-white text-slate-900 font-bold text-xl px-12 py-5 rounded-2xl shadow-lg transition-all active:scale-95 hover:bg-green-50 disabled:opacity-60">
           <Play className="w-6 h-6 text-green-600" /> Clock In
+        </button>
+      )}
+
+      {/* Break — pauses the clock so break time is not counted as work */}
+      {isClockedIn && (
+        <button onClick={onStartBreak} disabled={loading}
+          className="flex items-center gap-2 mx-auto mt-3 bg-white/20 hover:bg-white/30 text-white font-semibold text-base px-6 py-3 rounded-2xl transition-all active:scale-95 disabled:opacity-60">
+          <Coffee className="w-5 h-5" /> Take a Break
         </button>
       )}
     </div>
@@ -329,6 +345,8 @@ export default function TimeSheet() {
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [showEndOfDay, setShowEndOfDay] = useState(false);
   const [clockLoading, setClockLoading] = useState(false);
+  const [onBreak, setOnBreak] = useState(false);
+  const [breakProject, setBreakProject] = useState(null);
 
   const [currentTab, setCurrentTab] = useState("timecard");
   const [weekOffset, setWeekOffset] = useState(0);
@@ -441,6 +459,8 @@ export default function TimeSheet() {
     const open = entries.find(e => e.date === todayStr && e.clock_in && !e.clock_out);
     if (open) {
       setOpenTimeEntryId(open.id);
+      setOnBreak(false);
+      setBreakProject(null);
       setCurrentProjectName(open.project_name || null);
       const [h, m] = open.clock_in.split(":").map(Number);
       const t = new Date(); t.setHours(h, m, 0, 0);
@@ -530,6 +550,50 @@ export default function TimeSheet() {
     setClockInTime(null);
     setOpenTimeEntryId(null);
     setCurrentProjectName(null);
+    queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
+    setClockLoading(false);
+  };
+
+  // Break: closes the current entry so break time is not paid, then clocks back in on return
+  const handleStartBreak = async () => {
+    if (!clockInTime || !openTimeEntryId) return;
+    setClockLoading(true);
+    const now = new Date();
+    const clockOutStr = format(now, "HH:mm");
+    const clockInStr = format(new Date(clockInTime), "HH:mm");
+    const hours = calculateHours(clockInStr, clockOutStr);
+    const entry = timeEntries.find(e => e.id === openTimeEntryId);
+    await base44.entities.TimeEntry.update(openTimeEntryId, {
+      clock_out: clockOutStr,
+      hours_worked: parseFloat(hours)
+    });
+    setBreakProject({ project_id: entry?.project_id || null, project_name: entry?.project_name || null });
+    setOnBreak(true);
+    setClockInTime(null);
+    setOpenTimeEntryId(null);
+    queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
+    setClockLoading(false);
+  };
+
+  const handleEndBreak = async () => {
+    if (!selectedEmployee) return;
+    setClockLoading(true);
+    const now = new Date();
+    const entry = await base44.entities.TimeEntry.create({
+      employee_id: selectedEmployee.id,
+      employee_name: selectedEmployee.full_name,
+      date: format(now, "yyyy-MM-dd"),
+      clock_in: format(now, "HH:mm"),
+      entry_type: "work",
+      project_id: breakProject?.project_id || null,
+      project_name: breakProject?.project_name || null,
+      notes: ""
+    });
+    setOpenTimeEntryId(entry.id);
+    setClockInTime(now.getTime());
+    setCurrentProjectName(breakProject?.project_name || null);
+    setOnBreak(false);
+    setBreakProject(null);
     queryClient.invalidateQueries({ queryKey: ["timeEntries"] });
     setClockLoading(false);
   };
@@ -757,12 +821,15 @@ export default function TimeSheet() {
                 )}
                 <ClockWidget
                   isClockedIn={!!clockInTime}
+                  onBreak={onBreak}
                   elapsedTime={elapsedTime}
                   currentProjectName={currentProjectName}
                   todayHours={todayCompletedHours}
                   onClockIn={() => setShowClockInModal(true)}
                   onClockOut={handleClockOut}
                   onSwitch={() => setShowSwitchModal(true)}
+                  onStartBreak={handleStartBreak}
+                  onEndBreak={handleEndBreak}
                   loading={clockLoading}
                 />
                 {isAdmin && (
