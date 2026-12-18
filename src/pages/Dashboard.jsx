@@ -184,10 +184,10 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-slate-50">
       <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 py-3 sm:px-6 sm:py-8">
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3 sm:mb-8 sm:gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Overview</h1>
             <p className="text-slate-400 text-sm">Company overview</p>
@@ -196,8 +196,8 @@ export default function Dashboard() {
             <div className="flex items-center gap-4">
               <WeatherWidget />
               <div className="text-right">
-                <p className="text-4xl font-light text-slate-500">{format(now, "EEEE")}</p>
-                <p className="text-3xl font-semibold text-slate-700">{format(now, "MMM do yyyy")}</p>
+                <p className="text-xl font-light text-slate-500 sm:text-4xl">{format(now, "EEEE")}</p>
+                <p className="text-base font-semibold text-slate-700 sm:text-3xl">{format(now, "MMM do yyyy")}</p>
                 <p className="text-xs text-slate-400 text-right">Mountain Time</p>
               </div>
             </div>

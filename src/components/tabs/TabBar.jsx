@@ -33,7 +33,7 @@ export default function TabBar({ navGroups = {} }) {
   return (
     <div
       data-app-tabbar
-      className="hidden sm:flex items-center gap-1.5 pl-2 pr-2 h-9 flex-shrink-0 border-b border-slate-400"
+      className="hidden md:flex items-center gap-1.5 pl-2 pr-2 h-9 flex-shrink-0 border-b border-slate-400"
       style={{ backgroundColor: "#c7ccd3" }}
     >
       <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar">

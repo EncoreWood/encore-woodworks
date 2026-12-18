@@ -326,10 +326,10 @@ export default function PickupList() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-slate-200">
-      <div className="px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
+      <div className="px-4 py-3 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mb-3 flex items-center justify-between flex-wrap gap-2 sm:mb-6 sm:gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Pick Up List</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight sm:text-3xl">Pick Up List</h1>
             <p className="text-slate-500 mt-1">
               Track missing items, reorders, and tasks per project
               {openCount > 0 && <span className="ml-2 text-amber-600 font-medium">• {openCount} open</span>}

@@ -93,6 +93,87 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Responsive density system — three tiers:
+   phone (<768px, plus coarse-pointer landscape phones), tablet (768-1023px),
+   desktop (>=1024px). Everything reads these tokens instead of hard-coding
+   padding, so the phone stays tight while iPad and desktop stay comfortable.
+   --------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    --page-px: 16px;
+    --page-py: 16px;
+    --card-p: 12px;
+    --ctl-h: 36px;
+    --gap: 12px;
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --page-px: 20px;
+      --page-py: 20px;
+      --card-p: 16px;
+      --ctl-h: 40px;
+      --gap: 16px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --page-px: 24px;
+      --page-py: 24px;
+      --card-p: 24px;
+      --ctl-h: 40px;
+      --gap: 20px;
+    }
+  }
+
+  /* Landscape phones are short, not wide: they stay on the phone tier */
+  @media (max-height: 500px) and (pointer: coarse) {
+    :root {
+      --page-px: 12px;
+      --page-py: 8px;
+      --card-p: 10px;
+      --ctl-h: 34px;
+      --gap: 8px;
+    }
+  }
+}
+
+@layer utilities {
+  .page-shell {
+    padding: var(--page-py) var(--page-px);
+  }
+
+  .page-title {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  @media (min-width: 768px) {
+    .page-title {
+      font-size: 1.5rem;
+      line-height: 1.2;
+    }
+  }
+
+  .section-gap > * + * {
+    margin-top: var(--gap);
+  }
+}
+
+/* The phone top bar already names the page, so a duplicate giant page heading
+   is dropped there (opt-in per page via [data-hide-heading]) */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  [data-hide-heading] h1.text-2xl,
+  [data-hide-heading] h1.text-3xl,
+  [data-hide-heading] h1.text-4xl {
+    display: none;
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

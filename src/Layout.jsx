@@ -667,6 +667,11 @@ export default function Layout({ children, currentPageName }) {
 
   const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "EmployeeGoals"]);
 
+  // The phone top bar already prints this page's name, so a duplicate giant
+  // page heading is dropped on phones for these pages only.
+  const pageHasNavTitle = ["Dashboard", "Kanban", "ShopProduction", "ChatBoard", "MyAssignments"].includes(currentPageName)
+    || Object.values(navGroups).some((group) => (group.items || []).some((item) => item.page === currentPageName));
+
   // Groups shown in the phone menu, already filtered by role and allowed pages
   const mobileNavGroups = currentUser
     ? Object.entries(navGroups)
@@ -682,7 +687,7 @@ export default function Layout({ children, currentPageName }) {
     : [];
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col" style={{ backgroundColor: "#d1d5db" }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ backgroundColor: "#d1d5db" }}>
       {/* Neumorphic soft-UI treatment for the sidebar nav (adapted from Sidebar Nav 3) */}
       <style>{`
         .encore-neu-surface{
@@ -756,7 +761,7 @@ export default function Layout({ children, currentPageName }) {
         // Reached from a task, so it reads as that task rather than a page key.
         if (displayName === "ImageTask") displayName = "Task on Picture";
         return (
-          <div data-app-topbar className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
+          <div data-app-topbar className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
             {!isRoot ? (
               <button
                 type="button"
@@ -787,13 +792,8 @@ export default function Layout({ children, currentPageName }) {
       })()}
 
       {/* Page Content */}
-      <main
-        className="flex-1 min-h-0 overflow-hidden"
-        style={{
-          paddingTop: "env(safe-area-inset-top)",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
-      >
+      {/* Safe-area insets are applied once, by the phone top bar and tab bar */}
+      <main className="flex-1 min-h-0 overflow-hidden">
         {splitActive ? (
           <SplitView
             navGroups={navGroups}
@@ -810,11 +810,16 @@ export default function Layout({ children, currentPageName }) {
           </SplitView>
         ) : (
           <div className="h-full flex flex-col">
-            <div className="sm:hidden flex-shrink-0" style={{ height: "calc(44px + env(safe-area-inset-top))" }} />
+            <div className="md:hidden flex-shrink-0" style={{ height: "calc(44px + env(safe-area-inset-top))" }} />
             {/* Open tabs stack: every tab stays mounted, only the active one is visible */}
-            <div className="flex-1 min-h-0 relative">{children}</div>
-            {/* Bottom spacer for mobile tab bar */}
-            <div className="sm:hidden h-16 flex-shrink-0" />
+            <div className="flex-1 min-h-0 relative" data-hide-heading={pageHasNavTitle ? "" : undefined}>
+              {children}
+            </div>
+            {/* Bottom spacer for the phone tab bar */}
+            <div
+              className="md:hidden flex-shrink-0"
+              style={{ height: "calc(52px + env(safe-area-inset-bottom))" }}
+            />
           </div>
         )}
       </main>

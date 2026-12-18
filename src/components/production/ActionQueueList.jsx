@@ -28,7 +28,7 @@ export default function ActionQueueList({ items, cardById, canEdit, isAdmin, upd
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+      <div className="px-3 py-2 sm:px-5 sm:py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wide">
         {queue.length} item{queue.length !== 1 ? "s" : ""} needing action · oldest first
       </div>
       <div className="divide-y divide-slate-50">

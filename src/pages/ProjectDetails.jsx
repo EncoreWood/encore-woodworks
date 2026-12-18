@@ -351,18 +351,12 @@ export default function ProjectDetails() {
   return (
     <PageSlideWrapper>
     <div className="min-h-screen bg-slate-50">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-5xl mx-auto px-4 py-3 sm:px-6 sm:py-8 lg:px-8">
         {/* Header — Client Info */}
-        <div className="mb-6">
+        <div className="mb-3 sm:mb-6">
           <Link to={createPageUrl("Kanban")} className="inline-flex items-center text-sm text-slate-500 hover:text-slate-700 mb-3">
             <ArrowLeft className="w-4 h-4 mr-1" />Back to Projects
           </Link>
-          {/* Mobile sticky back bar */}
-          <div className="sm:hidden sticky top-0 z-10 -mx-4 px-4 py-2 bg-slate-50/95 backdrop-blur border-b border-slate-200 mb-4 flex items-center gap-2">
-            <Link to={createPageUrl("Kanban")} className="flex items-center gap-1 text-amber-600 font-medium text-sm">
-              <ArrowLeft className="w-4 h-4" /> Projects
-            </Link>
-          </div>
           <Card className="p-6 bg-white border-0 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               {/* Left: Project name + client info */}
@@ -444,7 +438,7 @@ export default function ProjectDetails() {
 
         {/* Tabs */}
         {currentUser?.role === "admin" && (
-          <div className="flex gap-1 mb-6 bg-white rounded-xl shadow-sm border border-slate-100 p-1 w-fit flex-wrap">
+          <div className="no-scrollbar mb-3 flex gap-1 overflow-x-auto rounded-xl border border-slate-100 bg-white p-1 shadow-sm [&>*]:flex-shrink-0 sm:mb-6">
             {[
               { key: "project", label: "Project", count: unread.notes, channel: "note_read_at" },
               { key: "info", label: "Project Info" },

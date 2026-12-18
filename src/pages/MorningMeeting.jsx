@@ -472,9 +472,9 @@ export default function MorningMeeting() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 py-8 flex-1 w-full">
+      <div className="max-w-5xl mx-auto px-4 py-3 flex-1 w-full sm:py-8">
         {/* Header */}
-        <div className="mb-8 text-center pt-12">
+        <div className="mb-3 pt-2 text-center sm:mb-8 sm:pt-12">
           <div className="inline-flex items-center gap-3 px-6 py-3 bg-white/70 backdrop-blur rounded-full shadow-lg mb-4">
             <Coffee className="w-6 h-6 text-emerald-600" />
             <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">

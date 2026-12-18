@@ -247,11 +247,11 @@ export default function OrdersBoard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-slate-200 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-50 to-slate-200 p-2.5 sm:p-6">
       <div className="max-w-[1800px] mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-3 sm:mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">Orders Board</h1>
+            <h1 className="text-xl font-bold text-slate-900 sm:text-3xl">Orders Board</h1>
             <p className="text-slate-600 mt-1">Track project orders and materials</p>
           </div>
         </div>

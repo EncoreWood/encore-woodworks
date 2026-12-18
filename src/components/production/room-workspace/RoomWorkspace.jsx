@@ -325,7 +325,7 @@ export default function RoomWorkspace({
       <div className="relative h-full w-full flex flex-col bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
         {/* Pinned top bar — project, room and progress stay visible at every width.
             Wide screens add the Room Info toggle; narrow ones show a single back action. */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 px-2 py-1 sm:px-3 sm:py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0">
           <Button
             type="button"
             onClick={onClose}
@@ -337,9 +337,10 @@ export default function RoomWorkspace({
             <span className="whitespace-nowrap">{wide ? "Exit View" : backLabel || "Back"}</span>
           </Button>
           <div className="min-w-0 flex-1 basis-32">
-            <p className="text-sm font-bold text-slate-900 truncate leading-tight">
+            <p className="text-[13px] font-bold text-slate-900 truncate leading-tight sm:text-sm">
               <span className="text-slate-400 font-normal">{project.project_name} /</span> {activeRoom}
             </p>
+            {/* One progress line on a phone; the bar comes back from the tablet tier up */}
             <div className="flex items-center gap-1.5 min-w-0">
               <p className="text-[11px] text-slate-500 leading-tight truncate">
                 {stagedItems.length} staged{inProductionItems.length > 0 && ` · ${inProductionItems.length} in production`}
@@ -349,7 +350,7 @@ export default function RoomWorkspace({
               </span>
             </div>
             {/* Room-level production progress — average stage of this room's cards */}
-            <RoomProgressBar items={roomItems} className="mt-1 max-w-[220px]" />
+            <RoomProgressBar items={roomItems} className="mt-1 hidden max-w-[220px] sm:block" />
           </div>
           {wide && (
             <button
@@ -383,32 +384,33 @@ export default function RoomWorkspace({
         {/* Row on wide screens (side-by-side); on narrow ones a labelled switch between
             the Cards view and the Room Info view, one scrolling area at a time */}
         <div className={wide ? "flex-1 flex min-h-0" : "flex-1 flex flex-col min-h-0"}>
+          {/* One segmented row on narrow screens: cards, this room's pickup work and
+              room info, instead of two stacked tab bars */}
           {!wide && (
             <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-200 bg-white flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setNarrowView("cards")}
-                aria-pressed={narrowView === "cards"}
-                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-9 sm:px-2.5 sm:text-xs ${
-                  narrowView === "cards"
-                    ? "bg-slate-900 border-slate-900 text-white"
-                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" /> Cards ({count})
-              </button>
-              <button
-                type="button"
-                onClick={() => setNarrowView("info")}
-                aria-pressed={narrowView === "info"}
-                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold transition-colors sm:h-9 sm:px-2.5 sm:text-xs ${
-                  narrowView === "info"
-                    ? "bg-slate-900 border-slate-900 text-white"
-                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <Info className="w-3.5 h-3.5" /> Room Info
-              </button>
+              {[
+                { key: "cards", label: "Cards", Icon: LayoutGrid, count, onSelect: () => { setNarrowView("cards"); setPaneTab("cards"); }, active: narrowView === "cards" && paneTab === "cards" },
+                { key: "pickup", label: "Pickup", Icon: PackageX, count: pickupOpenCount, onSelect: () => { setNarrowView("cards"); setPaneTab("pickup"); }, active: narrowView === "cards" && paneTab === "pickup" },
+                { key: "info", label: "Room Info", Icon: Info, count: null, onSelect: () => setNarrowView("info"), active: narrowView === "info" },
+              ].map(({ key, label, Icon, count: tabCount, onSelect, active }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={onSelect}
+                  aria-pressed={active}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1 h-8 px-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                    active
+                      ? "bg-slate-900 border-slate-900 text-white"
+                      : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="truncate">{label}</span>
+                  {tabCount !== null && (
+                    <span className={`flex-shrink-0 rounded-full px-1.5 text-[10px] ${active ? "bg-white/25" : "bg-slate-100 text-slate-500"}`}>{tabCount}</span>
+                  )}
+                </button>
+              ))}
             </div>
           )}
 
@@ -416,7 +418,7 @@ export default function RoomWorkspace({
           <div className={wide || narrowView === "cards" ? "flex-1 flex flex-col min-w-0 min-h-0" : "hidden"}>
             {/* Pane tabs: Production Cards by default, or this room's Pickup / Missing
                 list, which replaces the cards and their bulk controls inline */}
-            <div className="flex flex-wrap items-center gap-1 px-2 pt-2 flex-shrink-0">
+            <div className={`flex-wrap items-center gap-1 px-2 pt-2 flex-shrink-0 ${wide ? "flex" : "hidden"}`}>
               <button
                 type="button"
                 onClick={() => setPaneTab("cards")}

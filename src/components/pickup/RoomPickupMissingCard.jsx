@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import SendPickupToProductionButton from "./SendPickupToProductionButton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
 import MissingItemCardBody from "@/components/missing/MissingItemCardBody";
 import MissingItemCardStage from "@/components/missing/MissingItemCardStage";
 import MissingItemStatusSelect from "@/components/missing/MissingItemStatusSelect";
+import ResponsiveDetail from "@/components/ui/ResponsiveDetail";
 import { cardActions } from "@/lib/pickupItemActions";
 import { totalQty } from "@/components/production/missingItemSizes";
 
@@ -20,11 +21,12 @@ const ICON_BUTTON = "h-11 w-11";
  * One entry of a room's Pickup / Missing list.
  *
  * The list itself stays short: each item is a single row with its title, where it
- * belongs, its quantity and its status, and tapping the row expands the full item
- * in place — specs, every size, note, onsite photos and its actions. Nothing is
- * hidden away permanently and nothing opens over the list: which controls appear
- * still comes from cardActions(), fed by the server's edit capability rather than
- * by device.
+ * belongs, its quantity and its status. Tapping the row opens the full item in one
+ * shared detail surface — a bottom sheet on a phone, the centred dialog on iPad and
+ * desktop — with every action pinned at the bottom of the sheet. Nothing is hidden
+ * away permanently, and the list never shifts as items are opened. Which controls
+ * appear still comes from cardActions(), fed by the server's edit capability rather
+ * than by device.
  */
 export default function RoomPickupMissingCard({
   item,
@@ -78,98 +80,99 @@ export default function RoomPickupMissingCard({
     </div>
   ) : null;
 
-  return (
-    <article
-      className={cn(
-        "rounded-lg border bg-white",
-        open ? "border-slate-300" : "border-slate-200",
-        item.resolved && "opacity-60"
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2.5 py-2 text-left active:bg-slate-50"
-        title={open ? "Hide this item's details" : "Show this item's details"}
-      >
-        <span className={`h-2 w-2 flex-shrink-0 rounded-full ${item.statusDot}`} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold leading-tight text-slate-900">
-            {item.title}
-          </p>
-          <p className="truncate text-[11px] leading-tight text-slate-500">
-            {meta || item.project_name || "No job"}
-          </p>
-        </div>
-        <span
-          className={cn(
-            "flex-shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight",
-            item.statusColor
-          )}
-        >
-          {item.statusLabel}
-        </span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 flex-shrink-0 text-slate-400 transition-transform",
-            open && "rotate-180"
-          )}
+  // The item's actions, held at the bottom of the sheet where a thumb reaches them.
+  const actionBar = (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {actions.showProductionMenu && (
+        <SendPickupToProductionButton
+          busy={busy}
+          hasCard={!!item.linked_card_id}
+          linkedStage={linkedCard?.stage || ""}
+          className={cn(ACTION_BUTTON, "text-green-700 border-green-200 hover:bg-green-50")}
+          onSend={(stage) => onSendToProduction(item, stage)}
+          onTakeOut={() => onTakeOutOfProduction?.(item)}
         />
-      </button>
-
-      {/* The item's own details, opened in the row itself so the list stays put */}
-      {open && (
-        <div className="border-t border-slate-100 px-2.5 pb-2.5 pt-2">
-          <MissingItemCardBody item={item} linkedCard={linkedCard} photos={photoStrip} />
-
-          <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
-            <MissingItemStatusSelect
-              item={item}
-              canEdit={actions.showStatusMenu}
-              busy={busy}
-              onSelect={(value) => onStatus(item, value)}
-            />
-
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {actions.showProductionMenu && (
-                <SendPickupToProductionButton
-                  busy={busy}
-                  hasCard={!!item.linked_card_id}
-                  linkedStage={linkedCard?.stage || ""}
-                  className={cn(ACTION_BUTTON, "text-green-700 border-green-200 hover:bg-green-50")}
-                  onSend={(stage) => onSendToProduction(item, stage)}
-                  onTakeOut={() => onTakeOutOfProduction?.(item)}
-                />
-              )}
-              {actions.showEditDetails && (
-                <Button
-                  variant="outline"
-                  className={cn(ACTION_BUTTON, "text-slate-700")}
-                  onClick={() => onEdit?.(item)}
-                  title="Edit this item's own details — never its card or status"
-                >
-                  <Pencil className="w-3.5 h-3.5" /> Edit
-                </Button>
-              )}
-              {actions.showDelete && (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className={cn(ICON_BUTTON, "text-red-500 hover:text-red-700")}
-                  onClick={() => onDelete(item)}
-                  title="Delete"
-                  aria-label="Delete item"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <MissingItemCardStage item={item} linkedCard={linkedCard} onViewCard={onViewCard} />
-        </div>
       )}
-    </article>
+      {actions.showEditDetails && (
+        <Button
+          variant="outline"
+          className={cn(ACTION_BUTTON, "text-slate-700")}
+          onClick={() => onEdit?.(item)}
+          title="Edit this item's own details — never its card or status"
+        >
+          <Pencil className="w-3.5 h-3.5" /> Edit
+        </Button>
+      )}
+      {actions.showDelete && (
+        <Button
+          size="icon"
+          variant="ghost"
+          className={cn(ICON_BUTTON, "text-red-500 hover:text-red-700")}
+          onClick={() => onDelete(item)}
+          title="Delete"
+          aria-label="Delete item"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <article
+        className={cn(
+          "rounded-lg border border-slate-200 bg-white",
+          item.resolved && "opacity-60"
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center gap-2 px-2.5 py-2 text-left active:bg-slate-50"
+          title="Show this item's details"
+        >
+          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${item.statusDot}`} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold leading-tight text-slate-900">
+              {item.title}
+            </p>
+            <p className="truncate text-[11px] leading-tight text-slate-500">
+              {meta || item.project_name || "No job"}
+            </p>
+          </div>
+          <span
+            className={cn(
+              "flex-shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight",
+              item.statusColor
+            )}
+          >
+            {item.statusLabel}
+          </span>
+          <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400" />
+        </button>
+      </article>
+
+      <ResponsiveDetail
+        open={open}
+        onOpenChange={setOpen}
+        title={item.title}
+        description={meta || item.project_name || "No job"}
+        actions={actionBar}
+      >
+        <MissingItemCardBody item={item} linkedCard={linkedCard} photos={photoStrip} />
+
+        <div className="mt-2.5">
+          <MissingItemStatusSelect
+            item={item}
+            canEdit={actions.showStatusMenu}
+            busy={busy}
+            onSelect={(value) => onStatus(item, value)}
+          />
+        </div>
+
+        <MissingItemCardStage item={item} linkedCard={linkedCard} onViewCard={onViewCard} />
+      </ResponsiveDetail>
+    </>
   );
 }

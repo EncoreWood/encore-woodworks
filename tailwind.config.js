@@ -3,11 +3,34 @@ module.exports = {
     darkMode: ["class"],
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
   theme: {
+  	// Phone tier is < 768px. A landscape phone is wide but short, so it stays on
+  	// the phone tier instead of jumping to the tablet layout.
+  	screens: {
+  		sm: '640px',
+  		md: {
+  			raw: '(min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine)'
+  		},
+  		lg: '1024px',
+  		xl: '1280px',
+  		'2xl': '1536px'
+  	},
   	extend: {
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
+  		},
+  		spacing: {
+  			'page-x': 'var(--page-px)',
+  			'page-y': 'var(--page-py)',
+  			'card-token': 'var(--card-p)',
+  			'gap-token': 'var(--gap)'
+  		},
+  		height: {
+  			ctl: 'var(--ctl-h)'
+  		},
+  		minHeight: {
+  			ctl: 'var(--ctl-h)'
   		},
   		colors: {
   			background: 'hsl(var(--background))',

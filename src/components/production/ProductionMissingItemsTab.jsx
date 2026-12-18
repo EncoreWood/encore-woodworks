@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, CheckCircle2, ChevronsUpDown } from "lucide-react";
+import { Search, CheckCircle2, ChevronsUpDown, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import MissingItemsGroupedList from "./MissingItemsGroupedList";
 import MissingItemStatusLegend from "./MissingItemStatusLegend";
@@ -18,6 +18,9 @@ import { buildAllItems, dedupeByExplicitLink, linkMissingCards } from "@/lib/pic
 import usePickupMissingStatus from "@/components/missing/usePickupMissingStatus";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
 import { format } from "date-fns";
+import useIsPhone from "@/hooks/useIsPhone";
+import ResponsiveDetail from "@/components/ui/ResponsiveDetail";
+import { cn } from "@/lib/utils";
 
 export default function ProductionMissingItemsTab({ currentUser }) {
   const queryClient = useQueryClient();
@@ -30,7 +33,9 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   const [expandedRooms, setExpandedRooms] = useState(() => new Set());
   const [viewCardId, setViewCardId] = useState(null);
   const [showCompleted, setShowCompleted] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState("byProject");
+  const isPhone = useIsPhone();
   const [editingItem, setEditingItem] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -357,6 +362,15 @@ export default function ProductionMissingItemsTab({ currentUser }) {
     return [...missingPills, ...pickupPills];
   }, [allItems]);
 
+  // Phone chip row: statuses actually in use come first, empty ones sit dimmed at the end.
+  const orderedPills = useMemo(
+    () => [...statusCounts.filter(p => p.count > 0), ...statusCounts.filter(p => p.count === 0)],
+    [statusCounts]
+  );
+
+  const activeFilterCount =
+    (filterStatus !== "all" ? 1 : 0) + (filterProject !== "all" ? 1 : 0);
+
   // Active vs total counts per job for accordion headers (always both, regardless of toggle)
   const countsByJob = useMemo(() => {
     const m = new Map();
@@ -371,7 +385,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
   }, [visible]);
 
   return (
-    <div className="space-y-4">
+    <div className={isPhone ? "space-y-2" : "space-y-4"}>
       {/* View mode + completed visibility toggles */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1 bg-white border border-slate-200 rounded-lg p-1">
@@ -387,49 +401,104 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         </button>
       </div>
 
-      {/* Summary pills — click to filter by status, click again to clear (counts include completed) */}
-      <div className="flex gap-2 flex-wrap">
-        {statusCounts.map(({ value, label, count, color }) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setFilterStatus(filterStatus === value ? "all" : value)}
-            title={filterStatus === value ? "Click to clear filter" : `Show only ${label}`}
-            className={`border border-black/5 rounded-lg px-3 py-2 flex items-center gap-2 transition-all ${color} ${filterStatus === value ? "ring-2 ring-slate-600 ring-offset-1" : "hover:shadow-sm"}`}
-          >
-            <span className="text-sm font-bold">{count}</span>
-            <span className="text-xs">{label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-        <div className="relative flex-1 min-w-44">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search part, wood, finish, cabinet…" className="pl-9 h-9" />
+      {/* Summary pills — click to filter by status, click again to clear (counts include completed).
+          On a phone this is one ~32px scrollable chip row, in-use statuses first. */}
+      {isPhone ? (
+        <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">
+          {orderedPills.map(({ value, label, count, color }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilterStatus(filterStatus === value ? "all" : value)}
+              title={filterStatus === value ? "Click to clear filter" : `Show only ${label}`}
+              className={cn(
+                "flex h-8 flex-shrink-0 items-center gap-1.5 rounded-full border border-black/5 px-2.5 text-xs transition-all",
+                color,
+                count === 0 && "opacity-45",
+                filterStatus === value && "ring-2 ring-slate-600 ring-offset-1"
+              )}
+            >
+              <span className="font-bold">{count}</span>
+              <span className="whitespace-nowrap">{label}</span>
+            </button>
+          ))}
         </div>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            {statusCounts.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>{label}</SelectItem>
-            ))}
-            <SelectItem value="Resolved">Completed (legacy)</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={filterProject} onValueChange={setFilterProject}>
-          <SelectTrigger className="w-44 h-9"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Projects</SelectItem>
-            {projects.map(p => <SelectItem key={p.id} value={p.id}>{p.project_name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
+      ) : (
+        <div className="flex gap-2 flex-wrap">
+          {statusCounts.map(({ value, label, count, color }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilterStatus(filterStatus === value ? "all" : value)}
+              title={filterStatus === value ? "Click to clear filter" : `Show only ${label}`}
+              className={`border border-black/5 rounded-lg px-3 py-2 flex items-center gap-2 transition-all ${color} ${filterStatus === value ? "ring-2 ring-slate-600 ring-offset-1" : "hover:shadow-sm"}`}
+            >
+              <span className="text-sm font-bold">{count}</span>
+              <span className="text-xs">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* The status sequence, once for the whole list */}
-      <MissingItemStatusLegend />
+      {/* Filters — a phone gets one slim search row and a Filter button that opens
+          the two dropdowns in a sheet; wider screens keep the inline row. */}
+      {isPhone ? (
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search part, wood, finish…"
+              className="pl-9 h-9"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className="flex h-9 flex-shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 active:bg-slate-50"
+            aria-label="Filter missing items"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Filter
+            {activeFilterCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[10px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
+          <div className="relative flex-1 min-w-44">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search part, wood, finish, cabinet…" className="pl-9 h-9" />
+          </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              {statusCounts.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+              <SelectItem value="Resolved">Completed (legacy)</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterProject} onValueChange={setFilterProject}>
+            <SelectTrigger className="w-44 h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Projects</SelectItem>
+              {projects.map(p => <SelectItem key={p.id} value={p.id}>{p.project_name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* The status sequence, once for the whole list — skipped on a phone to keep
+          the list itself above the fold */}
+      <div className="hidden sm:block">
+        <MissingItemStatusLegend />
+      </div>
 
       {/* List: Action Queue (flat, cross-project) or By Project accordion */}
       {viewMode === "queue" ? (
@@ -454,7 +523,7 @@ export default function ProductionMissingItemsTab({ currentUser }) {
         </div>
       ) : (
         <>
-          <div className="flex justify-end gap-2">
+          <div className="hidden justify-end gap-2 sm:flex">
             <button onClick={expandAll} className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">Expand All</button>
             <button onClick={collapseAll} className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-1">
               <ChevronsUpDown className="w-3 h-3" /> Collapse All
@@ -482,6 +551,58 @@ export default function ProductionMissingItemsTab({ currentUser }) {
           />
         </>
       )}
+
+      {/* Phone filter sheet — status and project, with the current count on the button */}
+      <ResponsiveDetail
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        title="Filters"
+        description="Narrow the list by status and project"
+        actions={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => { setFilterStatus("all"); setFilterProject("all"); }}
+              className="h-10 flex-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+            >
+              Clear filters
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white"
+            >
+              Done
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Status</p>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="h-10 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                {statusCounts.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+                <SelectItem value="Resolved">Completed (legacy)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Project</p>
+            <Select value={filterProject} onValueChange={setFilterProject}>
+              <SelectTrigger className="h-10 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Projects</SelectItem>
+                {projects.map(p => <SelectItem key={p.id} value={p.id}>{p.project_name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </ResponsiveDetail>
 
       <MissingItemEditDialog
         item={editingItem?._source === "missing" ? editingItem.source_record : null}
