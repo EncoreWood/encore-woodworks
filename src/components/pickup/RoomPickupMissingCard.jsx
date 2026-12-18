@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 import SendPickupToProductionButton from "./SendPickupToProductionButton";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import OnsitePhoto from "@/components/production/room-workspace/OnsitePhoto";
 import MissingItemCardBody from "@/components/missing/MissingItemCardBody";
@@ -21,11 +20,11 @@ const ICON_BUTTON = "h-11 w-11";
  * One entry of a room's Pickup / Missing list.
  *
  * The list itself stays short: each item is a single row with its title, where it
- * belongs, its quantity and its status, and tapping the row opens the full item —
- * specs, every size, note, onsite photos and its actions — in one dialog. Nothing
- * is hidden away permanently: every control the card used to show sits in the
- * dialog, and which of them appear still comes from cardActions(), fed by the
- * server's edit capability rather than by device.
+ * belongs, its quantity and its status, and tapping the row expands the full item
+ * in place — specs, every size, note, onsite photos and its actions. Nothing is
+ * hidden away permanently and nothing opens over the list: which controls appear
+ * still comes from cardActions(), fed by the server's edit capability rather than
+ * by device.
  */
 export default function RoomPickupMissingCard({
   item,
@@ -63,7 +62,7 @@ export default function RoomPickupMissingCard({
         <button
           key={photo.id}
           type="button"
-          onClick={() => { setOpen(false); onOpenPhoto(photo); }}
+          onClick={() => onOpenPhoto(photo)}
           className="flex-shrink-0"
           title="Open onsite photo"
         >
@@ -80,46 +79,48 @@ export default function RoomPickupMissingCard({
   ) : null;
 
   return (
-    <>
-      <article
-        className={cn(
-          "rounded-lg border border-slate-200 bg-white",
-          item.resolved && "opacity-60"
-        )}
+    <article
+      className={cn(
+        "rounded-lg border bg-white",
+        open ? "border-slate-300" : "border-slate-200",
+        item.resolved && "opacity-60"
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-2.5 py-2 text-left active:bg-slate-50"
+        title={open ? "Hide this item's details" : "Show this item's details"}
       >
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="flex w-full items-center gap-2 px-2.5 py-2 text-left active:bg-slate-50"
-          title="Open this item"
+        <span className={`h-2 w-2 flex-shrink-0 rounded-full ${item.statusDot}`} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-semibold leading-tight text-slate-900">
+            {item.title}
+          </p>
+          <p className="truncate text-[11px] leading-tight text-slate-500">
+            {meta || item.project_name || "No job"}
+          </p>
+        </div>
+        <span
+          className={cn(
+            "flex-shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight",
+            item.statusColor
+          )}
         >
-          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${item.statusDot}`} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold leading-tight text-slate-900">
-              {item.title}
-            </p>
-            <p className="truncate text-[11px] leading-tight text-slate-500">
-              {meta || item.project_name || "No job"}
-            </p>
-          </div>
-          <span
-            className={cn(
-              "flex-shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight",
-              item.statusColor
-            )}
-          >
-            {item.statusLabel}
-          </span>
-          <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400" />
-        </button>
-      </article>
+          {item.statusLabel}
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 flex-shrink-0 text-slate-400 transition-transform",
+            open && "rotate-180"
+          )}
+        />
+      </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="pr-6 text-sm leading-snug break-words">{item.title}</DialogTitle>
-          </DialogHeader>
-
+      {/* The item's own details, opened in the row itself so the list stays put */}
+      {open && (
+        <div className="border-t border-slate-100 px-2.5 pb-2.5 pt-2">
           <MissingItemCardBody item={item} linkedCard={linkedCard} photos={photoStrip} />
 
           <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
@@ -145,7 +146,7 @@ export default function RoomPickupMissingCard({
                 <Button
                   variant="outline"
                   className={cn(ACTION_BUTTON, "text-slate-700")}
-                  onClick={() => { setOpen(false); onEdit?.(item); }}
+                  onClick={() => onEdit?.(item)}
                   title="Edit this item's own details — never its card or status"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Edit
@@ -156,7 +157,7 @@ export default function RoomPickupMissingCard({
                   size="icon"
                   variant="ghost"
                   className={cn(ICON_BUTTON, "text-red-500 hover:text-red-700")}
-                  onClick={() => { setOpen(false); onDelete(item); }}
+                  onClick={() => onDelete(item)}
                   title="Delete"
                   aria-label="Delete item"
                 >
@@ -166,13 +167,9 @@ export default function RoomPickupMissingCard({
             </div>
           </div>
 
-          <MissingItemCardStage
-            item={item}
-            linkedCard={linkedCard}
-            onViewCard={(id) => { setOpen(false); onViewCard?.(id); }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+          <MissingItemCardStage item={item} linkedCard={linkedCard} onViewCard={onViewCard} />
+        </div>
+      )}
+    </article>
   );
 }

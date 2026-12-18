@@ -577,7 +577,7 @@ export default function RoomWorkspace({
               own scroll region when narrower (iPad portrait). Tapping or scrolling the
               cards never hides it; the top-bar Room Info button collapses it. */}
           {wide && infoOpen && (
-            <aside className="flex-shrink-0 flex flex-col w-[42%] xl:w-[44%] max-w-[520px] min-w-0 border-l border-slate-200 bg-white min-h-0 overflow-hidden">
+            <aside className="flex-shrink-0 flex flex-col w-[46%] xl:w-[54%] max-w-[780px] min-w-0 border-l border-slate-200 bg-white min-h-0 overflow-hidden">
               {paneContent}
             </aside>
           )}
