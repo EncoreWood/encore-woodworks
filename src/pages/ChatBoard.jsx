@@ -194,12 +194,15 @@ function RoomItem({ room, selectedRoomId, unreadCounts = {}, projects = [], onSe
   );
 }
 
-function MessageBubble({ msg, currentUser, onReply, onReport, onBlock, replySource, accentColor, onImageClick }) {
+function MessageBubble({ msg, currentUser, onReply, onReport, onBlock, replySource, accentColor, onImageClick, actionsOpen, onToggleActions }) {
   const isMe = msg.user_name === (currentUser?.full_name || currentUser?.email);
   const time = shopTime(msg.created_date);
 
   return (
-    <div className={`group flex gap-3 px-4 py-1.5 hover:bg-black/[0.03] rounded-lg transition-colors ${isMe ? 'flex-row-reverse' : ''}`}>
+    <div
+      onClick={() => onToggleActions(msg.id)}
+      className={`flex gap-3 px-4 py-1.5 hover:bg-black/[0.03] rounded-lg transition-colors cursor-pointer ${isMe ? 'flex-row-reverse' : ''}`}
+    >
       <Avatar name={msg.user_name} color={isMe ? accentColor : undefined} size="sm" />
       <div className={`flex flex-col max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
         <div className={`flex items-baseline gap-2 mb-1 ${isMe ? 'flex-row-reverse' : ''}`}>
@@ -238,23 +241,25 @@ function MessageBubble({ msg, currentUser, onReply, onReport, onBlock, replySour
         )}
       </div>
 
-      {/* Reply and safety actions (visible on hover) */}
-      <div className="self-center flex items-center">
-        <button
-          onClick={() => onReply(msg)}
-          className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-slate-200 rounded-full"
-          title="Reply"
-        >
-          <Reply className="w-3.5 h-3.5 text-slate-500" />
-        </button>
-        {!isMe && (
-          <MessageActions
-            authorName={msg.user_name}
-            onReport={() => onReport(msg)}
-            onBlock={() => onBlock(msg)}
-          />
-        )}
-      </div>
+      {/* Reply and safety actions — shown after tapping this message, hidden on the next tap */}
+      {actionsOpen && (
+        <div className="self-center flex items-center" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => onReply(msg)}
+            className="p-1.5 hover:bg-slate-200 rounded-full"
+            title="Reply"
+          >
+            <Reply className="w-3.5 h-3.5 text-slate-500" />
+          </button>
+          {!isMe && (
+            <MessageActions
+              authorName={msg.user_name}
+              onReport={() => onReport(msg)}
+              onBlock={() => onBlock(msg)}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -273,6 +278,8 @@ export default function ChatBoard() {
   const [showPhotosDialog, setShowPhotosDialog] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
+  // Only one message's actions are open at a time; tapping a message toggles its own
+  const [openActionsId, setOpenActionsId] = useState(null);
   const [lightboxImages, setLightboxImages] = useState([]);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [unreadCounts, setUnreadCounts] = useState({});
@@ -657,6 +664,8 @@ export default function ChatBoard() {
                     replySource={msg.reply_to_id ? messageMap[msg.reply_to_id] : null}
                     accentColor={accentColor}
                     onImageClick={handleImageClick}
+                    actionsOpen={openActionsId === msg.id}
+                    onToggleActions={(id) => setOpenActionsId(prev => (prev === id ? null : id))}
                   />
                 ))
               )}
