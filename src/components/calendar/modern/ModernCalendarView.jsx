@@ -104,6 +104,14 @@ export default function ModernCalendarView({
     onOpenDay(day);
   };
 
+  // Clicking a day, a day header or an empty time slot only selects that day.
+  // Nothing opens over the calendar: the selected day's schedule is shown in
+  // place, and adding is a deliberate click on an Add button.
+  const selectSlot = (payload) => {
+    const day = days.find((entry) => toDateKey(entry) === payload?.date);
+    if (day) onSelectDate(day);
+  };
+
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden bg-white">
       {sidebarOpen && !isNarrow && (
@@ -155,7 +163,7 @@ export default function ModernCalendarView({
             now={now}
             readOnly
             onOpenEvent={onOpenEvent}
-            onEmptySlot={onAddForDate}
+            onEmptySlot={selectSlot}
             onShowDay={(day) => setDayDialog(day)}
           />
         )}
