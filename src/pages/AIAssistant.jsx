@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Bot, Menu, Plus, ShieldCheck, KeyRound, Loader2 } from "lucide-react";
+import { Bot, Menu, Plus, ShieldCheck, KeyRound, Loader2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import useSpeech from "@/hooks/useSpeech";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import AssistantConversationList from "@/components/assistant/AssistantConversationList";
 import AssistantMessageBubble from "@/components/assistant/AssistantMessageBubble";
@@ -24,7 +26,20 @@ export default function AIAssistant() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [chatsOpen, setChatsOpen] = useState(false);
+  // Read-aloud is off by default so nothing speaks unexpectedly.
+  const [autoRead, setAutoRead] = useState(false);
+  const {
+    supported: speechSupported,
+    speakingId,
+    speak,
+    stop: stopSpeech,
+    toggle: toggleSpeech,
+  } = useSpeech();
+  const spokenKeyRef = useRef(null);
+  const spokenConversationRef = useRef(null);
   const scrollRef = useRef(null);
+
+  const messageKey = (message, idx) => message.id || `msg-${idx}`;
 
   const loadConversations = async (agent) => {
     const list = await base44.agents.listConversations({ agent_name: agent });
@@ -109,6 +124,28 @@ export default function AIAssistant() {
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages]);
 
+  // Auto-read: speak a reply once it has stopped streaming.
+  useEffect(() => {
+    // Opening another conversation shouldn't read its old reply aloud.
+    if (spokenConversationRef.current !== activeId) {
+      spokenConversationRef.current = activeId;
+      return;
+    }
+    if (!autoRead || !speechSupported) return;
+    let latest = null;
+    messages.forEach((message, idx) => {
+      if (message.role === "assistant" && message.content) latest = { message, idx };
+    });
+    if (!latest) return;
+    const key = latest.message.id || `msg-${latest.idx}`;
+    if (key === spokenKeyRef.current) return;
+    const timer = setTimeout(() => {
+      spokenKeyRef.current = key;
+      speak(latest.message.content, key);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [messages, autoRead, speechSupported, speak, activeId]);
+
   const startNewChat = () => {
     setActiveId(null);
     setMessages([]);
@@ -192,6 +229,44 @@ export default function AIAssistant() {
               Projects, production, schedules, bids and inventory
             </p>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (autoRead) {
+                stopSpeech();
+                setAutoRead(false);
+                return;
+              }
+              // Only replies that arrive from now on are read aloud.
+              let latestKey = null;
+              messages.forEach((message, idx) => {
+                if (message.role === "assistant" && message.content) {
+                  latestKey = messageKey(message, idx);
+                }
+              });
+              spokenKeyRef.current = latestKey;
+              setAutoRead(true);
+            }}
+            disabled={!speechSupported}
+            aria-pressed={autoRead}
+            title={
+              speechSupported
+                ? autoRead
+                  ? "Turn auto-read off"
+                  : "Read new replies aloud"
+                : "Read-aloud isn't supported in this browser"
+            }
+            className={cn(
+              "h-8 flex-shrink-0 gap-1.5 px-2 text-[11px] font-semibold",
+              autoRead
+                ? "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                : "text-slate-600"
+            )}
+          >
+            {autoRead ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">Auto-read</span>
+          </Button>
           {isOwner && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
               <KeyRound className="h-3 w-3" />
@@ -233,7 +308,13 @@ export default function AIAssistant() {
               </div>
             ) : (
               messages.map((message, idx) => (
-                <AssistantMessageBubble key={idx} message={message} />
+                <AssistantMessageBubble
+                  key={idx}
+                  message={message}
+                  canSpeak={speechSupported}
+                  speaking={speakingId === messageKey(message, idx)}
+                  onToggleSpeak={() => toggleSpeech(message.content, messageKey(message, idx))}
+                />
               ))
             )}
 

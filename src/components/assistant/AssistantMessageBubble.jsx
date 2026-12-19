@@ -1,5 +1,5 @@
 import ReactMarkdown from "react-markdown";
-import { Bot, Wrench, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Bot, Wrench, Loader2, CheckCircle2, AlertTriangle, Volume2, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const isFailed = (toolCall) => {
@@ -36,7 +36,12 @@ function ToolChip({ toolCall }) {
   );
 }
 
-export default function AssistantMessageBubble({ message }) {
+export default function AssistantMessageBubble({
+  message,
+  canSpeak = false,
+  speaking = false,
+  onToggleSpeak,
+}) {
   const isUser = message.role === "user";
 
   if (isUser) {
@@ -71,6 +76,22 @@ export default function AssistantMessageBubble({ message }) {
               <ToolChip key={idx} toolCall={toolCall} />
             ))}
           </div>
+        )}
+        {canSpeak && message.content && (
+          <button
+            type="button"
+            onClick={() => onToggleSpeak?.()}
+            aria-label={speaking ? "Stop reading this reply" : "Read this reply aloud"}
+            className={cn(
+              "mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium transition-colors",
+              speaking
+                ? "border-amber-300 bg-amber-50 text-amber-700"
+                : "border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:text-amber-700"
+            )}
+          >
+            {speaking ? <Square className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+            <span>{speaking ? "Stop" : "Listen"}</span>
+          </button>
         )}
       </div>
     </div>
