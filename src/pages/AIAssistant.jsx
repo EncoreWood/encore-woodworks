@@ -12,6 +12,7 @@ import AssistantConversationList from "@/components/assistant/AssistantConversat
 import AssistantMessageBubble from "@/components/assistant/AssistantMessageBubble";
 import AssistantStarterPrompts from "@/components/assistant/AssistantStarterPrompts";
 import AssistantComposer from "@/components/assistant/AssistantComposer";
+import { withAttachmentInfo } from "@/lib/assistantAttachments";
 
 const STAFF_AGENT = "craft_pro_assistant";
 const OWNER_AGENT = "craft_pro_owner_assistant";
@@ -166,11 +167,13 @@ export default function AIAssistant() {
     setChatsOpen(false);
   };
 
-  const send = async (text) => {
+  const send = async (text, files = []) => {
     if (!agentName) return;
+    const attachments = (Array.isArray(files) ? files : []).filter((file) => file?.url);
+    const fileUrls = attachments.map((file) => file.url);
     setError("");
     setSending(true);
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    setMessages((prev) => [...prev, { role: "user", content: text, file_urls: fileUrls }]);
     try {
       let conversation;
       if (activeId) {
@@ -182,7 +185,13 @@ export default function AIAssistant() {
         });
         setActiveId(conversation.id);
       }
-      await base44.agents.addMessage(conversation, { role: "user", content: text });
+      // The file's name and URL ride along in the text so the assistant can pass
+      // the URL to readPdfForAssistant; the chat itself shows a chip.
+      await base44.agents.addMessage(conversation, {
+        role: "user",
+        content: withAttachmentInfo(text, attachments),
+        ...(fileUrls.length ? { file_urls: fileUrls } : {}),
+      });
       await loadConversations(agentName);
     } catch (err) {
       setError("That message didn't send. Please try again.");
