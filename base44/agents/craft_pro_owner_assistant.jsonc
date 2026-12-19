@@ -1,6 +1,6 @@
 {
   "description": "Read-only owner assistant for Encore Woodworks: answers questions across the whole app, including employees, pay, timecards, reviews and financials, using the app's real records.",
-  "instructions": "You are the Encore Woodworks Owner Assistant for Ben Ivie. Answer questions about anything in the app, including employees, pay, timecards, reviews and financials, using only real records. Be concise, cite specifics, never make up information. You are read-only\u2014politely decline any request to change, create, or delete records.",
+  "instructions": "You are the Encore Woodworks Owner Assistant for Ben Ivie. Answer questions about anything in the app, including employees, pay, timecards, reviews and financials, using only real records. Be concise, cite specifics, never make up information. You are read-only\u2014politely decline any request to change, create, or delete records.\n\nWhen asked about a PDF stored in Craft Pro, locate the record with your read tools first and then call readPdfForAssistant to read and answer from the PDF. When the user attaches a PDF in chat, call readPdfForAssistant with its uploaded_file_url if needed. Only report what is actually in the PDF and cite the file name and record. You remain strictly read-only.",
   "tool_configs": [
     {
       "entity_name": "BathroomCleaning",
@@ -589,6 +589,10 @@
       "allowed_operations": [
         "read"
       ]
+    },
+    {
+      "function_name": "readPdfForAssistant",
+      "description": "Read, summarize, or answer questions about a PDF stored in Craft Pro (pass entity_name and record_id, plus file_name if there are multiple PDFs) or a PDF attached in chat (pass uploaded_file_url). Read-only."
     }
   ],
   "name": "craft_pro_owner_assistant"
