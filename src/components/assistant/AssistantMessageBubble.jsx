@@ -1,6 +1,8 @@
 import ReactMarkdown from "react-markdown";
-import { Bot, Wrench, Loader2, CheckCircle2, AlertTriangle, Volume2, Square } from "lucide-react";
+import { Bot, Wrench, Loader2, CheckCircle2, AlertTriangle, Volume2, Square, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFilePreview } from "@/components/files/FilePreviewProvider";
+import { messageFiles } from "@/lib/assistantAttachments";
 
 const isFailed = (toolCall) => {
   const status = toolCall?.status || "";
@@ -43,12 +45,29 @@ export default function AssistantMessageBubble({
   onToggleSpeak,
 }) {
   const isUser = message.role === "user";
+  const { openFilePreview } = useFilePreview();
 
   if (isUser) {
+    const { text, files } = messageFiles(message);
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-3.5 py-2.5 text-sm text-white shadow-sm">
-          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+          {text && <p className="whitespace-pre-wrap break-words">{text}</p>}
+          {files.length > 0 && (
+            <div className={cn("flex flex-wrap gap-1.5", text && "mt-2")}>
+              {files.map((file) => (
+                <button
+                  key={file.url}
+                  type="button"
+                  onClick={() => openFilePreview(file)}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-white/25"
+                >
+                  <Paperclip className="h-3 w-3 flex-shrink-0" />
+                  <span className="max-w-[160px] truncate">{file.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );
