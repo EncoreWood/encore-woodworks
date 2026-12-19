@@ -14,6 +14,14 @@
     "client_project_id": {
       "type": "string",
       "description": "For role=client: the linked project ID"
+    },
+    "ai_assistant_avatar": {
+      "type": "string",
+      "description": "This user's chosen assistant character: a preset icon URL, an uploaded image URL, or a generated character URL. Empty means the default Wood Block Buddy."
+    },
+    "ai_assistant_name": {
+      "type": "string",
+      "description": "This user's own name for their assistant. Empty means 'Craft Pro Assistant'."
     }
   },
   "required": [

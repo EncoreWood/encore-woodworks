@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { LayoutDashboard, Hammer, Kanban as KanbanIcon, Calendar, Factory, Coffee, Users, MessageSquare, ChevronDown, ChevronLeft, Settings, Trash2, ArrowUp, ArrowDown, Play, Square,   Package, Clipboard, ShoppingCart, FileText, Wrench, Truck, Home, Building2, PieChart, BarChart3, FileText as FileTextIcon, Archive, StickyNote, UserCircle, Menu, X as XIcon, ArrowLeftRight, ArchiveX, ShoppingCart as ShoppingCartIcon, ListTodo, GraduationCap, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, Workflow, Pin, PinOff, TrendingUp, Target } from "lucide-react";
+import { LayoutDashboard, Hammer, Kanban as KanbanIcon, Calendar, Factory, Coffee, Users, MessageSquare, ChevronDown, ChevronLeft, Settings, Trash2, ArrowUp, ArrowDown, Play, Square,   Package, Clipboard, ShoppingCart, FileText, Wrench, Truck, Home, Building2, PieChart, BarChart3, FileText as FileTextIcon, Archive, StickyNote, UserCircle, Menu, X as XIcon, ArrowLeftRight, ArchiveX, ShoppingCart as ShoppingCartIcon, ListTodo, GraduationCap, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, Workflow, Pin, PinOff, TrendingUp, Target, Bot } from "lucide-react";
 import MobileTabBar from "@/components/MobileTabBar";
 import MobileNavDrawer from "@/components/MobileNavDrawer";
 import TopPageTabs from "@/components/TopPageTabs";
@@ -152,6 +152,7 @@ export default function Layout({ children, currentPageName }) {
         { name: "Goals", icon: Target, iconName: "Target", page: "EmployeeGoals" },
         { name: "Time Sheet", icon: Coffee, iconName: "Coffee", page: "TimeSheet" },
         { name: "Chat", icon: MessageSquare, iconName: "MessageSquare", page: "ChatBoard" },
+        { name: "AI Assistant", icon: Bot, iconName: "Bot", page: "AIAssistant" },
         { name: "Forms", icon: FileText, iconName: "FileText", page: "Forms" },
           { name: "Struggles & Solutions", icon: FileText, iconName: "FileText", page: "StrugglesSolutions" },
           { name: "Tasks", icon: ListTodo, iconName: "ListTodo", page: "MyAssignments" },
@@ -186,7 +187,7 @@ export default function Layout({ children, currentPageName }) {
   const iconMap = {
     KanbanIcon, LayoutDashboard, Calendar, Factory, Coffee, Users, MessageSquare,
     Package, Clipboard, ShoppingCart, FileText: FileTextIcon, Wrench, Truck, Home, Building2, 
-    PieChart, BarChart3, Hammer, Archive, StickyNote, ArchiveX, ShoppingCart: ShoppingCartIcon, ListTodo, GraduationCap, Workflow, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, TrendingUp, Target
+    PieChart, BarChart3, Hammer, Archive, StickyNote, ArchiveX, ShoppingCart: ShoppingCartIcon, ListTodo, GraduationCap, Workflow, Scissors, Frame, SprayCan, HardHat, Sparkles, BookOpen, TrendingUp, Target, Bot
   };
 
   const loadNavGroups = () => {
@@ -665,7 +666,7 @@ export default function Layout({ children, currentPageName }) {
     _layoutCache.currentProjectName = null;
   };
 
-  const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "EmployeeGoals"]);
+  const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "EmployeeGoals", "AIAssistant"]);
 
   // The phone top bar already prints this page's name, so a duplicate giant
   // page heading is dropped on phones for these pages only.
