@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Bot, Menu, Plus, ShieldCheck, KeyRound, Loader2, Volume2, VolumeX } from "lucide-react";
+import { Bot, Menu, Plus, ShieldCheck, KeyRound, Loader2, Volume2, VolumeX, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import useSpeech from "@/hooks/useSpeech";
+import useAssistantAvatar from "@/hooks/useAssistantAvatar";
+import AssistantAvatar from "@/components/assistant/AssistantAvatar";
+import AssistantCustomizeDialog from "@/components/assistant/AssistantCustomizeDialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import AssistantConversationList from "@/components/assistant/AssistantConversationList";
 import AssistantMessageBubble from "@/components/assistant/AssistantMessageBubble";
@@ -19,6 +22,8 @@ export default function AIAssistant() {
   // Which agent this person talks to — decided once from their account.
   const [agentName, setAgentName] = useState(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [user, setUser] = useState(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -35,6 +40,7 @@ export default function AIAssistant() {
     stop: stopSpeech,
     toggle: toggleSpeech,
   } = useSpeech();
+  const { avatarUrl, assistantName, avatarRaw, nameRaw } = useAssistantAvatar(user);
   const spokenKeyRef = useRef(null);
   const spokenConversationRef = useRef(null);
   const scrollRef = useRef(null);
@@ -61,6 +67,7 @@ export default function AIAssistant() {
       .me()
       .then((user) => {
         if (cancelled) return;
+        setUser(user || null);
         const email = (user?.email || "").toLowerCase();
         const name = (user?.full_name || "").trim().toLowerCase();
         const owner =
@@ -218,17 +225,32 @@ export default function AIAssistant() {
           >
             <Menu className="h-4 w-4" />
           </Button>
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-            <Bot className="h-4 w-4" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setCustomizeOpen(true)}
+            aria-label={`Customize ${assistantName}`}
+            title={`Customize ${assistantName}`}
+            className="flex-shrink-0 rounded-full transition-transform hover:scale-105 active:scale-95"
+          >
+            <AssistantAvatar src={avatarUrl} size={32} />
+          </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-bold leading-tight text-slate-900 md:text-base">
-              Craft Pro Assistant
+              {assistantName}
             </h1>
             <p className="hidden truncate text-[11px] text-slate-500 sm:block">
               Projects, production, schedules, bids and inventory
             </p>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCustomizeOpen(true)}
+            className="h-8 flex-shrink-0 gap-1 px-2 text-[11px] font-semibold text-slate-500 hover:text-amber-700"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Customize</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -341,6 +363,13 @@ export default function AIAssistant() {
           </p>
         </div>
       </section>
+
+      <AssistantCustomizeDialog
+        open={customizeOpen}
+        onOpenChange={setCustomizeOpen}
+        avatarUrl={avatarRaw}
+        assistantName={nameRaw}
+      />
 
       {/* Phone conversation switcher */}
       <Sheet open={chatsOpen} onOpenChange={setChatsOpen}>

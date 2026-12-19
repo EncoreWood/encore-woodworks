@@ -8,6 +8,7 @@ import {
 import ProductionIcon from "@/components/icons/ProductionIcon";
 import ShopAreasIcon from "@/components/icons/ShopAreasIcon";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import useAssistantAvatar from "@/hooks/useAssistantAvatar";
 
 const GROUP_ICONS = {
   dashboard: LayoutDashboard,
@@ -52,6 +53,7 @@ export default function TopPageTabs({
   splitEnabled = false,
   onToggleSplit,
 }) {
+  const { avatarUrl: assistantAvatar, assistantName } = useAssistantAvatar(currentUser);
   const [openGroup, setOpenGroup] = useState(null);
   // Below md the secondary header controls collapse into this "…" menu, so the
   // bell keeps its own predictable place on the right.
@@ -198,6 +200,16 @@ export default function TopPageTabs({
           width:5px; height:5px; border-radius:50%; background:#6b5645;
         }
         .encore-tpt .tpt-tab-pinned[data-active="true"]::after{ background:#f6efe6; }
+        /* The AI Assistant's own character tab — icon only */
+        .encore-tpt .tpt-tab.tpt-assistant{
+          padding:0 7px; min-width:46px; justify-content:center; gap:0;
+        }
+        .encore-tpt .tpt-assistant img{
+          width:24px; height:24px; border-radius:50%; object-fit:cover; display:block;
+        }
+        .encore-tpt .tpt-assistant[data-active="true"] img{
+          box-shadow:0 0 0 2px #f6efe6;
+        }
         .encore-tpt .tpt-badge{
           position:absolute; top:-4px; right:-4px;
           min-width:17px; height:17px; padding:0 4px; box-sizing:border-box;
@@ -294,6 +306,24 @@ export default function TopPageTabs({
       <Link to={createPageUrl("Dashboard")} className="tpt-brand" aria-label="Encore Woodworks — Dashboard">
         <img src={LOGO_URL} alt="Encore Woodworks" />
       </Link>
+
+      {currentUser && currentUser.role !== "client" && (
+        <>
+          <Link
+            to={createPageUrl("AIAssistant")}
+            className="tpt-tab tpt-assistant"
+            data-active={currentPageName === "AIAssistant"}
+            data-label={assistantName}
+            title={assistantName}
+            aria-label={assistantName}
+            aria-current={currentPageName === "AIAssistant" ? "page" : undefined}
+          >
+            <img src={assistantAvatar} alt="" />
+          </Link>
+
+          <div className="tpt-divider" role="separator" />
+        </>
+      )}
 
       <div className="tpt-scroll">
         {/* Pinned pages */}

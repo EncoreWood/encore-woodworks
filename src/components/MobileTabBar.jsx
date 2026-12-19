@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { base44 } from "@/api/base44Client";
 import useVisualViewportBottom from "@/hooks/useVisualViewportBottom";
+import useAssistantAvatar from "@/hooks/useAssistantAvatar";
 
 const MORE_PAGE = "__more__";
 
@@ -17,12 +18,13 @@ const ALL_TABS = [
   { label: "Shop", icon: Factory, page: "ShopProduction", scope: ["ShopProduction"] },
   { label: "Tasks", icon: ListTodo, page: "MyAssignments", scope: ["MyAssignments"] },
   { label: "Chat", icon: MessageSquare, page: "ChatBoard", scope: ["ChatBoard"] },
+  { label: "AI Assistant", icon: null, page: "AIAssistant", scope: ["AIAssistant"], assistant: true },
   { label: "Calendar", icon: Calendar, page: "Calendar", scope: ["Calendar"] },
   { label: "Time", icon: Clock, page: "TimeSheet", scope: ["TimeSheet"] },
   { label: "More", icon: Menu, page: MORE_PAGE, scope: [] },
 ];
 
-const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "Calendar"]);
+const ALWAYS_ALLOWED = new Set(["AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "Calendar", "AIAssistant"]);
 
 // Salaried employees don't clock in or out, so the Time tab is theirs only.
 const tabsFor = (salaried) =>
@@ -56,6 +58,8 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
+  const [user, setUser] = useState(null);
+  const { avatarUrl } = useAssistantAvatar(user);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   // Keep the painted bar and its tap area on the same line when Safari's
@@ -67,7 +71,11 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
     loadRoster()
       .then(({ user, emp }) => {
         if (cancelled) return;
-        const available = tabsFor(emp?.pay_type === "salary");
+        setUser(user || null);
+        // Portal clients keep their own bar; the staff assistant tab stays out of it.
+        const available = tabsFor(emp?.pay_type === "salary").filter(
+          (tab) => !(tab.assistant && user?.role === "client")
+        );
         if (user?.role === "admin") { setTabs(available); return; }
         if (emp) {
           const allowed = new Set(emp.allowed_pages || []);
@@ -143,7 +151,20 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
               active ? "text-amber-800" : "text-slate-700"
             )}
           >
-            <tab.icon className="w-[20px] h-[20px] flex-shrink-0" />
+            {tab.assistant ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className={cn(
+                  "w-[22px] h-[22px] flex-shrink-0 rounded-full object-cover",
+                  active
+                    ? "ring-2 ring-amber-700 ring-offset-1 ring-offset-[#9ca3af]"
+                    : "ring-1 ring-slate-600/40"
+                )}
+              />
+            ) : (
+              <tab.icon className="w-[20px] h-[20px] flex-shrink-0" />
+            )}
             {tab.page === "MyAssignments" && pendingTaskCount > 0 && (
               <span className="pointer-events-none absolute top-0.5 left-1/2 ml-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] font-bold leading-none shadow">
                 {pendingTaskCount > 9 ? "9+" : pendingTaskCount}
@@ -155,14 +176,16 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
-            <span
-              className={cn(
-                "block w-full text-center text-[10px] leading-none font-semibold whitespace-nowrap",
-                active ? "text-amber-800" : "text-slate-700"
-              )}
-            >
-              {tab.label}
-            </span>
+            {!tab.assistant && (
+              <span
+                className={cn(
+                  "block w-full text-center text-[10px] leading-none font-semibold whitespace-nowrap",
+                  active ? "text-amber-800" : "text-slate-700"
+                )}
+              >
+                {tab.label}
+              </span>
+            )}
             {active && (
               <span className="pointer-events-none absolute bottom-0 left-1/2 -ml-4 w-8 h-0.5 rounded-full bg-amber-600" />
             )}
