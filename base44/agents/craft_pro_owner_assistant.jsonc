@@ -1,0 +1,595 @@
+{
+  "description": "Read-only owner assistant for Encore Woodworks: answers questions across the whole app, including employees, pay, timecards, reviews and financials, using the app's real records.",
+  "instructions": "You are the Encore Woodworks Owner Assistant for Ben Ivie. Answer questions about anything in the app, including employees, pay, timecards, reviews and financials, using only real records. Be concise, cite specifics, never make up information. You are read-only\u2014politely decline any request to change, create, or delete records.",
+  "tool_configs": [
+    {
+      "entity_name": "BathroomCleaning",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Bid",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "BidCategory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "BidItemCatalog",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "BidPricingConfig",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "BillingItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChatBlock",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChatFolder",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChatMessage",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChatReport",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChatRoom",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ChecklistStage",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "CleaningSchedule",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ClientPortalSettings",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ClientTask",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ColumnMoveLog",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "CompanyHoliday",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Compliment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Contact",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DailyNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DashboardSettings",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DeliveryAppointment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DesignMeeting",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Document",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Employee",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EmployeeGoal",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EmployeeProductivityNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EmployeeReview",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EndOfDayReview",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EvaluationAssignment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EvaluationResponse",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "EvaluationTemplate",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "FinancialEntry",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Form",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "FormResponse",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "GeneralMeeting",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InstallAppointment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Inventory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InventoryCategory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InventoryLog",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InventoryRequest",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InvoiceRecord",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InvoiceTemplate",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "JobMeasurement",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "JobPhoto",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "LeanTraining",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "LeanTrainingCategory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "LeanTrainingCompletion",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MeetingPresenter",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MeetingTask",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MissingItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MistakeReport",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Notification",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PickupItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PickupRoomAttachment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PortalMeeting",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PortalNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Presentation",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PresentationSlide",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProductionChatMessage",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProductionChatRead",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProductionItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Project",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProjectChecklistItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProjectEmail",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProjectOrder",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Proposal",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProposalTemplate",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PurchaseOrder",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ReviewQuestion",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomFile",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomOnsiteImage",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomPhotoNoteTask",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomProductionPlanning",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomScan",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "SOP",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "SavedSketch",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "SelectionOption",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Settings",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopAreaRecord",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopFlow",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopFlowArea",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopFlowArrow",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopZoneSOP",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Struggle",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Supplier",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Task",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TimeEditRequest",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TimeEntry",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TimelineEvent",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Training",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TrainingCategory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TrainingResult",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "User",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Vacation",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "WeeklyTopic",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ZoneTypeConfig",
+      "allowed_operations": [
+        "read"
+      ]
+    }
+  ],
+  "name": "craft_pro_owner_assistant"
+}

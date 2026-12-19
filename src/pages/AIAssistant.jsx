@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Bot, Menu, Plus, ShieldCheck, Loader2 } from "lucide-react";
+import { Bot, Menu, Plus, ShieldCheck, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import AssistantConversationList from "@/components/assistant/AssistantConversationList";
@@ -8,9 +8,15 @@ import AssistantMessageBubble from "@/components/assistant/AssistantMessageBubbl
 import AssistantStarterPrompts from "@/components/assistant/AssistantStarterPrompts";
 import AssistantComposer from "@/components/assistant/AssistantComposer";
 
-const AGENT_NAME = "craft_pro_assistant";
+const STAFF_AGENT = "craft_pro_assistant";
+const OWNER_AGENT = "craft_pro_owner_assistant";
+const OWNER_EMAIL = "ben@encorewood.com";
+const OWNER_NAME = "Ben Ivie";
 
 export default function AIAssistant() {
+  // Which agent this person talks to — decided once from their account.
+  const [agentName, setAgentName] = useState(null);
+  const [isOwner, setIsOwner] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -20,8 +26,8 @@ export default function AIAssistant() {
   const [chatsOpen, setChatsOpen] = useState(false);
   const scrollRef = useRef(null);
 
-  const loadConversations = async () => {
-    const list = await base44.agents.listConversations({ agent_name: AGENT_NAME });
+  const loadConversations = async (agent) => {
+    const list = await base44.agents.listConversations({ agent_name: agent });
     const items = Array.isArray(list) ? list : list?.items || [];
     const sorted = [...items].sort(
       (a, b) =>
@@ -32,9 +38,36 @@ export default function AIAssistant() {
     return sorted;
   };
 
+  // Pick the agent from the signed-in account. Everyone but the owner is pinned
+  // to the staff agent, with no way to reach the owner one.
   useEffect(() => {
     let cancelled = false;
-    loadConversations()
+    base44.auth
+      .me()
+      .then((user) => {
+        if (cancelled) return;
+        const email = (user?.email || "").toLowerCase();
+        const name = (user?.full_name || "").trim().toLowerCase();
+        const owner =
+          email === OWNER_EMAIL ||
+          (name === OWNER_NAME.toLowerCase() && user?.role === "admin");
+        setIsOwner(owner);
+        setAgentName(owner ? OWNER_AGENT : STAFF_AGENT);
+      })
+      .catch(() => {
+        if (!cancelled) setAgentName(STAFF_AGENT);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Conversations belong to one agent — reload them whenever that changes.
+  useEffect(() => {
+    if (!agentName) return;
+    let cancelled = false;
+    setLoadingList(true);
+    loadConversations(agentName)
       .then((items) => {
         if (cancelled) return;
         if (items.length > 0) setActiveId(items[0].id);
@@ -45,7 +78,7 @@ export default function AIAssistant() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [agentName]);
 
   // Load history when a conversation is picked
   useEffect(() => {
@@ -90,6 +123,7 @@ export default function AIAssistant() {
   };
 
   const send = async (text) => {
+    if (!agentName) return;
     setError("");
     setSending(true);
     setMessages((prev) => [...prev, { role: "user", content: text }]);
@@ -99,13 +133,13 @@ export default function AIAssistant() {
         conversation = await base44.agents.getConversation(activeId);
       } else {
         conversation = await base44.agents.createConversation({
-          agent_name: AGENT_NAME,
+          agent_name: agentName,
           metadata: { name: text.slice(0, 60) },
         });
         setActiveId(conversation.id);
       }
       await base44.agents.addMessage(conversation, { role: "user", content: text });
-      await loadConversations();
+      await loadConversations(agentName);
     } catch (err) {
       setError("That message didn't send. Please try again.");
       setMessages((prev) => prev.slice(0, -1));
@@ -158,6 +192,12 @@ export default function AIAssistant() {
               Projects, production, schedules, bids and inventory
             </p>
           </div>
+          {isOwner && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+              <KeyRound className="h-3 w-3" />
+              Full Access
+            </span>
+          )}
           <span className="hidden items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:inline-flex">
             <ShieldCheck className="h-3 w-3" />
             Read-only
