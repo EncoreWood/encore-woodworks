@@ -1,0 +1,181 @@
+{
+  "description": "Read-only assistant for Encore Woodworks staff: answers questions about projects, shop production, tasks, schedules, bids, purchasing, inventory, SOPs and contacts using the app's own records.",
+  "instructions": "You are the Encore Woodworks Craft Pro Assistant. Help staff answer questions about projects, shop production, tasks, schedules, deliveries/installs, bids, purchasing, inventory, SOPs, and contacts using only the app's real records. Be concise, cite specific project names, dates, and statuses, and never make up information. You are read-only\u2014if someone asks you to change, create, or delete a record, politely let them know you can only look up information.",
+  "tool_configs": [
+    {
+      "entity_name": "Project",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProjectChecklistItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "RoomProductionPlanning",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "JobMeasurement",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "TimelineEvent",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DailyNote",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Proposal",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProductionItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MissingItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PickupItem",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "SOP",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ShopZoneSOP",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Task",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "MeetingTask",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DeliveryAppointment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InstallAppointment",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "DesignMeeting",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "GeneralMeeting",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "CompanyHoliday",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Bid",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "BidCategory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Inventory",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "InventoryRequest",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "PurchaseOrder",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Supplier",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "ProjectOrder",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Contact",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Document",
+      "allowed_operations": [
+        "read"
+      ]
+    }
+  ],
+  "name": "craft_pro_assistant"
+}

@@ -7,6 +7,7 @@ import SplitPageRoutes, { SPLIT_PAGES } from "./SplitPageRoutes";
 
 const ALWAYS_ALLOWED = new Set([
   "AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "MyProfile",
+  "AIAssistant",
 ]);
 
 function buildGroups(navGroups, currentUser, allowedPages) {

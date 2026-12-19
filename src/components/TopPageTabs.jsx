@@ -22,6 +22,7 @@ const GROUP_ICONS = {
 
 const ALWAYS_ALLOWED = new Set([
   "AccountSettings", "PrivacyPolicy", "MyAssignments", "Trainings", "TimeSheet", "MyProfile",
+  "AIAssistant",
 ]);
 
 const LOGO_URL =
