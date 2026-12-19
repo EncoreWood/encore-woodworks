@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import CalendarFiltersMenu from "./CalendarFiltersMenu";
+import CalendarViewMenu from "./CalendarViewMenu";
 import { filterLabel } from "./calendarFilters";
 import { addItemsFor } from "./calendarAddTypes";
 
@@ -70,17 +71,21 @@ export default function CalendarHeader({
   googleStatus = "unknown",
   onOpenGoogle,
 }) {
-  const viewLabel = views.find((v) => v.id === view)?.label || "Month";
   const onCalendar = section === "calendar";
   // The Add menu writes the same records from either tab, so it stays reachable
   // on Manager Schedules instead of sending people back to Calendar first.
   const showAdd = onCalendar || section === "managers";
   const calendarTabActive = section !== "managers";
+  // Phones hide the wide tab strip, so Manager Schedules rides in the same menu
+  // as the other schedules — one tap, no second row of buttons.
+  const scheduleSections = canSeeManagers
+    ? [{ id: "managers", label: "Manager Schedules" }, ...SECTIONS]
+    : SECTIONS;
 
   return (
     <header className="flex-shrink-0 border-b border-slate-200 bg-white/70 backdrop-blur-sm">
       <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-2.5 sm:px-4">
-        <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Calendar views">
+        <div className="hidden items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 sm:flex" role="tablist" aria-label="Calendar views">
           <button
             type="button"
             role="tab"
@@ -120,7 +125,7 @@ export default function CalendarHeader({
               <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">
                 Related schedules
               </DropdownMenuLabel>
-              {SECTIONS.map((s) => (
+              {scheduleSections.map((s) => (
                 <DropdownMenuItem key={s.id} onClick={() => onSection(s.id)} className="text-xs">
                   <span className="flex-1">{s.label}</span>
                   {section === s.id && <Check className="h-3.5 w-3.5 text-amber-600" />}
@@ -152,11 +157,22 @@ export default function CalendarHeader({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Phone: the view picker sits beside Schedules, leaving the second row
+              for the date controls and heading. */}
+          {onCalendar && (
+            <CalendarViewMenu view={view} views={views} onView={onView} className="sm:hidden" />
+          )}
+
           {showAdd && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="h-10 gap-1 bg-amber-600 text-xs font-bold text-white hover:bg-amber-700 sm:h-9">
-                  <Plus className="h-4 w-4" /> Add
+                <Button
+                  size="sm"
+                  aria-label="Add"
+                  className="h-10 w-10 gap-0 bg-amber-600 px-0 text-xs font-bold text-white hover:bg-amber-700 sm:h-9 sm:w-auto sm:gap-1 sm:px-3"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Add</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -230,29 +246,10 @@ export default function CalendarHeader({
             <h2 className="min-w-0 text-sm font-semibold text-slate-900 sm:text-base">{heading}</h2>
 
             <div className="ml-auto flex items-center gap-1.5">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 gap-1.5 text-xs sm:h-9"
-                    aria-label={`View: ${viewLabel}`}
-                  >
-                    <CalendarIcon className="h-3.5 w-3.5" />
-                    <span>View: {viewLabel}</span>
-                    <ChevronDown className="h-3 w-3 opacity-60" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-slate-400">View</DropdownMenuLabel>
-                  {views.map((v) => (
-                    <DropdownMenuItem key={v.id} onClick={() => onView(v.id)} className="text-xs">
-                      <span className="flex-1">{v.label}</span>
-                      {view === v.id && <Check className="h-3.5 w-3.5 text-amber-600" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* Tablets and desktops keep the view picker down here beside the heading */}
+              <div className="hidden sm:block">
+                <CalendarViewMenu view={view} views={views} onView={onView} />
+              </div>
 
               {!hideFilters && (
                 <CalendarFiltersMenu active={filters} onToggle={onToggleFilter} onReset={onResetFilters} />
