@@ -19,6 +19,7 @@ const EMPTY = { title: "", description: "", due_date: "", priority: "medium", em
 /**
  * Create a task. With `employees` the admin picks who it goes to; with
  * `fixedEmployee` (the employee's own page) it is created for that person.
+ * Pass `task` to edit an existing one instead of creating a new one.
  */
 export default function TaskCreateDialog({
   open,
@@ -27,14 +28,35 @@ export default function TaskCreateDialog({
   fixedEmployee = null,
   currentUser,
   onCreated,
+  onSaved,
+  task = null,
 }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const editing = !!task;
 
   useEffect(() => {
     if (!open) return;
-    setForm({ ...EMPTY, employee: fixedEmployee?.id || "" });
-  }, [open, fixedEmployee?.id]);
+    if (!task) {
+      setForm({ ...EMPTY, employee: fixedEmployee?.id || "" });
+      return;
+    }
+    // Pre-select whoever the task is already on, so saving does not move it.
+    const owner = employees.find(
+      (emp) =>
+        (task.assigned_to_email &&
+          (emp.email || emp.user_email || "").toLowerCase() ===
+            task.assigned_to_email.toLowerCase()) ||
+        (task.assigned_to && emp.full_name === task.assigned_to)
+    );
+    setForm({
+      title: task.title || "",
+      description: task.description || task.notes || "",
+      due_date: task.due_date || "",
+      priority: task.priority || "medium",
+      employee: owner?.id || "",
+    });
+  }, [open, task?.id, fixedEmployee?.id]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -42,19 +64,30 @@ export default function TaskCreateDialog({
     const target = fixedEmployee || employees.find((emp) => emp.id === form.employee);
     setSaving(true);
     try {
-      await base44.entities.Task.create({
+      const fields = {
         title: form.title.trim(),
         description: form.description.trim(),
         due_date: form.due_date || null,
         priority: form.priority,
-        status: "todo",
-        assigned_to: target?.full_name || currentUser?.full_name || "",
-        assigned_to_email:
-          target?.email || target?.user_email || currentUser?.email || "",
-        assigned_by_name: currentUser?.full_name || currentUser?.email || "",
-        created_by_email: currentUser?.email || "",
-        created_by_name: currentUser?.full_name || "",
-      });
+      };
+      // Only hand the task to someone when there is someone to hand it to.
+      if (target || !editing) {
+        fields.assigned_to = target?.full_name || currentUser?.full_name || "";
+        fields.assigned_to_email =
+          target?.email || target?.user_email || currentUser?.email || "";
+      }
+      if (editing) {
+        await base44.entities.Task.update(task.id, fields);
+        onSaved?.(task.id);
+      } else {
+        await base44.entities.Task.create({
+          ...fields,
+          status: "todo",
+          assigned_by_name: currentUser?.full_name || currentUser?.email || "",
+          created_by_email: currentUser?.email || "",
+          created_by_name: currentUser?.full_name || "",
+        });
+      }
       onCreated?.();
       onOpenChange(false);
     } finally {
@@ -66,7 +99,7 @@ export default function TaskCreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New Task</DialogTitle>
+          <DialogTitle>{editing ? "Edit Task" : "New Task"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div>
@@ -151,7 +184,7 @@ export default function TaskCreateDialog({
               className="bg-amber-600 hover:bg-amber-700"
             >
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Create Task
+              {editing ? "Save Changes" : "Create Task"}
             </Button>
           </div>
         </form>

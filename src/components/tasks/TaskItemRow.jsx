@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarPlus, ChevronRight, Circle, Image as ImageIcon, Loader2 } from "lucide-react";
+import { CalendarPlus, ChevronRight, Circle, Image as ImageIcon, Loader2, Pencil } from "lucide-react";
 import { format, isPast, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import TaskThumb from "./TaskThumb";
@@ -18,7 +18,7 @@ const PRIORITY_STYLES = {
  * Every other task is a plain row: no thumbnail, no arrow, and tapping it goes
  * nowhere, so nobody is led to a dead end.
  */
-export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssignee, onOpen, thumbnailUrl }) {
+export default function TaskItemRow({ task, onToggle, onAddToCalendar, onEdit, showAssignee, onOpen, thumbnailUrl }) {
   const isOverdue = task.due_date && isPast(parseISO(task.due_date));
   const opensPicture = task.source_type === "image" && !!onOpen;
   const [opening, setOpening] = useState(false);
@@ -110,6 +110,20 @@ export default function TaskItemRow({ task, onToggle, onAddToCalendar, showAssig
             <span className={cn("text-xs px-2 py-0.5 rounded-full", PRIORITY_STYLES[task.priority])}>
               {task.priority}
             </span>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onEdit(task);
+              }}
+              className="text-xs inline-flex items-center gap-1 text-slate-500 hover:text-slate-800"
+              title="Edit this task"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Edit
+            </button>
           )}
           {onAddToCalendar && (
             <button

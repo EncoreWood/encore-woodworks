@@ -24,6 +24,7 @@ import { RANGE_OPTIONS, completedInRange } from "@/lib/productivity";
 export default function MyAssignments() {
   const [currentUser, setCurrentUser] = useState(null);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
   // "Assigned to me" and a source filter, so someone can pull up just their
   // picture tasks.
   const [onlyMine, setOnlyMine] = useState(false);
@@ -210,6 +211,7 @@ export default function MyAssignments() {
       task={task}
       onToggle={handleToggle}
       onAddToCalendar={!isAdmin || task.assigned_to_email === currentUser.email ? addToCalendar : undefined}
+      onEdit={setEditingTask}
       showAssignee={isAdmin}
       onOpen={openPictureTask}
       thumbnailUrl={thumbnails[task.id]}
@@ -408,6 +410,19 @@ export default function MyAssignments() {
         employees={isAdmin ? employees.filter((e) => !e.archived) : []}
         currentUser={currentUser}
         onCreated={() => queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] })}
+      />
+
+      <TaskCreateDialog
+        open={!!editingTask}
+        onOpenChange={(open) => { if (!open) setEditingTask(null); }}
+        task={editingTask}
+        fixedEmployee={myEmployee}
+        employees={isAdmin ? employees.filter((e) => !e.archived) : []}
+        currentUser={currentUser}
+        onSaved={() => {
+          setEditingTask(null);
+          queryClient.invalidateQueries({ queryKey: ["assignmentTasks"] });
+        }}
       />
     </div>
   );
