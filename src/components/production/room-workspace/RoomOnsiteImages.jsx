@@ -2,7 +2,19 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Camera, ImagePlus, Link2, Loader2, Lock, StickyNote, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Camera,
+  ChevronDown,
+  ChevronRight,
+  ImagePlus,
+  Link2,
+  Loader2,
+  Lock,
+  StickyNote,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import useRoomOnsiteImages from "./useRoomOnsiteImages";
 import OnsitePhoto from "./OnsitePhoto";
 import OnsiteImageViewer from "./OnsiteImageViewer";
@@ -17,11 +29,16 @@ const sameEmail = (a, b) =>
  * signed link is authorised server-side by the roomOnsiteImages function, which
  * only allows shop staff and re-verifies the project and room. When that check
  * refuses, the tab stays visible with a clear message and its actions are off.
+ *
+ * A photo that is no longer current is moved into the room's Old folder instead
+ * of being deleted, so its notes, tasks and card links keep working.
  */
 export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useRoomOnsiteImages(project?.id, roomName);
   const images = data?.photos || [];
+  const activeImages = images.filter((img) => !img.is_old);
+  const oldImages = images.filter((img) => img.is_old);
   const allowed = data?.allowed !== false;
   const deniedReason = data?.reason || "";
   const cameraRef = useRef(null);
@@ -32,6 +49,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   const [viewer, setViewer] = useState(null);
   const [viewerNotesFocus, setViewerNotesFocus] = useState(false);
   const [linkTarget, setLinkTarget] = useState(null);
+  const [showOld, setShowOld] = useState(false);
+  const [movingId, setMovingId] = useState(null);
 
   const queueOpen = uploadFiles.length > 0;
 
@@ -78,9 +97,10 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
   // Keep the open photo in step with the refreshed list, so its note/task count
   // stays right while the panel is open.
   const viewerImage = viewer ? images.find((img) => img.id === viewer.id) || viewer : null;
-  // Position of the open photo in this room's list, so the viewer can step to the
-  // one before and after it.
-  const viewerIndex = viewerImage ? images.findIndex((img) => img.id === viewerImage.id) : -1;
+  // Position of the open photo in its own group's list, so the viewer steps
+  // between the photos beside it and never jumps into the Old folder.
+  const viewerList = viewerImage?.is_old ? oldImages : activeImages;
+  const viewerIndex = viewerImage ? viewerList.findIndex((img) => img.id === viewerImage.id) : -1;
 
   const remove = async (image) => {
     if (!window.confirm("Delete this onsite photo?")) return;
@@ -99,6 +119,97 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
     } catch (err) {
       setError(err?.response?.data?.error || "Could not delete this photo.");
     }
+  };
+
+  // Filing a photo away only sets a flag: nothing is deleted, so its notes,
+  // tasks and card links stay exactly as they were.
+  const setOld = async (image, isOld) => {
+    setError("");
+    setMovingId(image.id);
+    try {
+      const { data: result } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "set_old",
+        photo_id: image.id,
+        is_old: isOld,
+      });
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      refresh();
+    } catch (err) {
+      setError(err?.response?.data?.error || "Could not move this photo.");
+    } finally {
+      setMovingId(null);
+    }
+  };
+
+  const renderPhoto = (img) => {
+    const linkCount = (img.linked_items || []).length;
+    const noteCount = (img.note_count || 0) + (img.task_count || 0);
+    return (
+      <div key={img.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
+        <button type="button" onClick={() => openViewer(img)} className="block w-full" title="Open full size">
+          <OnsitePhoto
+            photoId={img.id}
+            fileName={img.file_name}
+            alt={img.caption || img.file_name || "Onsite photo"}
+            className="w-full h-28 object-cover bg-slate-100"
+          />
+        </button>
+        <div className="px-2 py-1">
+          <p className="text-[11px] text-slate-700 truncate">{img.caption || img.file_name || "Onsite photo"}</p>
+          <div className="flex items-center justify-between gap-1 mt-0.5">
+            <span className="text-[10px] text-slate-400 truncate">{img.uploaded_by_name}</span>
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {linkCount > 0 && (
+                <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">
+                  {linkCount} linked
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setLinkTarget(img)}
+                className="text-slate-400 hover:text-amber-700"
+                title="Link to a pickup/missing item"
+              >
+                <Link2 className="w-3 h-3" />
+              </button>
+              {canDelete(img) && (
+                <button
+                  type="button"
+                  onClick={() => setOld(img, !img.is_old)}
+                  disabled={movingId === img.id}
+                  className="text-slate-400 hover:text-amber-700 disabled:opacity-40"
+                  title={img.is_old ? "Restore to onsite images" : "Move to Old"}
+                >
+                  {img.is_old ? <Undo2 className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
+                </button>
+              )}
+              {canDelete(img) && (
+                <button
+                  type="button"
+                  onClick={() => remove(img)}
+                  className="text-red-400 hover:text-red-600"
+                  title="Delete photo"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => openViewer(img, true)}
+            className="mt-1 w-full min-h-[30px] flex items-center justify-center gap-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+            title="Notes and tasks for this photo"
+          >
+            <StickyNote className="w-3 h-3" />
+            Notes &amp; Tasks{noteCount > 0 ? ` (${noteCount})` : ""}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   if (!allowed) {
@@ -149,67 +260,30 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
         <div className="py-4 flex items-center justify-center text-slate-400">
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
-      ) : images.length === 0 ? (
-        <p className="text-xs text-slate-400">No onsite photos for this room yet.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {images.map(img => {
-            const linkCount = (img.linked_items || []).length;
-            const noteCount = (img.note_count || 0) + (img.task_count || 0);
-            return (
-              <div key={img.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
-                <button type="button" onClick={() => openViewer(img)} className="block w-full" title="Open full size">
-                  <OnsitePhoto
-                    photoId={img.id}
-                    fileName={img.file_name}
-                    alt={img.caption || img.file_name || "Onsite photo"}
-                    className="w-full h-28 object-cover bg-slate-100"
-                  />
-                </button>
-                <div className="px-2 py-1">
-                  <p className="text-[11px] text-slate-700 truncate">{img.caption || img.file_name || "Onsite photo"}</p>
-                  <div className="flex items-center justify-between gap-1 mt-0.5">
-                    <span className="text-[10px] text-slate-400 truncate">{img.uploaded_by_name}</span>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      {linkCount > 0 && (
-                        <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">
-                          {linkCount} linked
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setLinkTarget(img)}
-                        className="text-slate-400 hover:text-amber-700"
-                        title="Link to a pickup/missing item"
-                      >
-                        <Link2 className="w-3 h-3" />
-                      </button>
-                      {canDelete(img) && (
-                        <button
-                          type="button"
-                          onClick={() => remove(img)}
-                          className="text-red-400 hover:text-red-600"
-                          title="Delete photo"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openViewer(img, true)}
-                    className="mt-1 w-full min-h-[30px] flex items-center justify-center gap-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
-                    title="Notes and tasks for this photo"
-                  >
-                    <StickyNote className="w-3 h-3" />
-                    Notes &amp; Tasks{noteCount > 0 ? ` (${noteCount})` : ""}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          {activeImages.length === 0 ? (
+            <p className="text-xs text-slate-400">No onsite photos for this room yet.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">{activeImages.map(renderPhoto)}</div>
+          )}
+
+          {oldImages.length > 0 && (
+            <div className="mt-3 border-t border-slate-200 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowOld((on) => !on)}
+                className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                title="Outdated photos, kept for the record"
+              >
+                {showOld ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                <Archive className="w-3 h-3" />
+                Old ({oldImages.length})
+              </button>
+              {showOld && <div className="grid grid-cols-2 gap-2 mt-2">{oldImages.map(renderPhoto)}</div>}
+            </div>
+          )}
+        </>
       )}
 
       {queueOpen && (
@@ -232,8 +306,8 @@ export default function RoomOnsiteImages({ project, roomName, currentUser }) {
           onLink={(img) => { closeViewer(); setLinkTarget(img); }}
           showNotes
           focusNotes={viewerNotesFocus}
-          onPrev={viewerIndex > 0 ? () => setViewer(images[viewerIndex - 1]) : null}
-          onNext={viewerIndex >= 0 && viewerIndex < images.length - 1 ? () => setViewer(images[viewerIndex + 1]) : null}
+          onPrev={viewerIndex > 0 ? () => setViewer(viewerList[viewerIndex - 1]) : null}
+          onNext={viewerIndex >= 0 && viewerIndex < viewerList.length - 1 ? () => setViewer(viewerList[viewerIndex + 1]) : null}
           currentUser={currentUser}
           onChanged={refresh}
         />

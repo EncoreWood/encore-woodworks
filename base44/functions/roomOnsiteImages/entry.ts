@@ -60,6 +60,7 @@ const ACTIONS = [
   "toggle_photo_task",
   "update_photo_task",
   "delete_photo_annotation",
+  "set_old",
 ];
 const SIGNED_URL_TTL = 900;
 
@@ -88,6 +89,9 @@ const publicPhoto = (photo, counts) => ({
   note_count: counts?.notes || 0,
   task_count: counts?.tasks || 0,
   open_task_count: counts?.openTasks || 0,
+  // Moved into the room's Old folder as outdated. Nothing else about the photo
+  // changes: its notes, tasks and links stay exactly as they were.
+  is_old: photo.is_old === true,
 });
 
 export default async function (req) {
@@ -632,6 +636,27 @@ export default async function (req) {
         if (signed_url) thumbnails[id] = signed_url;
       }
       return Response.json({ thumbnails });
+    }
+
+    // ---- Move a photo into the room's Old folder, or back out of it ---------
+    // Outdated photos are only filed away, never deleted, so their notes, tasks
+    // and card links keep working and the photo can be restored at any time.
+    if (action === "set_old") {
+      const photo = await photoById(body.photo_id);
+      if (!photo) return Response.json({ error: "Photo not found" }, { status: 404 });
+      if (!mayEdit(photo)) {
+        return Response.json(
+          { error: "Only the person who added this photo or an admin can move it." },
+          { status: 403 }
+        );
+      }
+      const isOld = body.is_old === true;
+      await entities.RoomOnsiteImage.update(photo.id, { is_old: isOld });
+      const saved = await photoById(photo.id);
+      return Response.json({
+        allowed: true,
+        photo: publicPhoto(saved || { ...photo, is_old: isOld }),
+      });
     }
 
     if (action === "link") {

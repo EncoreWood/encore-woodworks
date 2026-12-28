@@ -26,6 +26,11 @@
       "type": "string",
       "description": "Optional caption shown under the photo"
     },
+    "is_old": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the photo is moved into the room's Old folder because it is outdated. The photo is not deleted: it keeps its notes, tasks and links, and can be restored at any time."
+    },
     "uploaded_by_name": {
       "type": "string",
       "description": "Name of the person who uploaded it"

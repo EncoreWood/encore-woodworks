@@ -14,7 +14,8 @@ import useRoomOnsiteImages from "./useRoomOnsiteImages";
 export default function RoomImagesSection({ project, roomName, room, images = [], isLoading, currentUser }) {
   const [tab, setTab] = useState("production");
   const { data: onsite } = useRoomOnsiteImages(project?.id, roomName);
-  const onsiteCount = onsite?.photos?.length || 0;
+  // Photos filed in the room's Old folder are not counted as current onsite images.
+  const onsiteCount = (onsite?.photos || []).filter((photo) => !photo.is_old).length;
 
   const tabButton = (key, label, count) => (
     <button
