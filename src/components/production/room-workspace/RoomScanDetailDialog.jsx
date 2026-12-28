@@ -9,6 +9,7 @@ import FloorPlanViewer from "./FloorPlanViewer";
 import RoomScan3DViewer from "./RoomScan3DViewer";
 import RoomScanMeasurements from "./RoomScanMeasurements";
 import { openScanUsdz } from "@/lib/roomScanBridge";
+import { downloadRoomScanEdf } from "@/lib/roomScanEdf";
 import { formatFeetInches } from "@/lib/roomScanModel";
 
 function Stat({ icon: Icon, label, value }) {
@@ -67,6 +68,15 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
       toast({ title: "Could not open the 3D scan", description: error.message, variant: "destructive" });
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const downloadMozaik = () => {
+    try {
+      downloadRoomScanEdf(record);
+      toast({ title: "Mozaik file downloaded. In Mozaik, use Laser Import on the Room tab." });
+    } catch (error) {
+      toast({ title: "Could not build the Mozaik file", description: error.message, variant: "destructive" });
     }
   };
 
@@ -143,21 +153,32 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
             ) : (
               <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
             )}
-            <div className="absolute top-2 left-2 z-10 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
-              {["2d", "3d"].map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setViewMode(mode)}
-                  className={`h-7 px-2.5 rounded-md text-[11px] font-bold uppercase transition-colors ${
-                    viewMode === mode
-                      ? "bg-slate-900 text-white"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
+              <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+                {["2d", "3d"].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setViewMode(mode)}
+                    className={`h-7 px-2.5 rounded-md text-[11px] font-bold uppercase transition-colors ${
+                      viewMode === mode
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={downloadMozaik}
+                title="Mozaik file downloaded. In Mozaik, use Laser Import on the Room tab."
+                className="flex items-center gap-1 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 shadow-sm hover:bg-slate-100"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download for Mozaik
+              </button>
             </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
