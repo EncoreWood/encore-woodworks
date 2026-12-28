@@ -1,0 +1,36 @@
+{
+  "name": "ChatBlock",
+  "type": "object",
+  "properties": {
+    "blocker_email": {
+      "type": "string",
+      "description": "Email of the person who did the blocking. Their own chat hides the blocked person's messages."
+    },
+    "blocked_name": {
+      "type": "string",
+      "description": "Display name of the blocked person, matched against message authors"
+    },
+    "blocked_email": {
+      "type": "string",
+      "description": "Email of the blocked person, when known. Preferred over the name when a message carries it."
+    }
+  },
+  "required": [
+    "blocker_email",
+    "blocked_name"
+  ],
+  "rls": {
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

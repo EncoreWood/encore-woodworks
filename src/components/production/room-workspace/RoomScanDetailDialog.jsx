@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
 import FloorPlanViewer from "./FloorPlanViewer";
+import RoomScan3DViewer from "./RoomScan3DViewer";
 import RoomScanMeasurements from "./RoomScanMeasurements";
 import { openScanUsdz } from "@/lib/roomScanBridge";
 import { formatFeetInches } from "@/lib/roomScanModel";
@@ -29,12 +30,14 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   const { toast } = useToast();
   const [record, setRecord] = useState(scan);
   const [selectedKey, setSelectedKey] = useState(null);
+  const [viewMode, setViewMode] = useState("2d");
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     setRecord(scan);
     setSelectedKey(null);
+    setViewMode("2d");
     setConfirmDelete(false);
   }, [scan?.id]);
 
@@ -134,8 +137,28 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <div className="h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
-            <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+          <div className="relative h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
+            {viewMode === "3d" ? (
+              <RoomScan3DViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+            ) : (
+              <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+            )}
+            <div className="absolute top-2 left-2 z-10 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+              {["2d", "3d"].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`h-7 px-2.5 rounded-md text-[11px] font-bold uppercase transition-colors ${
+                    viewMode === mode
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
             {record.notes && (
