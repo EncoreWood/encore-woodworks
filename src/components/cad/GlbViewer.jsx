@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Box, ChevronsLeft, Home, X } from "lucide-react";
+import { Box, Home, X } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
@@ -695,8 +695,8 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           </div>
         )}
 
-        {/* Cabinet side panel — right on desktop, bottom sheet on phones */}
-        {cabinetMode && selectedCabinet && cabinetPanelOpen && (
+        {/* Cabinet side panel — always shown on desktop, bottom sheet on phones */}
+        {cabinetMode && selectedCabinet && (isPhone ? cabinetPanelOpen : true) && (
           <CabinetSidePanel
             cabinet={selectedCabinet}
             projectId={projectId}
@@ -707,7 +707,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             cardsById={cardsById}
             onLinksChanged={reloadLinks}
             onHide={hideSelectedCabinet}
-            onClose={() => setCabinetPanelOpen(false)}
+            onClose={isPhone ? () => setCabinetPanelOpen(false) : undefined}
             portalContainer={portalContainer}
             cardProps={cardProps}
             isolate={isolate}
@@ -729,7 +729,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
         )}
 
         {/* Room panel — same place and style as the cabinet panel while nothing is picked */}
-        {cabinetMode && !selectedCabinet && roomPanelOpen && (
+        {cabinetMode && !selectedCabinet && (isPhone ? roomPanelOpen : true) && (
           <RoomSidePanel
             projectId={projectId}
             projectName={projectName}
@@ -738,54 +738,32 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             cardsById={cardsById}
             isPhone={isPhone}
             onSelectCabinet={selectCabinetByKey}
-            onClose={() => setRoomPanelOpen(false)}
+            onClose={isPhone ? () => setRoomPanelOpen(false) : undefined}
           />
         )}
 
-        {/* Reopening the collapsed room panel */}
-        {cabinetMode && !selectedCabinet && !roomPanelOpen && (
-          isPhone ? (
-            <button
-              type="button"
-              onClick={() => setRoomPanelOpen(true)}
-              className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
-              style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
-            >
-              <Home className="h-4 w-4 text-violet-500" /> Room
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setRoomPanelOpen(true)}
-              title="Show the room panel"
-              className="absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg border border-r-0 border-slate-200 bg-white px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-lg hover:bg-slate-50"
-            >
-              <ChevronsLeft className="h-4 w-4" /> Room
-            </button>
-          )
+        {/* Phones only: reopening the room panel, since desktop always shows it */}
+        {isPhone && cabinetMode && !selectedCabinet && !roomPanelOpen && (
+          <button
+            type="button"
+            onClick={() => setRoomPanelOpen(true)}
+            className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
+            style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
+          >
+            <Home className="h-4 w-4 text-violet-500" /> Room
+          </button>
         )}
 
-        {/* A picked cabinet is only highlighted — its info opens from this button */}
-        {cabinetMode && selectedCabinet && !cabinetPanelOpen && (
-          isPhone ? (
-            <button
-              type="button"
-              onClick={() => setCabinetPanelOpen(true)}
-              className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
-              style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
-            >
-              <Box className="h-4 w-4 text-violet-500" /> Cabinet
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setCabinetPanelOpen(true)}
-              title="Show the cabinet panel"
-              className="absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg border border-r-0 border-slate-200 bg-white px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-lg hover:bg-slate-50"
-            >
-              <Box className="h-4 w-4 text-violet-500" /> Cabinet
-            </button>
-          )
+        {/* Phones only: a picked cabinet is only highlighted — its info opens from this button */}
+        {isPhone && cabinetMode && selectedCabinet && !cabinetPanelOpen && (
+          <button
+            type="button"
+            onClick={() => setCabinetPanelOpen(true)}
+            className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
+            style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
+          >
+            <Box className="h-4 w-4 text-violet-500" /> Cabinet
+          </button>
         )}
 
         {/* Picked object popup */}
@@ -836,7 +814,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           hiddenObjects={hiddenObjects}
           deletedNames={deletedNames}
           top={12}
-          right={cabinetMode && (selectedCabinet || roomPanelOpen) && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12}
+          right={cabinetMode && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12}
           onShow={(i) => {
             const obj = hiddenObjects[i];
             if (!obj) return;

@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronsRight, FileText, Home, Palette, X } from "lucide-react";
+import { AlertTriangle, FileText, Home, Palette, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import useRoomPanelData from "./room-panel/useRoomPanelData";
 import RoomSelectionsSection from "./room-panel/RoomSelectionsSection";
@@ -57,14 +57,16 @@ export default function RoomSidePanel({
           <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Room</p>
           <p className="truncate text-sm font-semibold text-slate-900">{roomName}</p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          title={isPhone ? "Close" : "Collapse the room panel"}
-          className="flex min-h-[36px] min-w-[36px] touch-manipulation items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        >
-          {isPhone ? <X className="h-4 w-4" /> : <ChevronsRight className="h-4 w-4" />}
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            title="Close"
+            className="flex min-h-[36px] min-w-[36px] touch-manipulation items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <div
