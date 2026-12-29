@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import VisibilityPanel from "./VisibilityPanel";
 import ViewerToolbar from "./ViewerToolbar";
 import CabinetSidePanel from "./CabinetSidePanel";
+import HiddenObjectsMenu from "./HiddenObjectsMenu";
 import useRoomCabinetLinks from "./useRoomCabinetLinks";
 import {
   resolveCabinetRoot,
@@ -704,55 +705,21 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           </div>
         )}
 
-        {/* Hidden + deleted objects lists */}
-        {(hiddenObjects.length > 0 || deletedNames.length > 0) && (
-          <div style={{ position: "absolute", top: 12, right: cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12, background: "white", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "10px 12px", zIndex: 20, minWidth: 180, maxHeight: "70vh", overflowY: "auto" }}>
-            {hiddenObjects.length > 0 && (
-              <>
-                <p style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Hidden</p>
-                {hiddenObjects.map((obj, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                    <span style={{ fontSize: 12, color: "#1e293b", maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{obj.name}</span>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      <button
-                        onClick={() => {
-                          obj.mesh.visible = true;
-                          setHiddenObjects(prev => prev.filter((_, idx) => idx !== i));
-                        }}
-                        style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #22c55e", background: "#f0fdf4", color: "#16a34a", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
-                      >
-                        Show
-                      </button>
-                      <button
-                        onClick={() => deleteObject(obj.mesh)}
-                        title="Remove from this model for good"
-                        style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 36, padding: "8px 10px", borderRadius: 8, border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-            {deletedNames.length > 0 && (
-              <div style={{ marginTop: hiddenObjects.length > 0 ? 10 : 0, borderTop: hiddenObjects.length > 0 ? "1px solid #f1f5f9" : "none", paddingTop: hiddenObjects.length > 0 ? 10 : 0 }}>
-                <p style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Deleted</p>
-                {deletedNames.map((name) => (
-                  <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                    <span style={{ fontSize: 12, color: "#64748b", maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-                    <button
-                      onClick={() => restoreObject(name)}
-                      style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "white", color: "#475569", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
-                    >
-                      Restore
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {/* One small eye button opens the hidden and deleted objects */}
+        <HiddenObjectsMenu
+          hiddenObjects={hiddenObjects}
+          deletedNames={deletedNames}
+          top={12}
+          right={cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12}
+          onShow={(i) => {
+            const obj = hiddenObjects[i];
+            if (!obj) return;
+            obj.mesh.visible = true;
+            setHiddenObjects((prev) => prev.filter((_, idx) => idx !== i));
+          }}
+          onDelete={(i) => deleteObject(hiddenObjects[i]?.mesh)}
+          onRestore={restoreObject}
+        />
       </div>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Box, EyeOff, FilePlus2, Link2, X } from "lucide-react";
+import { Box, ChevronDown, ChevronUp, EyeOff, FilePlus2, Link2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import { computeTotalPoints } from "@/lib/cardPoints";
 import AttachCardPicker from "./AttachCardPicker";
@@ -47,6 +48,39 @@ export default function CabinetSidePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // The panel can be slid down out of the way, so more of the model is visible
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(null);
+
+  const onGrabDown = (e) => {
+    dragRef.current = { startY: e.clientY, moved: 0 };
+    setDragging(true);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+  };
+
+  const onGrabMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dy = e.clientY - drag.startY;
+    drag.moved = Math.max(drag.moved, Math.abs(dy));
+    setDragY(collapsed ? Math.min(0, dy) : Math.max(0, dy));
+  };
+
+  const onGrabEnd = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    setDragging(false);
+    setDragY(0);
+    const dy = e.clientY - drag.startY;
+    // A tap toggles; a real drag decides by which way it went
+    if (drag.moved < 8) { setCollapsed((v) => !v); return; }
+    if (collapsed && dy < -30) setCollapsed(false);
+    else if (!collapsed && dy > 30) setCollapsed(true);
+  };
+
   const cabinetLinks = links.filter((link) => link.cabinet_key === cabinet.key);
   const cardIds = cabinetLinks.map((link) => link.production_item_id).filter(Boolean);
   const cards = cardIds.map((id) => cardsById[id]).filter(Boolean);
@@ -73,6 +107,7 @@ export default function CabinetSidePanel({
     setView("cards");
     setShowForm(false);
     setError("");
+    setCollapsed(false);
   }, [cabinet.key]);
 
   // Missing parts reported against the attached cards, read live
@@ -154,9 +189,32 @@ export default function CabinetSidePanel({
   return (
     <>
       <aside
-        className="absolute left-0 right-0 bottom-0 top-auto z-40 flex max-h-[72%] flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl md:left-auto md:right-0 md:top-0 md:bottom-0 md:max-h-none md:w-[360px] md:rounded-none md:border-l md:border-t-0"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className={cn(
+          "absolute left-0 right-0 bottom-0 top-auto z-40 flex flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl",
+          "md:left-auto md:right-0 md:top-0 md:w-[360px] md:rounded-none md:border-l md:border-t-0",
+          collapsed ? "md:bottom-auto" : "max-h-[72%] md:bottom-0 md:max-h-none"
+        )}
+        style={{
+          paddingBottom: "env(safe-area-inset-bottom)",
+          transform: dragY ? `translateY(${dragY}px)` : undefined,
+          transition: dragging ? "none" : "transform 160ms ease",
+        }}
       >
+        {/* Grab handle: drag down (or tap) to slide the panel away and see the model */}
+        <button
+          type="button"
+          onPointerDown={onGrabDown}
+          onPointerMove={onGrabMove}
+          onPointerUp={onGrabEnd}
+          onPointerCancel={onGrabEnd}
+          title={collapsed ? "Slide the cabinet info back up" : "Slide the cabinet info down"}
+          className="flex w-full flex-shrink-0 touch-none items-center justify-center gap-1 pt-1.5 pb-0.5 text-slate-400"
+          style={{ touchAction: "none" }}
+        >
+          <span className="h-1 w-9 rounded-full bg-slate-300" />
+          {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
+
         <div className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2.5">
           <Box className="h-4 w-4 flex-shrink-0 text-violet-500" />
           <div className="min-w-0 flex-1">
@@ -181,19 +239,21 @@ export default function CabinetSidePanel({
           </button>
         </div>
 
-        <CabinetPartsTools
-          isolate={isolate}
-          onToggleIsolate={onToggleIsolate}
-          partCount={partCount}
-          explode={explode}
-          onExplodeChange={onExplodeChange}
-          layers={layers}
-          hiddenLayers={hiddenLayers}
-          onToggleLayer={onToggleLayer}
-        />
+        {!collapsed && (
+          <CabinetPartsTools
+            isolate={isolate}
+            onToggleIsolate={onToggleIsolate}
+            partCount={partCount}
+            explode={explode}
+            onExplodeChange={onExplodeChange}
+            layers={layers}
+            hiddenLayers={hiddenLayers}
+            onToggleLayer={onToggleLayer}
+          />
+        )}
 
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+          className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-3", collapsed && "hidden")}
           style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
         >
           {view === "attach" ? (
