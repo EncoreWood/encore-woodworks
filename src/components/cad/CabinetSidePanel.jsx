@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Box, EyeOff, FilePlus2, Link2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { computeTotalPoints } from "@/lib/cardPoints";
@@ -24,6 +25,7 @@ export default function CabinetSidePanel({
   onClose,
   portalContainer,
 }) {
+  const queryClient = useQueryClient();
   const [view, setView] = useState("cards"); // cards | attach
   const [missingItems, setMissingItems] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -106,6 +108,9 @@ export default function CabinetSidePanel({
         total_points: computeTotalPoints({ files: data.files, pts: data.pts }),
       });
       await linkCard(created.id);
+      // The card lists on the board and the room workspaces read this cached query,
+      // so a card made here has to reach them without waiting for a refetch.
+      queryClient.invalidateQueries({ queryKey: ["productionItems"] });
       setShowForm(false);
     } catch (err) {
       console.error("Create card failed:", err);
