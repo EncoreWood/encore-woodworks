@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { ChevronDown, ChevronUp, ArrowRight, FileText } from "lucide-react";
+import { ChevronDown, ChevronUp, ArrowRight, Box, FileText } from "lucide-react";
 import ProductionCard from "@/components/production/ProductionCard";
 import { useOpenPdfTab } from "@/hooks/useOpenPdfTab";
 import { useFilePreview } from "@/components/files/FilePreviewProvider";
@@ -22,7 +22,7 @@ const TYPE_LABELS = {
  * so many cards fit on screen at once. Expanded swaps in the full ProductionCard
  * (compact variant) so every per-card action keeps working.
  */
-export default function RoomCardTile({ item, expanded, onToggleExpand, checked, onToggleCheck, onSend, cardProps }) {
+export default function RoomCardTile({ item, expanded, onToggleExpand, checked, onToggleCheck, onSend, onViewModel, cardProps }) {
   const openPdfTab = useOpenPdfTab();
   const { openFilePreview } = useFilePreview();
 
@@ -66,6 +66,17 @@ export default function RoomCardTile({ item, expanded, onToggleExpand, checked, 
             title="Send to Production"
           >
             <ArrowRight className="w-3 h-3" />
+          </button>
+        )}
+        {onViewModel && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onViewModel(); }}
+            className="flex items-center justify-center w-5 h-5 rounded border border-violet-200 bg-violet-50 text-violet-600 hover:bg-violet-100 hover:text-violet-800 flex-shrink-0"
+            title="View in 3D model"
+            aria-label="View in 3D model"
+          >
+            <Box className="w-3.5 h-3.5" />
           </button>
         )}
         {cardProps?.onOpenRoomInfo && (

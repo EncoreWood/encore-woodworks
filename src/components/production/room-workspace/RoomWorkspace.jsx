@@ -21,6 +21,7 @@ import { RoomPaneContext } from "./RoomPaneContext";
 import RoomPickupMissingPanel from "@/components/pickup/RoomPickupMissingPanel";
 import useRoomPickupItems from "@/components/pickup/useRoomPickupItems";
 import RoomProgressBar from "@/components/production/RoomProgressBar";
+import GlbViewer from "@/components/cad/GlbViewer";
 import { roomPts } from "@/lib/roomPts";
 import { computeTotalPoints, pointsAuditEntry } from "@/lib/cardPoints";
 import persistProductionMove, { productionMovePatch } from "@/lib/productionMoves";
@@ -96,6 +97,32 @@ export default function RoomWorkspace({
   const stagedItems = roomItems.filter(i => !i.stage);
   const inProductionItems = roomItems.filter(i => i.stage);
   const count = roomItems.length;
+
+  // The room's own 3D model, so a card can open straight onto its cabinet
+  const roomRecord = (project.rooms || []).find(
+    (r, idx) => (r.room_name || `Room ${idx + 1}`) === activeRoom
+  );
+  const roomModel = roomRecord?.glb_url
+    ? { url: roomRecord.glb_url, name: roomRecord.glb_name || activeRoom }
+    : null;
+  const [modelFocus, setModelFocus] = useState(null); // { cabinetKey }
+
+  const openModelForCard = async (item) => {
+    if (!roomModel) return;
+    const rows = await base44.entities.ModelCabinetLink.filter({
+      project_id: project.id,
+      room_name: activeRoom,
+      production_item_id: item.id,
+    });
+    const cabinetKey = rows?.[0]?.cabinet_key || null;
+    if (!cabinetKey) {
+      toast({
+        title: "Not attached to a cabinet",
+        description: `${item.name} isn't linked to a cabinet in this room's model yet.`,
+      });
+    }
+    setModelFocus({ cabinetKey });
+  };
 
   // Same records the pickup list reads, so the tab badge always agrees with it
   const { openCount: pickupOpenCount } = useRoomPickupItems(project, activeRoom);
@@ -274,6 +301,7 @@ export default function RoomWorkspace({
       checked={selected.has(item.id)}
       onToggleCheck={() => toggleSelect(item.id)}
       onSend={() => sendItems([item])}
+      onViewModel={roomModel ? () => openModelForCard(item) : undefined}
       cardProps={cardPropsForCard}
     />
   );
@@ -647,6 +675,17 @@ export default function RoomWorkspace({
         rooms={project.rooms || []}
         isLoading={createMutation.isPending || updateMutation.isPending}
       />
+
+      {modelFocus && roomModel && (
+        <GlbViewer
+          file={roomModel}
+          projectId={project.id}
+          projectName={project.project_name}
+          roomName={activeRoom}
+          focusCabinetKey={modelFocus.cabinetKey}
+          onClose={() => setModelFocus(null)}
+        />
+      )}
     </div>
     </RoomPaneContext.Provider>,
     document.body

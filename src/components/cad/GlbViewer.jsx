@@ -15,7 +15,7 @@ import {
   makeCabinetLabel,
 } from "./modelCabinet";
 
-function GlbViewerInner({ file, onClose, projectId, projectName, roomName }) {
+function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey }) {
   const rootRef = useRef(null);
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
@@ -243,6 +243,27 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName }) {
       labelsRef.current.push(sprite);
     });
   }, [cabinetMode, links, cardsById, cabinetsReady]);
+
+  // Opened from a production card: land on that card's cabinet and frame it, so its
+  // place in the room is obvious instead of hunting for it in the model.
+  useEffect(() => {
+    if (!focusCabinetKey) return;
+    const group = keyToGroupRef.current.get(focusCabinetKey);
+    const info = group ? cabinetMetaRef.current.get(group) : null;
+    if (!info) return;
+    setSelectedCabinet({ group, key: info.key, name: info.name });
+
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+    const box = new THREE.Box3().setFromObject(group);
+    const center = box.getCenter(new THREE.Vector3());
+    const reach = Math.max(box.getSize(new THREE.Vector3()).length(), 1);
+    controls.target.copy(center);
+    camera.position.set(center.x + reach * 1.4, center.y + reach * 0.8, center.z + reach * 1.4);
+    camera.lookAt(center);
+    controls.update();
+  }, [focusCabinetKey, cabinetsReady]);
 
   // Tap/click to select. Pick mode selects on release; Orbit mode only selects on a
   // tap, so rotating or pinching the model never opens the panel.
@@ -545,7 +566,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName }) {
  * `projectId`, `projectName` and `roomName` turn on the cabinet side panel. Leave
  * them out (client portal, loose files) and the viewer behaves exactly as before.
  */
-export default function GlbViewer({ file, onClose, projectId, projectName, roomName }) {
+export default function GlbViewer({ file, onClose, projectId, projectName, roomName, focusCabinetKey }) {
   return createPortal(
     <GlbViewerInner
       file={file}
@@ -553,6 +574,7 @@ export default function GlbViewer({ file, onClose, projectId, projectName, roomN
       projectId={projectId}
       projectName={projectName}
       roomName={roomName}
+      focusCabinetKey={focusCabinetKey}
     />,
     document.body
   );
