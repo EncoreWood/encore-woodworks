@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronsLeft, Home, X } from "lucide-react";
+import { Box, ChevronsLeft, Home, X } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
@@ -60,6 +60,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   // project and room context (the client portal never passes them).
   const cabinetMode = !!projectId && !!roomName;
   const [selectedCabinet, setSelectedCabinet] = useState(null); // { group, key, name }
+  // Picking a cabinet only highlights it; its info opens from its own button, so the
+  // model stays in view while you tap around the room.
+  const [cabinetPanelOpen, setCabinetPanelOpen] = useState(false);
   const [cabinetsReady, setCabinetsReady] = useState(0);
   // The room panel sits where the cabinet panel does while no cabinet is picked.
   // On a phone it starts collapsed behind a small Room button, keeping the model full width.
@@ -338,6 +341,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     const info = group ? cabinetMetaRef.current.get(group) : null;
     if (!info) return;
     setSelectedCabinet({ group, key: info.key, name: info.name });
+    setCabinetPanelOpen(true);
 
     const camera = cameraRef.current;
     const controls = controlsRef.current;
@@ -351,12 +355,14 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     controls.update();
   }, [focusCabinetKey, cabinetsReady]);
 
-  // Tapping a task or item in the room panel opens that cabinet's own panel
+  // Tapping a task or item in the room panel highlights that cabinet and opens its
+  // info, since the tap was aimed at the cabinet rather than the room.
   const selectCabinetByKey = (key) => {
     const group = keyToGroupRef.current.get(key);
     const info = group ? cabinetMetaRef.current.get(group) : null;
     if (!info) return;
     setSelectedCabinet({ group, key: info.key, name: info.name });
+    setCabinetPanelOpen(true);
   };
 
   // Frame one object in the camera — the cabinet in cabinet-only view, the whole room on the way out.
@@ -366,7 +372,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     const camera = cameraRef.current;
     const controls = controlsRef.current;
     if (!object || !camera || !controls) return;
-    const lift = isPhone && cabinetMode && selectedCabinet ? 0.72 : 0;
+    const lift = isPhone && cabinetMode && cabinetPanelOpen ? 0.72 : 0;
     const box = new THREE.Box3().setFromObject(object);
     const center = box.getCenter(new THREE.Vector3());
     const reach = Math.max(box.getSize(new THREE.Vector3()).length(), 0.5);
@@ -497,7 +503,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       const hits = raycaster.intersectObjects(meshes, false);
 
       if (hits.length === 0) {
-        if (cabinetMode) setSelectedCabinet(null);
+        if (cabinetMode) { setSelectedCabinet(null); setCabinetPanelOpen(false); }
         else setPickedObject(null);
         return;
       }
@@ -512,6 +518,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           name: group.name || mesh.name || "Cabinet",
         };
         setSelectedCabinet({ group, key: info.key, name: info.name });
+        setCabinetPanelOpen(false);
         setPickedObject(null);
         return;
       }
@@ -589,11 +596,12 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     selectedCabinet.group.visible = false;
     setHiddenObjects(prev => [...prev, { mesh: selectedCabinet.group, name: selectedCabinet.name }]);
     setSelectedCabinet(null);
+    setCabinetPanelOpen(false);
   };
 
   // On a phone the cabinet sheet, or the room sheet, owns the bottom of the screen,
   // so the docked toolbar steps out of its way instead of sitting on top of it.
-  const hideToolbar = isPhone && cabinetMode && (!!selectedCabinet || roomPanelOpen);
+  const hideToolbar = isPhone && cabinetMode && (cabinetPanelOpen || roomPanelOpen);
 
   return (
     <div
@@ -682,7 +690,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
         )}
 
         {/* Cabinet side panel — right on desktop, bottom sheet on phones */}
-        {cabinetMode && selectedCabinet && (
+        {cabinetMode && selectedCabinet && cabinetPanelOpen && (
           <CabinetSidePanel
             cabinet={selectedCabinet}
             projectId={projectId}
@@ -693,7 +701,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             cardsById={cardsById}
             onLinksChanged={reloadLinks}
             onHide={hideSelectedCabinet}
-            onClose={() => setSelectedCabinet(null)}
+            onClose={() => setCabinetPanelOpen(false)}
             portalContainer={portalContainer}
             cardProps={cardProps}
             isolate={isolate}
@@ -747,6 +755,29 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
               className="absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg border border-r-0 border-slate-200 bg-white px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-lg hover:bg-slate-50"
             >
               <ChevronsLeft className="h-4 w-4" /> Room
+            </button>
+          )
+        )}
+
+        {/* A picked cabinet is only highlighted — its info opens from this button */}
+        {cabinetMode && selectedCabinet && !cabinetPanelOpen && (
+          isPhone ? (
+            <button
+              type="button"
+              onClick={() => setCabinetPanelOpen(true)}
+              className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
+              style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
+            >
+              <Box className="h-4 w-4 text-violet-500" /> Cabinet
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCabinetPanelOpen(true)}
+              title="Show the cabinet panel"
+              className="absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg border border-r-0 border-slate-200 bg-white px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-lg hover:bg-slate-50"
+            >
+              <Box className="h-4 w-4 text-violet-500" /> Cabinet
             </button>
           )
         )}
