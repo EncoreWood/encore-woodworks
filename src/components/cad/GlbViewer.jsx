@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, RotateCcw, Move, ZoomIn, Filter, MousePointer2 } from "lucide-react";
 import * as THREE from "three";
@@ -14,8 +14,8 @@ import {
   cabinetNameFor,
   makeCabinetLabel,
   cabinetParts,
-  isDoorPart,
 } from "./modelCabinet";
+import { CABINET_LAYERS, layerForPart } from "./cabinetLayers";
 
 function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
   const rootRef = useRef(null);
@@ -39,12 +39,10 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   // Cabinet-only view: the selected cabinet on its own, with its doors off and its
   // parts pulled apart.
   const [isolate, setIsolate] = useState(false);
-  const [doorsHidden, setDoorsHidden] = useState(false);
   const [explode, setExplode] = useState(0);
-  const [doorCount, setDoorCount] = useState(0);
   const [partCount, setPartCount] = useState(0);
-  const [partList, setPartList] = useState([]);   // [{ index, name, isDoor }]
-  const [hiddenParts, setHiddenParts] = useState([]);
+  const [partList, setPartList] = useState([]);   // [{ index, name, layer }]
+  const [hiddenLayers, setHiddenLayers] = useState([]);
   const partsRef = useRef({ container: null, parts: [] });
   const modelRef = useRef(null);
   const [portalContainer, setPortalContainer] = useState(null);
@@ -303,15 +301,13 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     const list = parts.map(({ node }, index) => ({
       index,
       name: node.name || `Part ${index + 1}`,
-      isDoor: isDoorPart(node),
+      layer: layerForPart(node),
     }));
     setPartList(list);
     setPartCount(parts.length);
-    setDoorCount(list.filter((part) => part.isDoor).length);
     setIsolate(false);
-    setDoorsHidden(false);
     setExplode(0);
-    setHiddenParts([]);
+    setHiddenLayers([]);
     parts.forEach(({ node, base }) => { node.position.copy(base); node.visible = true; });
   }, [selectedCabinet?.key, cabinetsReady]);
 
@@ -336,13 +332,21 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     }
   }, [isolate, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
 
-  // Each part can be hidden on its own, and the doors can come off in one go
+  // Layers: every part of a switched-off layer disappears from the cabinet
   useEffect(() => {
     partsRef.current.parts.forEach(({ node }, index) => {
-      const info = partList[index];
-      node.visible = !hiddenParts.includes(index) && !(doorsHidden && info?.isDoor);
+      node.visible = !hiddenLayers.includes(partList[index]?.layer);
     });
-  }, [partList, hiddenParts, doorsHidden, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
+  }, [partList, hiddenLayers, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
+
+  // The layers this cabinet actually has, in shop order, with how many parts each holds
+  const layers = useMemo(() => {
+    const counts = new Map();
+    partList.forEach(({ layer }) => counts.set(layer, (counts.get(layer) || 0) + 1));
+    return CABINET_LAYERS
+      .filter((layer) => counts.get(layer.key))
+      .map((layer) => ({ ...layer, count: counts.get(layer.key) }));
+  }, [partList]);
 
   // Explode: every part slides away from the cabinet's centre — 0 is assembled
   useEffect(() => {
@@ -360,12 +364,12 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       const partBox = new THREE.Box3().setFromObject(node);
       const dir = container.worldToLocal(partBox.getCenter(new THREE.Vector3())).sub(center);
       if (dir.lengthSq() < 1e-6) return;
-      node.position.copy(base).add(dir.normalize().multiplyScalar(explode * span));
+      node.position.copy(base).add(dir.normalize().multiplyScalar(explode * span * 1.8));
     });
   }, [explode, selectedCabinet?.key, cabinetsReady]);
 
-  const togglePart = (index) => {
-    setHiddenParts((prev) => (prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]));
+  const toggleLayer = (key) => {
+    setHiddenLayers((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   // Tap/click to select. Pick mode selects on release; Orbit mode only selects on a
@@ -609,15 +613,12 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
                 setIsolate(true);
               }
             }}
-            doorCount={doorCount}
-            doorsHidden={doorsHidden}
-            onToggleDoors={() => setDoorsHidden((v) => !v)}
             partCount={partCount}
             explode={explode}
             onExplodeChange={setExplode}
-            parts={partList}
-            hiddenParts={hiddenParts}
-            onTogglePart={togglePart}
+            layers={layers}
+            hiddenLayers={hiddenLayers}
+            onToggleLayer={toggleLayer}
           />
         )}
 
