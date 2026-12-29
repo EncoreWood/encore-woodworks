@@ -12,10 +12,11 @@ export default function CutlistFilesDialog({
   files,
   onOpenFile,
   onClose,
+  contentClassName = "",
 }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <DialogContent className={`max-w-md max-h-[80vh] overflow-y-auto ${contentClassName}`} onClick={(e) => e.stopPropagation()}>
         <DialogHeader>
           <DialogTitle className="text-sm">Cutlist — {item.name}</DialogTitle>
         </DialogHeader>

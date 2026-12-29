@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, RotateCcw, Move, ZoomIn, Filter, MousePointer2 } from "lucide-react";
+import { X } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
@@ -285,18 +285,31 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     controls.update();
   }, [focusCabinetKey, cabinetsReady]);
 
-  // Frame one object in the camera — the cabinet in cabinet-only view, the whole room on the way out
+  // Frame one object in the camera — the cabinet in cabinet-only view, the whole room on the way out.
+  // On a phone the cabinet sheet covers the lower part of the canvas, so the framed
+  // view is pulled back and lifted into the band that stays visible above it.
   const frameObject = (object) => {
     const camera = cameraRef.current;
     const controls = controlsRef.current;
     if (!object || !camera || !controls) return;
+    const lift = isPhone && cabinetMode && selectedCabinet ? 0.72 : 0;
     const box = new THREE.Box3().setFromObject(object);
     const center = box.getCenter(new THREE.Vector3());
     const reach = Math.max(box.getSize(new THREE.Vector3()).length(), 0.5);
+    const spread = (reach * 1.1) / Math.max(0.25, 1 - lift);
     controls.target.copy(center);
-    camera.position.set(center.x + reach * 1.1, center.y + reach * 0.7, center.z + reach * 1.1);
+    camera.position.set(center.x + spread, center.y + spread * 0.64, center.z + spread);
     camera.lookAt(center);
     controls.update();
+    if (lift > 0) {
+      const distance = camera.position.distanceTo(controls.target);
+      const viewHeight = 2 * distance * Math.tan((camera.fov * Math.PI) / 360);
+      const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+      const shift = down.multiplyScalar((viewHeight * lift) / 2);
+      camera.position.add(shift);
+      controls.target.add(shift);
+      controls.update();
+    }
   };
 
   // Capture the selected cabinet's movable parts and its doors

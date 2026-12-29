@@ -63,6 +63,9 @@ export default function CabinetSidePanel({
     onToggleWorking: reload(cardProps?.onToggleWorking),
     itemsById: cardProps?.itemsById,
     missingChildrenByParent: cardProps?.missingChildrenByParent,
+    // A PDF opened from here has to land above this full-screen viewer, so it
+    // opens in the app's in-place preview instead of a tab behind the model.
+    openPdfInPlace: true,
   };
 
   // A new cabinet starts on its own card list
@@ -150,7 +153,10 @@ export default function CabinetSidePanel({
 
   return (
     <>
-      <aside className="absolute left-0 right-0 bottom-0 top-auto z-30 flex max-h-[72%] flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl md:left-auto md:right-0 md:top-0 md:bottom-0 md:max-h-none md:w-[360px] md:rounded-none md:border-l md:border-t-0">
+      <aside
+        className="absolute left-0 right-0 bottom-0 top-auto z-40 flex max-h-[72%] flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl md:left-auto md:right-0 md:top-0 md:bottom-0 md:max-h-none md:w-[360px] md:rounded-none md:border-l md:border-t-0"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
         <div className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2.5">
           <Box className="h-4 w-4 flex-shrink-0 text-violet-500" />
           <div className="min-w-0 flex-1">
@@ -186,7 +192,10 @@ export default function CabinetSidePanel({
           onToggleLayer={onToggleLayer}
         />
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+          style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
+        >
           {view === "attach" ? (
             <AttachCardPicker
               projectId={projectId}

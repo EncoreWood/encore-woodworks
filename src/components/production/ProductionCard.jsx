@@ -70,6 +70,7 @@ export default function ProductionCard({
   onOpenRoomInfo,        // called with item to open the combined room workspace for its room
   hideStageChip,         // the board column / station queue already names the card's stage
   dialogLayerClass,      // extra stacking class for this card's dialogs (e.g. above a full-screen viewer)
+  openPdfInPlace,        // open a cutlist PDF in the in-place preview (used inside the 3D viewer)
 }) {
   const [showGlb, setShowGlb] = useState(false);
   const [glbFocusKey, setGlbFocusKey] = useState(null); // cabinet this card sits on
@@ -594,7 +595,8 @@ export default function ProductionCard({
         <CutlistRow
           item={item}
           onAnnotate={onAnnotate}
-          onOpenPdf={(file) => openPdfTab(file, item)}
+          onOpenPdf={openPdfInPlace ? (file) => openFilePreview(file) : (file) => openPdfTab(file, item)}
+          dialogLayerClass={dialogLayerClass}
           trailing={(item.room_name || onOpenRoomInfo) ? (
             <button
               type="button"
