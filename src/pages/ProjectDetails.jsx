@@ -632,7 +632,17 @@ export default function ProjectDetails() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    onClick={(e) => { e.stopPropagation(); setViewingRoomGlb({ url: room.glb_url, name: room.glb_name || room.room_name }); }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      // Project + room context turns on the cabinet side panel in the viewer
+                                      setViewingRoomGlb({
+                                        url: room.glb_url,
+                                        name: room.glb_name || room.room_name,
+                                        projectId: project.id,
+                                        projectName: project.project_name,
+                                        roomName: room.room_name || `Room ${idx + 1}`,
+                                      });
+                                    }}
                                     className="h-7 text-xs text-violet-600 border-violet-200 hover:bg-violet-50 gap-1"
                                   >
                                     <Box className="w-3 h-3" /> 3D Model View
@@ -902,7 +912,13 @@ export default function ProjectDetails() {
 
         {/* Room GLB Viewer */}
         {viewingRoomGlb && (
-          <GlbViewer file={viewingRoomGlb} onClose={() => setViewingRoomGlb(null)} />
+          <GlbViewer
+            file={viewingRoomGlb}
+            projectId={viewingRoomGlb.projectId}
+            projectName={viewingRoomGlb.projectName}
+            roomName={viewingRoomGlb.roomName}
+            onClose={() => setViewingRoomGlb(null)}
+          />
         )}
 
         {/* Room 3D Picker */}

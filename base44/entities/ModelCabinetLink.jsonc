@@ -1,0 +1,40 @@
+{
+  "name": "ModelCabinetLink",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project the 3D model belongs to"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name for reference"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room whose 3D model this cabinet lives in"
+    },
+    "model_url": {
+      "type": "string",
+      "description": "URL of the .glb model the cabinet was selected in. Kept for reference; links are matched by project, room and cabinet key so a re-uploaded file keeps its links."
+    },
+    "cabinet_key": {
+      "type": "string",
+      "description": "Stable identity of the cabinet inside the model: glTF node index, original group name and rounded position. Unique even when two cabinets share a name (three.js renames duplicates)."
+    },
+    "cabinet_name": {
+      "type": "string",
+      "description": "Display name of the cabinet group at the time it was linked"
+    },
+    "production_item_id": {
+      "type": "string",
+      "description": "ID of the ProductionItem card attached to this cabinet. Removing the link never deletes the card."
+    }
+  },
+  "required": [
+    "project_id",
+    "room_name",
+    "cabinet_key",
+    "production_item_id"
+  ]
+}

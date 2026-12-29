@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, RotateCcw, Move, ZoomIn, Filter, MousePointer2 } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import VisibilityPanel from "./VisibilityPanel";
+import CabinetSidePanel from "./CabinetSidePanel";
+import useRoomCabinetLinks from "./useRoomCabinetLinks";
+import {
+  resolveCabinetRoot,
+  cabinetForMesh,
+  cabinetKeyFor,
+  cabinetNameFor,
+  makeCabinetLabel,
+  cabinetParts,
+} from "./modelCabinet";
+import { CABINET_LAYERS, layerForPart } from "./cabinetLayers";
 
-function GlbViewerInner({ file, onClose }) {
+function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
+  const rootRef = useRef(null);
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
   const sceneRef = useRef(null);
@@ -17,6 +29,33 @@ function GlbViewerInner({ file, onClose }) {
   const [showVisibility, setShowVisibility] = useState(false);
   const [pickedObject, setPickedObject] = useState(null); // { mesh, name, screenX, screenY }
   const [hiddenObjects, setHiddenObjects] = useState([]);  // array of { mesh, name }
+
+  // Cabinet side panel: staff only, and only when a room's model is opened with its
+  // project and room context (the client portal never passes them).
+  const cabinetMode = !!projectId && !!roomName;
+  const [selectedCabinet, setSelectedCabinet] = useState(null); // { group, key, name }
+  const [cabinetsReady, setCabinetsReady] = useState(0);
+
+  // Cabinet-only view: the selected cabinet on its own, with its doors off and its
+  // parts pulled apart.
+  const [isolate, setIsolate] = useState(false);
+  const [explode, setExplode] = useState(0);
+  const [partCount, setPartCount] = useState(0);
+  const [partList, setPartList] = useState([]);   // [{ index, name, layer }]
+  const [hiddenLayers, setHiddenLayers] = useState([]);
+  const partsRef = useRef({ container: null, parts: [] });
+  const modelRef = useRef(null);
+  const [portalContainer, setPortalContainer] = useState(null);
+  const cabinetsRef = useRef(null);         // node whose direct children are the cabinets
+  const cabinetMetaRef = useRef(new Map()); // group -> { key, name }
+  const keyToGroupRef = useRef(new Map());  // key -> group
+  const highlightRef = useRef(null);
+  const labelsRef = useRef([]);
+  const { links, cardsById, reload: reloadLinks } = useRoomCabinetLinks({ projectId, roomName, enabled: cabinetMode });
+
+  // The card form opened from the panel must sit above this full-screen viewer,
+  // so it is portalled inside it rather than into <body>.
+  useEffect(() => { setPortalContainer(rootRef.current); }, []);
 
   // Detect iPad on mount
   useEffect(() => {
@@ -86,7 +125,25 @@ function GlbViewerInner({ file, onClose }) {
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z);
         model.position.sub(center);
+        modelRef.current = model;
         scene.add(model);
+
+        // Every direct child of the model's assembly node is one selectable cabinet
+        const cabinetRoot = resolveCabinetRoot(gltf);
+        cabinetsRef.current = cabinetRoot;
+        const meta = new Map();
+        const byKey = new Map();
+        if (cabinetRoot) {
+          cabinetRoot.children.forEach((group, index) => {
+            const info = { key: cabinetKeyFor(group, gltf, index), name: cabinetNameFor(group, index) };
+            meta.set(group, info);
+            byKey.set(info.key, group);
+          });
+        }
+        cabinetMetaRef.current = meta;
+        keyToGroupRef.current = byKey;
+        setSelectedCabinet(null);
+        setCabinetsReady((n) => n + 1);
 
         camera.position.set(maxDim * 1.5, maxDim * 0.8, maxDim * 1.5);
         camera.lookAt(0, 0, 0);
@@ -125,6 +182,10 @@ function GlbViewerInner({ file, onClose }) {
     return () => {
       cancelAnimationFrame(animId);
       ro.disconnect();
+      cabinetsRef.current = null;
+      modelRef.current = null;
+      cabinetMetaRef.current = new Map();
+      keyToGroupRef.current = new Map();
       controls.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
@@ -154,13 +215,173 @@ function GlbViewerInner({ file, onClose }) {
     }
   }, [mode]);
 
-  // Raycasting click handler for pick mode
+  // Outline the selected cabinet
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !selectedCabinet?.group) return;
+    const helper = new THREE.BoxHelper(selectedCabinet.group, 0x2563eb);
+    helper.material.depthTest = false;
+    scene.add(helper);
+    highlightRef.current = helper;
+    return () => {
+      scene.remove(helper);
+      helper.geometry.dispose();
+      helper.material.dispose();
+      if (highlightRef.current === helper) highlightRef.current = null;
+    };
+  }, [selectedCabinet]);
+
+  // Small labels naming the card attached to each cabinet that has one
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    labelsRef.current.forEach((sprite) => {
+      scene.remove(sprite);
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    });
+    labelsRef.current = [];
+    if (!cabinetMode || isolate) return;
+
+    const byKey = keyToGroupRef.current;
+    const seen = new Set();
+    links.forEach((link) => {
+      if (seen.has(link.cabinet_key)) return;
+      const group = byKey.get(link.cabinet_key);
+      const card = cardsById[link.production_item_id];
+      if (!group || !card) return;
+      seen.add(link.cabinet_key);
+      const sprite = makeCabinetLabel(card.name, group);
+      if (!sprite) return;
+      scene.add(sprite);
+      labelsRef.current.push(sprite);
+    });
+  }, [cabinetMode, links, cardsById, cabinetsReady, isolate]);
+
+  // Opened from a production card: land on that card's cabinet and frame it, so its
+  // place in the room is obvious instead of hunting for it in the model.
+  useEffect(() => {
+    if (!focusCabinetKey) return;
+    const group = keyToGroupRef.current.get(focusCabinetKey);
+    const info = group ? cabinetMetaRef.current.get(group) : null;
+    if (!info) return;
+    setSelectedCabinet({ group, key: info.key, name: info.name });
+
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+    const box = new THREE.Box3().setFromObject(group);
+    const center = box.getCenter(new THREE.Vector3());
+    const reach = Math.max(box.getSize(new THREE.Vector3()).length(), 1);
+    controls.target.copy(center);
+    camera.position.set(center.x + reach * 1.4, center.y + reach * 0.8, center.z + reach * 1.4);
+    camera.lookAt(center);
+    controls.update();
+  }, [focusCabinetKey, cabinetsReady]);
+
+  // Frame one object in the camera — the cabinet in cabinet-only view, the whole room on the way out
+  const frameObject = (object) => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!object || !camera || !controls) return;
+    const box = new THREE.Box3().setFromObject(object);
+    const center = box.getCenter(new THREE.Vector3());
+    const reach = Math.max(box.getSize(new THREE.Vector3()).length(), 0.5);
+    controls.target.copy(center);
+    camera.position.set(center.x + reach * 1.1, center.y + reach * 0.7, center.z + reach * 1.1);
+    camera.lookAt(center);
+    controls.update();
+  };
+
+  // Capture the selected cabinet's movable parts and its doors
+  useEffect(() => {
+    const group = selectedCabinet?.group;
+    const { container, parts } = cabinetParts(group);
+    partsRef.current = { container, parts };
+    const list = parts.map(({ node }, index) => ({
+      index,
+      name: node.name || `Part ${index + 1}`,
+      layer: layerForPart(node),
+    }));
+    setPartList(list);
+    setPartCount(parts.length);
+    setIsolate(false);
+    setExplode(0);
+    setHiddenLayers([]);
+    parts.forEach(({ node, base }) => { node.position.copy(base); node.visible = true; });
+  }, [selectedCabinet?.key, cabinetsReady]);
+
+  // Cabinet-only view: the rest of the room steps aside and this cabinet is framed
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+    const group = selectedCabinet?.group;
+    if (isolate && group) {
+      // Hide everything except the branch of the model that holds this cabinet
+      let node = group;
+      while (node && node !== model) {
+        const parent = node.parent;
+        if (!parent) break;
+        parent.children.forEach((child) => { if (child !== node) child.visible = false; });
+        node = parent;
+      }
+      frameObject(group);
+    } else {
+      model.traverse((obj) => { if (obj !== model) obj.visible = true; });
+      hiddenObjects.forEach((obj) => { obj.mesh.visible = false; });
+    }
+  }, [isolate, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
+
+  // Layers: every part of a switched-off layer disappears from the cabinet
+  useEffect(() => {
+    partsRef.current.parts.forEach(({ node }, index) => {
+      node.visible = !hiddenLayers.includes(partList[index]?.layer);
+    });
+  }, [partList, hiddenLayers, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
+
+  // The layers this cabinet actually has, in shop order, with how many parts each holds
+  const layers = useMemo(() => {
+    const counts = new Map();
+    partList.forEach(({ layer }) => counts.set(layer, (counts.get(layer) || 0) + 1));
+    return CABINET_LAYERS
+      .filter((layer) => counts.get(layer.key))
+      .map((layer) => ({ ...layer, count: counts.get(layer.key) }));
+  }, [partList]);
+
+  // Explode: every part slides away from the cabinet's centre — 0 is assembled
+  useEffect(() => {
+    const { container, parts } = partsRef.current;
+    if (!container || parts.length < 2) return;
+    parts.forEach(({ node, base }) => node.position.copy(base));
+    container.updateMatrixWorld(true);
+    if (!explode) return;
+    const box = new THREE.Box3().setFromObject(container);
+    const center = container.worldToLocal(box.getCenter(new THREE.Vector3()));
+    const span = Math.max(box.getSize(new THREE.Vector3()).length(), 0.1);
+    parts.forEach(({ node, base }) => {
+      // Where the part really sits — many exports bake the geometry in place and
+      // leave every node at the origin, so the node's own position says nothing.
+      const partBox = new THREE.Box3().setFromObject(node);
+      const dir = container.worldToLocal(partBox.getCenter(new THREE.Vector3())).sub(center);
+      if (dir.lengthSq() < 1e-6) return;
+      node.position.copy(base).add(dir.normalize().multiplyScalar(explode * span * 1.8));
+    });
+  }, [explode, selectedCabinet?.key, cabinetsReady]);
+
+  const toggleLayer = (key) => {
+    setHiddenLayers((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+
+  // Tap/click to select. Pick mode selects on release; Orbit mode only selects on a
+  // tap, so rotating or pinching the model never opens the panel.
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const handleClick = (e) => {
-      if (mode !== "pick") return;
+    let down = null;
+    let pointers = 0;
+
+    const pick = (e) => {
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       if (!scene || !camera) return;
@@ -175,18 +396,60 @@ function GlbViewerInner({ file, onClose }) {
       scene.traverse(obj => { if (obj.isMesh && obj.visible) meshes.push(obj); });
       const hits = raycaster.intersectObjects(meshes, false);
 
-      if (hits.length > 0) {
-        const mesh = hits[0].object;
-        const name = mesh.name || mesh.parent?.name || "Object";
-        setPickedObject({ mesh, name, screenX: e.clientX, screenY: e.clientY });
-      } else {
-        setPickedObject(null);
+      if (hits.length === 0) {
+        if (cabinetMode) setSelectedCabinet(null);
+        else setPickedObject(null);
+        return;
       }
+
+      const mesh = hits[0].object;
+
+      if (cabinetMode) {
+        // Selecting means the whole cabinet, never the single part that was clicked
+        const group = cabinetForMesh(mesh, cabinetsRef.current) || mesh;
+        const info = cabinetMetaRef.current.get(group) || {
+          key: `mesh|${group.name || mesh.name || "part"}`,
+          name: group.name || mesh.name || "Cabinet",
+        };
+        setSelectedCabinet({ group, key: info.key, name: info.name });
+        setPickedObject(null);
+        return;
+      }
+
+      const name = mesh.name || mesh.parent?.name || "Object";
+      setPickedObject({ mesh, name, screenX: e.clientX, screenY: e.clientY });
     };
 
-    container.addEventListener("click", handleClick);
-    return () => container.removeEventListener("click", handleClick);
-  }, [mode]);
+    const onPointerDown = (e) => {
+      pointers += 1;
+      down = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e) => {
+      pointers = Math.max(0, pointers - 1);
+      const start = down;
+      down = null;
+      // Part of a two-finger pinch/pan — never a selection
+      if (!start || pointers > 0) return;
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      if (mode === "pick" || (cabinetMode && moved <= 8)) pick(e);
+    };
+
+    container.addEventListener("pointerdown", onPointerDown);
+    container.addEventListener("pointerup", onPointerUp);
+    return () => {
+      container.removeEventListener("pointerdown", onPointerDown);
+      container.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [mode, cabinetMode]);
+
+  // Hiding a cabinet hides its whole group, and it stays restorable from the list
+  const hideSelectedCabinet = () => {
+    if (!selectedCabinet?.group) return;
+    selectedCabinet.group.visible = false;
+    setHiddenObjects(prev => [...prev, { mesh: selectedCabinet.group, name: selectedCabinet.name }]);
+    setSelectedCabinet(null);
+  };
 
   const modeBtn = (m, icon, label) => (
     <button
@@ -204,6 +467,7 @@ function GlbViewerInner({ file, onClose }) {
 
   return (
     <div
+      ref={rootRef}
       style={{
         position: "fixed",
         inset: 0,
@@ -314,8 +578,48 @@ function GlbViewerInner({ file, onClose }) {
         {/* Pick mode cursor hint */}
         {mode === "pick" && (
           <div style={{ position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", background: "rgba(30,41,59,0.85)", color: "white", borderRadius: 8, padding: "6px 16px", fontSize: 13, pointerEvents: "none", zIndex: 20 }}>
-            Click an object to select it
+            {cabinetMode ? "Tap a cabinet to see its cards" : "Click an object to select it"}
           </div>
+        )}
+
+        {/* Cabinet hint — tap works straight from Orbit too */}
+        {cabinetMode && !selectedCabinet && mode !== "pick" && (
+          <div style={{ position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", background: "rgba(30,41,59,0.8)", color: "white", borderRadius: 8, padding: "6px 16px", fontSize: 12, pointerEvents: "none", zIndex: 20 }}>
+            Tap a cabinet to see its production cards
+          </div>
+        )}
+
+        {/* Cabinet side panel — right on desktop, bottom sheet on phones */}
+        {cabinetMode && selectedCabinet && (
+          <CabinetSidePanel
+            cabinet={selectedCabinet}
+            projectId={projectId}
+            projectName={projectName}
+            roomName={roomName}
+            modelUrl={file.url}
+            links={links}
+            cardsById={cardsById}
+            onLinksChanged={reloadLinks}
+            onHide={hideSelectedCabinet}
+            onClose={() => setSelectedCabinet(null)}
+            portalContainer={portalContainer}
+            cardProps={cardProps}
+            isolate={isolate}
+            onToggleIsolate={() => {
+              if (isolate) {
+                setIsolate(false);
+                frameObject(modelRef.current || cabinetsRef.current);
+              } else {
+                setIsolate(true);
+              }
+            }}
+            partCount={partCount}
+            explode={explode}
+            onExplodeChange={setExplode}
+            layers={layers}
+            hiddenLayers={hiddenLayers}
+            onToggleLayer={toggleLayer}
+          />
         )}
 
         {/* Picked object popup */}
@@ -356,7 +660,7 @@ function GlbViewerInner({ file, onClose }) {
 
         {/* Hidden objects restore list */}
         {hiddenObjects.length > 0 && (
-          <div style={{ position: "absolute", top: 12, right: 12, background: "white", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "10px 12px", zIndex: 20, minWidth: 160 }}>
+          <div style={{ position: "absolute", top: 12, right: cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12, background: "white", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "10px 12px", zIndex: 20, minWidth: 160 }}>
             <p style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Hidden</p>
             {hiddenObjects.map((obj, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
@@ -381,6 +685,21 @@ function GlbViewerInner({ file, onClose }) {
   );
 }
 
-export default function GlbViewer({ file, onClose }) {
-  return createPortal(<GlbViewerInner file={file} onClose={onClose} />, document.body);
+/**
+ * `projectId`, `projectName` and `roomName` turn on the cabinet side panel. Leave
+ * them out (client portal, loose files) and the viewer behaves exactly as before.
+ */
+export default function GlbViewer({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
+  return createPortal(
+    <GlbViewerInner
+      file={file}
+      onClose={onClose}
+      projectId={projectId}
+      projectName={projectName}
+      roomName={roomName}
+      focusCabinetKey={focusCabinetKey}
+      cardProps={cardProps}
+    />,
+    document.body
+  );
 }

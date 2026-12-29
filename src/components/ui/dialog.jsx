@@ -26,12 +26,14 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
-const DialogContent = React.forwardRef(({ className, children, style, ...props }, ref) => {
+// `container` renders the dialog inside a given element instead of <body>, which
+// is how a dialog opened from a full-screen viewer sits above that viewer.
+const DialogContent = React.forwardRef(({ className, children, style, container, ...props }, ref) => {
   // Every dialog opens inside the area below the app's header bars, so its
   // title and close button are never covered by the navigation.
   const stripTop = useTabStripBottom();
   return (
-  <DialogPortal>
+  <DialogPortal container={container}>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}

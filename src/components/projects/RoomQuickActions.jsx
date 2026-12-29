@@ -18,7 +18,17 @@ export default function RoomQuickActions({ project, room, idx, roomName, onViewG
         <Button
           size="sm"
           variant="outline"
-          onClick={(e) => { e.stopPropagation(); onViewGlb({ url: room.glb_url, name: room.glb_name || roomName }); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            // Project + room context turns on the cabinet side panel in the viewer
+            onViewGlb({
+              url: room.glb_url,
+              name: room.glb_name || roomName,
+              projectId: project?.id,
+              projectName: project?.project_name,
+              roomName,
+            });
+          }}
           className="h-7 text-xs text-violet-600 border-violet-200 hover:bg-violet-50 gap-1"
         >
           <Box className="w-3 h-3" /> 3D Model View

@@ -72,6 +72,7 @@ export default function ProductionCard({
   dialogLayerClass,      // extra stacking class for this card's dialogs (e.g. above a full-screen viewer)
 }) {
   const [showGlb, setShowGlb] = useState(false);
+  const [glbFocusKey, setGlbFocusKey] = useState(null); // cabinet this card sits on
   const { openFilePreview } = useFilePreview();
   const [showCardGlb, setShowCardGlb] = useState(false);
   const [showSketch, setShowSketch] = useState(false);
@@ -159,7 +160,23 @@ export default function ProductionCard({
   return (
     <>
       {showGlb && roomGlbUrl && (
-        <GlbViewer file={{ url: roomGlbUrl, name: roomGlbName || "3D Model" }} onClose={() => setShowGlb(false)} />
+        <GlbViewer
+          file={{ url: roomGlbUrl, name: roomGlbName || "3D Model" }}
+          projectId={item.project_id}
+          projectName={item.project_name}
+          roomName={item.room_name}
+          focusCabinetKey={glbFocusKey}
+          cardProps={{
+            currentUser,
+            getProjectColor,
+            onMoveStage,
+            onToggleUrgent,
+            onToggleWorking,
+            itemsById,
+            missingChildrenByParent,
+          }}
+          onClose={() => { setShowGlb(false); setGlbFocusKey(null); }}
+        />
       )}
       {showCardGlb && cardGlbUrl && (
         <GlbViewer file={{ url: cardGlbUrl, name: cardGlbName }} onClose={() => setShowCardGlb(false)} />
@@ -428,7 +445,19 @@ export default function ProductionCard({
             {/* Room 3D model */}
             {roomGlbUrl && (
               <button
-                onClick={(e) => { e.stopPropagation(); setShowGlb(true); }}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setShowGlb(true);
+                  // Land on this card's own cabinet when it is linked to one
+                  const rows = await base44.entities.ModelCabinetLink
+                    .filter({
+                      project_id: item.project_id,
+                      room_name: item.room_name,
+                      production_item_id: item.id,
+                    })
+                    .catch(() => []);
+                  setGlbFocusKey(rows?.[0]?.cabinet_key || null);
+                }}
                 className="flex items-center justify-center w-6 h-6 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 hover:text-indigo-800 flex-shrink-0 transition-colors"
                 title="View room 3D model"
               >
