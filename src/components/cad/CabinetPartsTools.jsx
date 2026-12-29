@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Boxes, Check, ChevronDown, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 
-const BTN = "flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium";
+const BTN = "flex min-h-[36px] items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium";
 const IDLE = "border-slate-200 bg-white text-slate-600 hover:bg-slate-100";
 const ACTIVE = "border-violet-300 bg-violet-50 text-violet-700";
 

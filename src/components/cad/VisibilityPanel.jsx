@@ -20,7 +20,7 @@ function categorizeObject(name) {
   return "Other";
 }
 
-export default function VisibilityPanel({ scene, isIPad, fileUrl }) {
+export default function VisibilityPanel({ scene, isIPad, isPhone, fileUrl }) {
   const [objects, setObjects] = useState([]);
   const [grouped, setGrouped] = useState({});
   const [expandedGroups, setExpandedGroups] = useState({});
@@ -167,8 +167,23 @@ export default function VisibilityPanel({ scene, isIPad, fileUrl }) {
 
   if (objects.length === 0) return null;
 
-  // Container styles for iPad drawer vs desktop sidebar
-  const containerStyle = isIPad
+  // Container styles: phone drawer (above the docked toolbar), iPad drawer, desktop sidebar
+  const containerStyle = isPhone
+    ? {
+        position: "absolute",
+        bottom: "calc(58px + env(safe-area-inset-bottom))",
+        left: 0,
+        right: 0,
+        maxHeight: "45vh",
+        background: "white",
+        borderTop: "1px solid #e2e8f0",
+        borderRadius: "16px 16px 0 0",
+        boxShadow: "0 -4px 16px rgba(0,0,0,0.15)",
+        display: "flex",
+        flexDirection: "column",
+        zIndex: 20,
+      }
+    : isIPad
     ? {
         position: "absolute",
         bottom: 0,

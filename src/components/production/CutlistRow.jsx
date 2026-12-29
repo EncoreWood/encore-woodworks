@@ -15,6 +15,7 @@ export default function CutlistRow({
   onAnnotate,
   onOpenPdf,
   trailing,
+  dialogLayerClass,
 }) {
   const [showPicker, setShowPicker] = useState(false);
   const { openFilePreview } = useFilePreview();
@@ -82,6 +83,7 @@ export default function CutlistRow({
           files={files}
           onOpenFile={openFile}
           onClose={() => setShowPicker(false)}
+          contentClassName={dialogLayerClass}
         />
       )}
     </div>
