@@ -54,6 +54,20 @@ export default function CabinetSidePanel({
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(null);
+  const grabRef = useRef(null);
+
+  // Sliding the panel down happens at the top of the screen, which the browser
+  // reads as "pull down to reload". React's touch handlers are passive, so the
+  // gesture is cancelled with a native listener while a slide is in progress.
+  useEffect(() => {
+    const el = grabRef.current;
+    if (!el) return;
+    const blockReload = (e) => {
+      if (dragRef.current && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", blockReload, { passive: false });
+    return () => el.removeEventListener("touchmove", blockReload);
+  }, []);
 
   const onGrabDown = (e) => {
     dragRef.current = { startY: e.clientY, moved: 0 };
@@ -204,6 +218,7 @@ export default function CabinetSidePanel({
         {/* Grab handle: drag down (or tap) to slide the panel away and see the model */}
         <button
           type="button"
+          ref={grabRef}
           onPointerDown={onGrabDown}
           onPointerMove={onGrabMove}
           onPointerUp={onGrabEnd}
