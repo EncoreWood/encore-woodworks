@@ -166,6 +166,15 @@ export default function ProductionCard({
           projectName={item.project_name}
           roomName={item.room_name}
           focusCabinetKey={glbFocusKey}
+          cardProps={{
+            currentUser,
+            getProjectColor,
+            onMoveStage,
+            onToggleUrgent,
+            onToggleWorking,
+            itemsById,
+            missingChildrenByParent,
+          }}
           onClose={() => { setShowGlb(false); setGlbFocusKey(null); }}
         />
       )}

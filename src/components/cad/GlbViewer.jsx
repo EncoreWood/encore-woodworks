@@ -15,7 +15,7 @@ import {
   makeCabinetLabel,
 } from "./modelCabinet";
 
-function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey }) {
+function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
   const rootRef = useRef(null);
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
@@ -496,6 +496,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             onHide={hideSelectedCabinet}
             onClose={() => setSelectedCabinet(null)}
             portalContainer={portalContainer}
+            cardProps={cardProps}
           />
         )}
 
@@ -566,7 +567,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
  * `projectId`, `projectName` and `roomName` turn on the cabinet side panel. Leave
  * them out (client portal, loose files) and the viewer behaves exactly as before.
  */
-export default function GlbViewer({ file, onClose, projectId, projectName, roomName, focusCabinetKey }) {
+export default function GlbViewer({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
   return createPortal(
     <GlbViewerInner
       file={file}
@@ -575,6 +576,7 @@ export default function GlbViewer({ file, onClose, projectId, projectName, roomN
       projectName={projectName}
       roomName={roomName}
       focusCabinetKey={focusCabinetKey}
+      cardProps={cardProps}
     />,
     document.body
   );

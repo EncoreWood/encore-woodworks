@@ -3,9 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Box, EyeOff, FilePlus2, Link2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { computeTotalPoints } from "@/lib/cardPoints";
-import CabinetCardList from "./CabinetCardList";
 import AttachCardPicker from "./AttachCardPicker";
 import ProductionItemForm from "@/components/production/ProductionItemForm";
+import ProductionCard from "@/components/production/ProductionCard";
+import QuickReportMissingDialog from "@/components/production/QuickReportMissingDialog";
+
+// The panel sits inside the full-screen viewer, so its dialogs have to stack above it
+const DIALOG_LAYER = "z-[100010]";
 
 /**
  * The cabinet side panel of the 3D room model viewer: everything attached to the
@@ -24,11 +28,13 @@ export default function CabinetSidePanel({
   onHide,
   onClose,
   portalContainer,
+  cardProps,
 }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState("cards"); // cards | attach
   const [missingItems, setMissingItems] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [reportItem, setReportItem] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,6 +42,19 @@ export default function CabinetSidePanel({
   const cardIds = cabinetLinks.map((link) => link.production_item_id).filter(Boolean);
   const cards = cardIds.map((id) => cardsById[id]).filter(Boolean);
   const idsKey = cardIds.join(",");
+
+  // Only the card actions that work in place. Anything that opens a dialog owned by
+  // another page would be hidden behind this full-screen viewer.
+  const reload = (fn) => (fn ? async (...args) => { await fn(...args); await onLinksChanged(); } : undefined);
+  const safeCardProps = {
+    currentUser: cardProps?.currentUser,
+    getProjectColor: cardProps?.getProjectColor,
+    onMoveStage: reload(cardProps?.onMoveStage),
+    onToggleUrgent: reload(cardProps?.onToggleUrgent),
+    onToggleWorking: reload(cardProps?.onToggleWorking),
+    itemsById: cardProps?.itemsById,
+    missingChildrenByParent: cardProps?.missingChildrenByParent,
+  };
 
   // A new cabinet starts on its own card list
   useEffect(() => {
@@ -159,7 +178,52 @@ export default function CabinetSidePanel({
             />
           ) : (
             <>
-              <CabinetCardList cards={cards} missingItems={missingItems} onRemove={remove} />
+              {cards.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  No production cards attached to this cabinet yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {cards.map((card) => {
+                    const missing = missingItems.filter((row) => row.production_item_id === card.id);
+                    return (
+                      <div key={card.id}>
+                        {/* The real production card, so its info and actions match the board */}
+                        <ProductionCard
+                          item={card}
+                          isDragging={false}
+                          {...safeCardProps}
+                          onQuickReportMissing={(it) => setReportItem(it)}
+                          dialogLayerClass={DIALOG_LAYER}
+                        />
+
+                        {missing.length > 0 && (
+                          <div className="mt-1 space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700">Missing</p>
+                            {missing.map((row) => (
+                              <div key={row.id} className="flex items-start justify-between gap-2 text-[11px] text-amber-900">
+                                <span className="flex-1">
+                                  {row.item_description || row.description || "Missing part"}
+                                  {row.quantity ? ` × ${row.quantity}` : ""}
+                                </span>
+                                <span className="whitespace-nowrap font-semibold">{row.status || "Open"}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => remove(card.id)}
+                          className="mt-1 text-[11px] text-slate-400 hover:text-red-600"
+                        >
+                          Remove from cabinet
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="mt-3 flex gap-2">
                 <button
@@ -207,6 +271,15 @@ export default function CabinetSidePanel({
           isLoading={busy}
         />
       )}
+
+      {/* Hosted here so reporting a missing part works from the viewer */}
+      <QuickReportMissingDialog
+        open={!!reportItem}
+        onOpenChange={(open) => { if (!open) setReportItem(null); }}
+        item={reportItem}
+        currentUser={cardProps?.currentUser}
+        contentClassName={DIALOG_LAYER}
+      />
     </>
   );
 }

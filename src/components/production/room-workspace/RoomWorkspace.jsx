@@ -683,6 +683,7 @@ export default function RoomWorkspace({
           projectName={project.project_name}
           roomName={activeRoom}
           focusCabinetKey={modelFocus.cabinetKey}
+          cardProps={cardPropsForCard}
           onClose={() => setModelFocus(null)}
         />
       )}
