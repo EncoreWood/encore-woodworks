@@ -902,7 +902,13 @@ export default function ProjectDetails() {
 
         {/* Room GLB Viewer */}
         {viewingRoomGlb && (
-          <GlbViewer file={viewingRoomGlb} onClose={() => setViewingRoomGlb(null)} />
+          <GlbViewer
+            file={viewingRoomGlb}
+            projectId={viewingRoomGlb.projectId}
+            projectName={viewingRoomGlb.projectName}
+            roomName={viewingRoomGlb.roomName}
+            onClose={() => setViewingRoomGlb(null)}
+          />
         )}
 
         {/* Room 3D Picker */}

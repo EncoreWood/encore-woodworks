@@ -159,7 +159,13 @@ export default function ProductionCard({
   return (
     <>
       {showGlb && roomGlbUrl && (
-        <GlbViewer file={{ url: roomGlbUrl, name: roomGlbName || "3D Model" }} onClose={() => setShowGlb(false)} />
+        <GlbViewer
+          file={{ url: roomGlbUrl, name: roomGlbName || "3D Model" }}
+          projectId={item.project_id}
+          projectName={item.project_name}
+          roomName={item.room_name}
+          onClose={() => setShowGlb(false)}
+        />
       )}
       {showCardGlb && cardGlbUrl && (
         <GlbViewer file={{ url: cardGlbUrl, name: cardGlbName }} onClose={() => setShowCardGlb(false)} />

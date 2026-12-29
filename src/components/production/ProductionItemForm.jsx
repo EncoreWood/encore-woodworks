@@ -54,6 +54,9 @@ export default function ProductionItemForm({
   // else (including a prefilled optimizer draft) is a new card.
   mode,
   contentClassName = "",
+  // Renders the dialog inside this element instead of <body> — used when the form
+  // is opened from a full-screen viewer and must appear above it.
+  dialogContainer,
 }) {
   const [formData, setFormData] = useState(initialFormState);
   // Most recent explicit point edit, shown under the PTS field
@@ -288,7 +291,7 @@ export default function ProductionItemForm({
         onAttach={(file) => updateForm((prev) => ({ ...prev, files: [...(prev.files || []), file] }))}
       />
       <Dialog open={open && !showSketch} onOpenChange={(v) => { if (!showSketch) onOpenChange(v); }}>
-      <DialogContent className={`max-w-md flex flex-col max-h-[90vh] ${contentClassName}`}>
+      <DialogContent className={`max-w-md flex flex-col max-h-[90vh] ${contentClassName}`} container={dialogContainer}>
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="text-base font-semibold text-slate-900">
             {isEditMode ? "Edit Production Item" : "Add Production Item"}
