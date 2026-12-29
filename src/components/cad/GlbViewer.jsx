@@ -17,6 +17,14 @@ import {
   cabinetParts,
 } from "./modelCabinet";
 import { CABINET_LAYERS, layerForPart } from "./cabinetLayers";
+import {
+  modelObjectKey,
+  loadDeletedObjects,
+  saveDeletedObjects,
+  applyDeletedObjects,
+  isVisibleInTree,
+  deleteTargetFor,
+} from "@/lib/hiddenModelObjects";
 import useIsPhone from "@/hooks/useIsPhone";
 
 function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
@@ -32,6 +40,17 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   const [showVisibility, setShowVisibility] = useState(false);
   const [pickedObject, setPickedObject] = useState(null); // { mesh, name, screenX, screenY }
   const [hiddenObjects, setHiddenObjects] = useState([]);  // array of { mesh, name }
+
+  // Objects removed from this model for good — remembered per model, so the ceiling is
+  // gone every time this model is opened again. Restorable from the Deleted list.
+  const modelKey = useMemo(
+    () => modelObjectKey({ projectId, roomName, file }),
+    [projectId, roomName, file?.name, file?.url]
+  );
+  const [deletedNames, setDeletedNames] = useState(() => loadDeletedObjects(modelKey));
+  const deletedRef = useRef(deletedNames);
+  useEffect(() => { deletedRef.current = deletedNames; }, [deletedNames]);
+  useEffect(() => { setDeletedNames(loadDeletedObjects(modelKey)); }, [modelKey]);
 
   // Cabinet side panel: staff only, and only when a room's model is opened with its
   // project and room context (the client portal never passes them).
@@ -148,6 +167,8 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
         }
         cabinetMetaRef.current = meta;
         keyToGroupRef.current = byKey;
+        // Objects removed from this model earlier stay removed
+        applyDeletedObjects(model, deletedRef.current);
         setSelectedCabinet(null);
         setCabinetsReady((n) => n + 1);
 
@@ -348,8 +369,14 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     } else {
       model.traverse((obj) => { if (obj !== model) obj.visible = true; });
       hiddenObjects.forEach((obj) => { obj.mesh.visible = false; });
+      applyDeletedObjects(model, deletedRef.current);
     }
   }, [isolate, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
+
+  // Keep the scene matching the Deleted list (also covers a model loaded before it)
+  useEffect(() => {
+    applyDeletedObjects(modelRef.current, deletedNames);
+  }, [deletedNames, cabinetsReady]);
 
   // Layers: every part of a switched-off layer disappears from the cabinet
   useEffect(() => {
@@ -413,7 +440,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
       const meshes = [];
-      scene.traverse(obj => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+      scene.traverse(obj => { if (obj.isMesh && isVisibleInTree(obj)) meshes.push(obj); });
       const hits = raycaster.intersectObjects(meshes, false);
 
       if (hits.length === 0) {
@@ -473,6 +500,35 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       container.removeEventListener("click", onClick);
     };
   }, [mode, cabinetMode]);
+
+  // Removing an object for good: it leaves this model for every future visit, until it
+  // is put back from the Deleted list. The model file itself is never changed.
+  const deleteObject = (mesh) => {
+    const model = modelRef.current;
+    if (!mesh || !model) return;
+    const target = deleteTargetFor(mesh, { model, cabinetRoot: cabinetsRef.current });
+    const name = target?.name || "";
+    if (!target || !name) return;
+    target.visible = false;
+    setHiddenObjects((prev) => prev.filter((o) => o.mesh !== target && o.name !== name));
+    setPickedObject(null);
+    setDeletedNames((prev) => {
+      if (prev.includes(name)) return prev;
+      const next = [...prev, name];
+      saveDeletedObjects(modelKey, next);
+      return next;
+    });
+  };
+
+  const restoreObject = (name) => {
+    const model = modelRef.current;
+    if (model) model.traverse((obj) => { if (obj.name === name) obj.visible = true; });
+    setDeletedNames((prev) => {
+      const next = prev.filter((n) => n !== name);
+      saveDeletedObjects(modelKey, next);
+      return next;
+    });
+  };
 
   // Hiding a cabinet hides its whole group, and it stays restorable from the list
   const hideSelectedCabinet = () => {
@@ -617,7 +673,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
             padding: "12px 16px",
             zIndex: 30,
-            minWidth: 160,
+            minWidth: 210,
           }}>
             <p style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 10, maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pickedObject.name}</p>
             <div style={{ display: "flex", gap: 8 }}>
@@ -632,6 +688,13 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
                 Hide
               </button>
               <button
+                onClick={() => deleteObject(pickedObject.mesh)}
+                title="Remove this object from the model for good"
+                style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+              >
+                Delete
+              </button>
+              <button
                 onClick={() => setPickedObject(null)}
                 style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #e2e8f0", background: "white", color: "#64748b", fontSize: 12, cursor: "pointer" }}
               >
@@ -641,24 +704,53 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           </div>
         )}
 
-        {/* Hidden objects restore list */}
-        {hiddenObjects.length > 0 && (
-          <div style={{ position: "absolute", top: 12, right: cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12, background: "white", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "10px 12px", zIndex: 20, minWidth: 160 }}>
-            <p style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Hidden</p>
-            {hiddenObjects.map((obj, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 12, color: "#1e293b", maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{obj.name}</span>
-                <button
-                  onClick={() => {
-                    obj.mesh.visible = true;
-                    setHiddenObjects(prev => prev.filter((_, idx) => idx !== i));
-                  }}
-                  style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #22c55e", background: "#f0fdf4", color: "#16a34a", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
-                >
-                  Show
-                </button>
+        {/* Hidden + deleted objects lists */}
+        {(hiddenObjects.length > 0 || deletedNames.length > 0) && (
+          <div style={{ position: "absolute", top: 12, right: cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12, background: "white", border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", padding: "10px 12px", zIndex: 20, minWidth: 180, maxHeight: "70vh", overflowY: "auto" }}>
+            {hiddenObjects.length > 0 && (
+              <>
+                <p style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Hidden</p>
+                {hiddenObjects.map((obj, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+                    <span style={{ fontSize: 12, color: "#1e293b", maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{obj.name}</span>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <button
+                        onClick={() => {
+                          obj.mesh.visible = true;
+                          setHiddenObjects(prev => prev.filter((_, idx) => idx !== i));
+                        }}
+                        style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #22c55e", background: "#f0fdf4", color: "#16a34a", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
+                      >
+                        Show
+                      </button>
+                      <button
+                        onClick={() => deleteObject(obj.mesh)}
+                        title="Remove from this model for good"
+                        style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 36, padding: "8px 10px", borderRadius: 8, border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+            {deletedNames.length > 0 && (
+              <div style={{ marginTop: hiddenObjects.length > 0 ? 10 : 0, borderTop: hiddenObjects.length > 0 ? "1px solid #f1f5f9" : "none", paddingTop: hiddenObjects.length > 0 ? 10 : 0 }}>
+                <p style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Deleted</p>
+                {deletedNames.map((name) => (
+                  <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+                    <span style={{ fontSize: 12, color: "#64748b", maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                    <button
+                      onClick={() => restoreObject(name)}
+                      style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "white", color: "#475569", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         )}
       </div>
