@@ -27,6 +27,8 @@ import {
   deleteTargetFor,
 } from "@/lib/hiddenModelObjects";
 import useIsPhone from "@/hooks/useIsPhone";
+import { base44 } from "@/api/base44Client";
+import { cabinetStatusKey } from "@/lib/cabinetStatus";
 
 function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
   const rootRef = useRef(null);
@@ -75,6 +77,39 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   const highlightRef = useRef(null);
   const labelsRef = useRef([]);
   const { links, cardsById, reload: reloadLinks } = useRoomCabinetLinks({ projectId, roomName, enabled: cabinetMode });
+
+  // Where each cabinet really is: open missing / pickup items point at cards, and the
+  // room itself is signed off once it is installed. The label colour follows that.
+  const [openItemCardIds, setOpenItemCardIds] = useState(() => new Set());
+  const [roomInstalled, setRoomInstalled] = useState(false);
+  useEffect(() => {
+    if (!cabinetMode) return;
+    let alive = true;
+    const sameRoom = (name) => (name || "").trim().toLowerCase() === (roomName || "").trim().toLowerCase();
+    Promise.all([
+      base44.entities.MissingItem.filter({ project_id: projectId }),
+      base44.entities.PickupItem.filter({ project_id: projectId }),
+      base44.entities.Project.get(projectId),
+    ])
+      .then(([missing, pickup, project]) => {
+        if (!alive) return;
+        const ids = new Set();
+        (missing || []).forEach((row) => {
+          const done = ["Completed", "Resolved"].includes(row.status);
+          if (!row.archived && !done && row.production_item_id && sameRoom(row.room_name)) ids.add(row.production_item_id);
+        });
+        (pickup || []).forEach((row) => {
+          if (!row.archived && (row.stage || row.status) !== "resolved" && row.production_item_id && sameRoom(row.room_name)) {
+            ids.add(row.production_item_id);
+          }
+        });
+        setOpenItemCardIds(ids);
+        const room = (project?.rooms || []).find((r) => sameRoom(r.room_name));
+        setRoomInstalled(!!room?.completed);
+      })
+      .catch((err) => console.error("Cabinet status load failed:", err));
+    return () => { alive = false; };
+  }, [cabinetMode, projectId, roomName]);
 
   // The card form opened from the panel must sit above this full-screen viewer,
   // so it is portalled inside it rather than into <body>.
@@ -279,12 +314,17 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       const card = cardsById[link.production_item_id];
       if (!group || !card) return;
       seen.add(link.cabinet_key);
-      const sprite = makeCabinetLabel(card.name, group);
+      const status = cabinetStatusKey({
+        card,
+        hasOpenItem: openItemCardIds.has(card.id),
+        installed: roomInstalled,
+      });
+      const sprite = makeCabinetLabel(card.name, group, status);
       if (!sprite) return;
       scene.add(sprite);
       labelsRef.current.push(sprite);
     });
-  }, [cabinetMode, links, cardsById, cabinetsReady, isolate]);
+  }, [cabinetMode, links, cardsById, cabinetsReady, isolate, openItemCardIds, roomInstalled]);
 
   // Opened from a production card: land on that card's cabinet and frame it, so its
   // place in the room is obvious instead of hunting for it in the model.

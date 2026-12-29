@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CABINET_STATUS_COLORS } from "@/lib/cabinetStatus";
 
 /**
  * Mozaik / SimLab exports nest everything as
@@ -72,7 +73,7 @@ export function cabinetParts(group) {
  * Small billboard label naming the card attached to a cabinet, parked above its
  * bounding box. One canvas texture per labelled cabinet, nothing per frame.
  */
-export function makeCabinetLabel(text, group) {
+export function makeCabinetLabel(text, group, statusKey = "staged") {
   const label = String(text || "").trim();
   if (!label) return null;
 
@@ -88,7 +89,7 @@ export function makeCabinetLabel(text, group) {
   canvas.height = height;
 
   ctx.font = `600 ${fontSize}px Arial, sans-serif`;
-  ctx.fillStyle = "rgba(37,99,235,0.94)";
+  ctx.fillStyle = CABINET_STATUS_COLORS[statusKey] || CABINET_STATUS_COLORS.staged;
   if (ctx.roundRect) {
     ctx.beginPath();
     ctx.roundRect(0, 0, width, height, 16);
