@@ -18,7 +18,7 @@ function detectType(name) {
   return "other";
 }
 
-function FileChip({ file, onDelete }) {
+function FileChip({ file, onDelete, project, roomName }) {
   const [view3d, setView3d] = useState(false);
   const isImg = file.file_type === "image";
   return (
@@ -47,7 +47,15 @@ function FileChip({ file, onDelete }) {
       >
         <Trash2 className="w-3 h-3" />
       </button>
-      {view3d && <GlbViewer file={{ url: file.file_url, name: file.label || file.file_name }} onClose={() => setView3d(false)} />}
+      {view3d && (
+        <GlbViewer
+          file={{ url: file.file_url, name: file.label || file.file_name }}
+          projectId={project?.id}
+          projectName={project?.project_name}
+          roomName={roomName}
+          onClose={() => setView3d(false)}
+        />
+      )}
     </div>
   );
 }
@@ -131,7 +139,7 @@ function CategorySection({ project, roomName, roomId, category, label, accept, i
           ) : (
             <div className="grid grid-cols-3 gap-2">
               {all.map(f => (
-                <FileChip key={f.id} file={f} onDelete={() => { if (confirm("Delete this file?")) delMut.mutate(f.id); }} />
+                <FileChip key={f.id} file={f} project={project} roomName={roomName} onDelete={() => { if (confirm("Delete this file?")) delMut.mutate(f.id); }} />
               ))}
             </div>
           )}
