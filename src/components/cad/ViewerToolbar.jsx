@@ -1,4 +1,4 @@
-import { Filter, Move, MousePointer2, RotateCcw, Tag, X, ZoomIn } from "lucide-react";
+import { Filter, Move, MousePointer2, Tag, X, ZoomIn } from "lucide-react";
 
 /**
  * The 3D viewer's mode toolbar. On a phone it is a compact bar docked to the
@@ -11,7 +11,7 @@ export default function ViewerToolbar({ mode, onMode, isPhone, bottomOffset = 32
   const modeBtn = (key, Icon, label) => (
     <button
       key={key}
-      onPointerDown={(e) => { e.stopPropagation(); onMode(key); }}
+      onPointerDown={(e) => { e.stopPropagation(); onMode(mode === key ? "orbit" : key); }}
       className={`flex flex-col items-center justify-center select-none touch-manipulation transition-all ${
         isPhone ? "flex-1 min-w-0 gap-0.5 rounded-lg px-1 py-1.5 text-[10px]" : "gap-1 rounded-xl px-4 py-3 text-sm"
       } font-medium ${
@@ -65,7 +65,6 @@ export default function ViewerToolbar({ mode, onMode, isPhone, bottomOffset = 32
 
   return (
     <div style={wrapStyle}>
-      {modeBtn("orbit", RotateCcw, "Orbit")}
       {modeBtn("pan", Move, "Pan")}
       {modeBtn("zoom", ZoomIn, "Zoom")}
       {modeBtn("pick", MousePointer2, "Pick")}
