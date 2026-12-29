@@ -38,6 +38,9 @@ export default function CabinetSidePanel({
   partCount,
   explode,
   onExplodeChange,
+  parts,
+  hiddenParts,
+  onTogglePart,
 }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState("cards"); // cards | attach
@@ -184,6 +187,9 @@ export default function CabinetSidePanel({
           partCount={partCount}
           explode={explode}
           onExplodeChange={onExplodeChange}
+          parts={parts}
+          hiddenParts={hiddenParts}
+          onTogglePart={onTogglePart}
         />
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">

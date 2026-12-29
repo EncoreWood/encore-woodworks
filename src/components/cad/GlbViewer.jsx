@@ -43,8 +43,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   const [explode, setExplode] = useState(0);
   const [doorCount, setDoorCount] = useState(0);
   const [partCount, setPartCount] = useState(0);
+  const [partList, setPartList] = useState([]);   // [{ index, name, isDoor }]
+  const [hiddenParts, setHiddenParts] = useState([]);
   const partsRef = useRef({ container: null, parts: [] });
-  const doorNodesRef = useRef([]);
   const modelRef = useRef(null);
   const [portalContainer, setPortalContainer] = useState(null);
   const cabinetsRef = useRef(null);         // node whose direct children are the cabinets
@@ -299,14 +300,19 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     const group = selectedCabinet?.group;
     const { container, parts } = cabinetParts(group);
     partsRef.current = { container, parts };
-    doorNodesRef.current = parts.map((p) => p.node).filter(isDoorPart);
+    const list = parts.map(({ node }, index) => ({
+      index,
+      name: node.name || `Part ${index + 1}`,
+      isDoor: isDoorPart(node),
+    }));
+    setPartList(list);
     setPartCount(parts.length);
-    setDoorCount(doorNodesRef.current.length);
+    setDoorCount(list.filter((part) => part.isDoor).length);
     setIsolate(false);
     setDoorsHidden(false);
     setExplode(0);
-    parts.forEach(({ node, base }) => node.position.copy(base));
-    doorNodesRef.current.forEach((node) => { node.visible = true; });
+    setHiddenParts([]);
+    parts.forEach(({ node, base }) => { node.position.copy(base); node.visible = true; });
   }, [selectedCabinet?.key, cabinetsReady]);
 
   // Cabinet-only view: the rest of the room steps aside and this cabinet is framed
@@ -327,14 +333,16 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     } else {
       model.traverse((obj) => { if (obj !== model) obj.visible = true; });
       hiddenObjects.forEach((obj) => { obj.mesh.visible = false; });
-      if (doorsHidden) doorNodesRef.current.forEach((node) => { node.visible = false; });
     }
-  }, [isolate, selectedCabinet?.key, cabinetsReady, hiddenObjects, doorsHidden]);
+  }, [isolate, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
 
-  // Doors off: the whole part that carries a door disappears, the rest of the cabinet stays
+  // Each part can be hidden on its own, and the doors can come off in one go
   useEffect(() => {
-    doorNodesRef.current.forEach((node) => { node.visible = !doorsHidden; });
-  }, [doorsHidden, selectedCabinet?.key, cabinetsReady]);
+    partsRef.current.parts.forEach(({ node }, index) => {
+      const info = partList[index];
+      node.visible = !hiddenParts.includes(index) && !(doorsHidden && info?.isDoor);
+    });
+  }, [partList, hiddenParts, doorsHidden, selectedCabinet?.key, cabinetsReady, hiddenObjects]);
 
   // Explode: every part slides away from the cabinet's centre — 0 is assembled
   useEffect(() => {
@@ -347,11 +355,18 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     const center = container.worldToLocal(box.getCenter(new THREE.Vector3()));
     const span = Math.max(box.getSize(new THREE.Vector3()).length(), 0.1);
     parts.forEach(({ node, base }) => {
-      const dir = base.clone().sub(center);
+      // Where the part really sits — many exports bake the geometry in place and
+      // leave every node at the origin, so the node's own position says nothing.
+      const partBox = new THREE.Box3().setFromObject(node);
+      const dir = container.worldToLocal(partBox.getCenter(new THREE.Vector3())).sub(center);
       if (dir.lengthSq() < 1e-6) return;
-      node.position.copy(base).add(dir.normalize().multiplyScalar(explode * span * 0.5));
+      node.position.copy(base).add(dir.normalize().multiplyScalar(explode * span));
     });
   }, [explode, selectedCabinet?.key, cabinetsReady]);
+
+  const togglePart = (index) => {
+    setHiddenParts((prev) => (prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]));
+  };
 
   // Tap/click to select. Pick mode selects on release; Orbit mode only selects on a
   // tap, so rotating or pinching the model never opens the panel.
@@ -600,6 +615,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             partCount={partCount}
             explode={explode}
             onExplodeChange={setExplode}
+            parts={partList}
+            hiddenParts={hiddenParts}
+            onTogglePart={togglePart}
           />
         )}
 
