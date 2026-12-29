@@ -71,6 +71,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   // Cabinet-only view: the selected cabinet on its own, with its doors off and its
   // parts pulled apart.
   const [isolate, setIsolate] = useState(false);
+  // Cabinet name labels can be turned off so the room is easier to read;
+  // tapping a cabinet still selects it and opens its panel.
+  const [showCabinetNames, setShowCabinetNames] = useState(true);
   const [explode, setExplode] = useState(0);
   const [partCount, setPartCount] = useState(0);
   const [partList, setPartList] = useState([]);   // [{ index, name, layer }]
@@ -311,7 +314,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       sprite.material.dispose();
     });
     labelsRef.current = [];
-    if (!cabinetMode || isolate) return;
+    if (!cabinetMode || isolate || !showCabinetNames) return;
 
     const byKey = keyToGroupRef.current;
     const seen = new Set();
@@ -331,7 +334,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       scene.add(sprite);
       labelsRef.current.push(sprite);
     });
-  }, [cabinetMode, links, cardsById, cabinetsReady, isolate, openItemCardIds, roomInstalled]);
+  }, [cabinetMode, links, cardsById, cabinetsReady, isolate, openItemCardIds, roomInstalled, showCabinetNames]);
 
   // Opened from a production card: land on that card's cabinet and frame it, so its
   // place in the room is obvious instead of hunting for it in the model.
@@ -666,6 +669,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             bottomOffset={isIPad ? 280 : 32}
             showVisibility={showVisibility}
             onToggleVisibility={() => setShowVisibility((v) => !v)}
+            showNamesControl={cabinetMode}
+            showNames={showCabinetNames}
+            onToggleNames={() => setShowCabinetNames((v) => !v)}
             onClose={onClose}
           />
         )}

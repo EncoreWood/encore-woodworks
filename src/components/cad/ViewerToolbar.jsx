@@ -1,11 +1,11 @@
-import { Filter, Move, MousePointer2, RotateCcw, X, ZoomIn } from "lucide-react";
+import { Filter, Move, MousePointer2, RotateCcw, Tag, X, ZoomIn } from "lucide-react";
 
 /**
  * The 3D viewer's mode toolbar. On a phone it is a compact bar docked to the
  * bottom edge (all six controls share the width, clear of the home indicator);
  * on tablet and desktop it stays the floating pill it always was.
  */
-export default function ViewerToolbar({ mode, onMode, isPhone, bottomOffset = 32, showVisibility, onToggleVisibility, onClose }) {
+export default function ViewerToolbar({ mode, onMode, isPhone, bottomOffset = 32, showVisibility, onToggleVisibility, showNamesControl, showNames, onToggleNames, onClose }) {
   const iconSize = isPhone ? 16 : 20;
 
   const modeBtn = (key, Icon, label) => (
@@ -69,6 +69,21 @@ export default function ViewerToolbar({ mode, onMode, isPhone, bottomOffset = 32
       {modeBtn("pan", Move, "Pan")}
       {modeBtn("zoom", ZoomIn, "Zoom")}
       {modeBtn("pick", MousePointer2, "Pick")}
+      {showNamesControl && (
+        <button
+          onPointerDown={(e) => { e.stopPropagation(); onToggleNames(); }}
+          title={showNames ? "Hide cabinet names" : "Show cabinet names"}
+          style={{
+            ...toolStyle,
+            border: `1px solid ${showNames ? "#ddd6fe" : "#cbd5e1"}`,
+            background: showNames ? "#f5f3ff" : "#f8fafc",
+            color: showNames ? "#7c3aed" : "#64748b",
+          }}
+        >
+          <Tag size={iconSize} />
+          Names
+        </button>
+      )}
       {!isPhone && <div style={{ width: 1, height: 48, background: "#e2e8f0", margin: "0 4px" }} />}
       <button
         onPointerDown={() => onToggleVisibility()}
