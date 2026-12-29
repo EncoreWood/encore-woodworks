@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronsLeft, Home, X } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import VisibilityPanel from "./VisibilityPanel";
 import ViewerToolbar from "./ViewerToolbar";
 import CabinetSidePanel from "./CabinetSidePanel";
+import RoomSidePanel from "./RoomSidePanel";
 import HiddenObjectsMenu from "./HiddenObjectsMenu";
 import useRoomCabinetLinks from "./useRoomCabinetLinks";
 import {
@@ -60,6 +61,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   const cabinetMode = !!projectId && !!roomName;
   const [selectedCabinet, setSelectedCabinet] = useState(null); // { group, key, name }
   const [cabinetsReady, setCabinetsReady] = useState(0);
+  // The room panel sits where the cabinet panel does while no cabinet is picked.
+  // On a phone it starts collapsed behind a small Room button, keeping the model full width.
+  const [roomPanelOpen, setRoomPanelOpen] = useState(!isPhone);
 
   // Cabinet-only view: the selected cabinet on its own, with its doors off and its
   // parts pulled apart.
@@ -347,6 +351,14 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     controls.update();
   }, [focusCabinetKey, cabinetsReady]);
 
+  // Tapping a task or item in the room panel opens that cabinet's own panel
+  const selectCabinetByKey = (key) => {
+    const group = keyToGroupRef.current.get(key);
+    const info = group ? cabinetMetaRef.current.get(group) : null;
+    if (!info) return;
+    setSelectedCabinet({ group, key: info.key, name: info.name });
+  };
+
   // Frame one object in the camera — the cabinet in cabinet-only view, the whole room on the way out.
   // On a phone the cabinet sheet covers the lower part of the canvas, so the framed
   // view is pulled back and lifted into the band that stays visible above it.
@@ -579,9 +591,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     setSelectedCabinet(null);
   };
 
-  // On a phone the cabinet sheet owns the bottom of the screen, so the docked
-  // toolbar steps out of its way instead of sitting on top of it.
-  const hideToolbar = isPhone && cabinetMode && !!selectedCabinet;
+  // On a phone the cabinet sheet, or the room sheet, owns the bottom of the screen,
+  // so the docked toolbar steps out of its way instead of sitting on top of it.
+  const hideToolbar = isPhone && cabinetMode && (!!selectedCabinet || roomPanelOpen);
 
   return (
     <div
@@ -702,6 +714,43 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           />
         )}
 
+        {/* Room panel — same place and style as the cabinet panel while nothing is picked */}
+        {cabinetMode && !selectedCabinet && roomPanelOpen && (
+          <RoomSidePanel
+            projectId={projectId}
+            projectName={projectName}
+            roomName={roomName}
+            links={links}
+            cardsById={cardsById}
+            isPhone={isPhone}
+            onSelectCabinet={selectCabinetByKey}
+            onClose={() => setRoomPanelOpen(false)}
+          />
+        )}
+
+        {/* Reopening the collapsed room panel */}
+        {cabinetMode && !selectedCabinet && !roomPanelOpen && (
+          isPhone ? (
+            <button
+              type="button"
+              onClick={() => setRoomPanelOpen(true)}
+              className="absolute right-3 z-30 flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-lg"
+              style={{ bottom: "calc(70px + env(safe-area-inset-bottom))" }}
+            >
+              <Home className="h-4 w-4 text-violet-500" /> Room
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRoomPanelOpen(true)}
+              title="Show the room panel"
+              className="absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg border border-r-0 border-slate-200 bg-white px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-lg hover:bg-slate-50"
+            >
+              <ChevronsLeft className="h-4 w-4" /> Room
+            </button>
+          )
+        )}
+
         {/* Picked object popup */}
         {pickedObject && (
           <div style={{
@@ -750,7 +799,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           hiddenObjects={hiddenObjects}
           deletedNames={deletedNames}
           top={12}
-          right={cabinetMode && selectedCabinet && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12}
+          right={cabinetMode && (selectedCabinet || roomPanelOpen) && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 372 : 12}
           onShow={(i) => {
             const obj = hiddenObjects[i];
             if (!obj) return;

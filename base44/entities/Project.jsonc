@@ -536,6 +536,10 @@
           "notes": {
             "type": "string"
           },
+          "staff_notes": {
+            "type": "string",
+            "description": "Internal staff notes for this room, written from the 3D room viewer's room panel. Never shown in the client portal."
+          },
           "room_tasks": {
             "type": "array",
             "description": "Task checklist for this room, shown in the Room Notes section",
