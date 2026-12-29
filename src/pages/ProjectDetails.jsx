@@ -350,7 +350,9 @@ export default function ProjectDetails() {
 
   return (
     <PageSlideWrapper>
-    <div className="min-h-screen bg-slate-50">
+    {/* Fills the tab's own height instead of 100vh, so the page can't be scrolled
+        past its content into an empty grey band. */}
+    <div className="min-h-full bg-slate-50">
       <div className="max-w-5xl mx-auto px-4 py-3 sm:px-6 sm:py-8 lg:px-8">
         {/* Header — Client Info */}
         <div className="mb-3 sm:mb-6">
@@ -500,9 +502,9 @@ export default function ProjectDetails() {
             {/* Rooms */}
             {(activeTab === "info" || currentUser?.role !== "admin") && (
             <Card className="p-6 bg-white border-0 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="text-lg font-semibold text-slate-900">Rooms ({project.rooms?.length || 0})</h2>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {project.rooms?.length > 0 && (
                     <div
                       className="flex items-center gap-2"
@@ -585,7 +587,7 @@ export default function ProjectDetails() {
                           {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                         </button>
                         <DoorOpen className={cn("w-5 h-5 mt-0.5", room.completed ? "text-emerald-600" : "text-amber-500")} />
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <div className="mb-2">
                             <div className="flex items-center gap-2 flex-wrap mb-2">
                               <button type="button" onClick={() => setWorkspaceRoomIdx(idx)} className="text-left" title="Open room workspace">

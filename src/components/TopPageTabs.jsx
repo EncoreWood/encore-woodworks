@@ -134,6 +134,8 @@ export default function TopPageTabs({
           box-shadow:0 6px 16px -10px rgba(30,41,59,.55);
           font-family:inherit;
         }
+        /* Tabs never push the right-hand controls off the screen: the strip gives way
+           (min-width:0) and the controls sit above anything that runs under them. */
         .encore-tpt .tpt-scroll{
           display:flex; align-items:center; gap:6px; flex:1; min-width:0;
           overflow:visible;
@@ -269,6 +271,7 @@ export default function TopPageTabs({
         .encore-tpt .tpt-pin svg{ width:13px; height:13px; }
         .encore-tpt .tpt-right{
           display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto;
+          position:relative; z-index:2;
         }
         .encore-tpt .tpt-icon-btn{
           width:34px; height:34px; border:0; padding:0; border-radius:10px;

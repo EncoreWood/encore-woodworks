@@ -688,7 +688,7 @@ export default function Layout({ children, currentPageName }) {
     : [];
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ backgroundColor: "#d1d5db" }}>
+    <div className="h-dvh overflow-hidden flex flex-col" style={{ backgroundColor: "#f1f5f9" }}>
       {/* Neumorphic soft-UI treatment for the sidebar nav (adapted from Sidebar Nav 3) */}
       <style>{`
         .encore-neu-surface{
