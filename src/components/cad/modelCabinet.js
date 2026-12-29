@@ -104,6 +104,9 @@ export function makeCabinetLabel(text, group) {
     new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false })
   );
 
+  // The model is re-centred right after it loads, so the group's cached world matrix can
+  // still be one frame behind — measure with fresh matrices or the label lands far away.
+  group.updateWorldMatrix(true, true);
   const box = new THREE.Box3().setFromObject(group);
   const size = box.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.y, size.z) || 1;
