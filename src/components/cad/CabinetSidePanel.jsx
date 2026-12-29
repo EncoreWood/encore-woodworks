@@ -167,7 +167,7 @@ export default function CabinetSidePanel({
             type="button"
             onClick={onHide}
             title="Hide this cabinet"
-            className="flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+            className="flex min-h-[36px] touch-manipulation items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
           >
             <EyeOff className="h-3.5 w-3.5" /> Hide
           </button>
@@ -175,7 +175,7 @@ export default function CabinetSidePanel({
             type="button"
             onClick={onClose}
             title="Close"
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="flex min-h-[36px] min-w-[36px] touch-manipulation items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>

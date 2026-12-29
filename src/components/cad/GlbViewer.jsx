@@ -399,6 +399,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
 
     let down = null;
     let pointers = 0;
+    let tapped = false;
 
     const pick = (e) => {
       const scene = sceneRef.current;
@@ -448,17 +449,28 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       pointers = Math.max(0, pointers - 1);
       const start = down;
       down = null;
-      // Part of a two-finger pinch/pan — never a selection
-      if (!start || pointers > 0) return;
-      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-      if (mode === "pick" || (cabinetMode && moved <= 8)) pick(e);
+      // Part of a two-finger pinch/pan, or a drag that rotated the model — never a selection
+      if (!start || pointers > 0) { tapped = false; return; }
+      tapped = Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 8;
+    };
+
+    // Select on the tap's own click, never on pointerup: the panel opens the instant a
+    // cabinet is picked, and the click that ends the same tap would otherwise land on
+    // whatever button is under the finger by then (hiding the cabinet instead of
+    // showing its cards).
+    const onClick = (e) => {
+      if (!tapped) return;
+      tapped = false;
+      if (mode === "pick" || cabinetMode) pick(e);
     };
 
     container.addEventListener("pointerdown", onPointerDown);
     container.addEventListener("pointerup", onPointerUp);
+    container.addEventListener("click", onClick);
     return () => {
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointerup", onPointerUp);
+      container.removeEventListener("click", onClick);
     };
   }, [mode, cabinetMode]);
 
@@ -641,7 +653,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
                     obj.mesh.visible = true;
                     setHiddenObjects(prev => prev.filter((_, idx) => idx !== i));
                   }}
-                  style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, border: "1px solid #22c55e", background: "#f0fdf4", color: "#16a34a", cursor: "pointer", whiteSpace: "nowrap" }}
+                  style={{ fontSize: 12, fontWeight: 600, minHeight: 36, minWidth: 64, padding: "8px 12px", borderRadius: 8, border: "1px solid #22c55e", background: "#f0fdf4", color: "#16a34a", cursor: "pointer", whiteSpace: "nowrap", touchAction: "manipulation" }}
                 >
                   Show
                 </button>
