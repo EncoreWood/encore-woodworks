@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import VisibilityPanel from "./VisibilityPanel";
+import ViewerToolbar from "./ViewerToolbar";
 import CabinetSidePanel from "./CabinetSidePanel";
 import useRoomCabinetLinks from "./useRoomCabinetLinks";
 import {
@@ -16,6 +17,7 @@ import {
   cabinetParts,
 } from "./modelCabinet";
 import { CABINET_LAYERS, layerForPart } from "./cabinetLayers";
+import useIsPhone from "@/hooks/useIsPhone";
 
 function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focusCabinetKey, cardProps }) {
   const rootRef = useRef(null);
@@ -26,6 +28,7 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   const [mode, setMode] = useState("orbit");
   const [loading, setLoading] = useState(true);
   const [isIPad, setIsIPad] = useState(false);
+  const isPhone = useIsPhone();
   const [showVisibility, setShowVisibility] = useState(false);
   const [pickedObject, setPickedObject] = useState(null); // { mesh, name, screenX, screenY }
   const [hiddenObjects, setHiddenObjects] = useState([]);  // array of { mesh, name }
@@ -57,10 +60,13 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
   // so it is portalled inside it rather than into <body>.
   useEffect(() => { setPortalContainer(rootRef.current); }, []);
 
-  // Detect iPad on mount
+  // Detect a real iPad on mount. iPhone user agents also carry "like Mac OS X",
+  // so a phone must never be mistaken for an iPad and get the iPad offsets.
   useEffect(() => {
-    const ua = navigator.userAgent;
-    setIsIPad(/iPad|Mac OS/.test(ua) && navigator.maxTouchPoints > 2);
+    const ua = navigator.userAgent || "";
+    const isPhoneUa = /iPhone|iPod/.test(ua);
+    const iPad = !isPhoneUa && (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    setIsIPad(iPad);
   }, []);
 
   useEffect(() => {
@@ -451,23 +457,14 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
     setSelectedCabinet(null);
   };
 
-  const modeBtn = (m, icon, label) => (
-    <button
-      onPointerDown={(e) => { e.stopPropagation(); setMode(m); }}
-      className={`flex flex-col items-center gap-1 px-4 py-3 rounded-xl text-sm font-medium transition-all select-none touch-manipulation ${
-        mode === m
-          ? "bg-slate-800 text-white shadow-md"
-          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 active:bg-slate-100"
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
-  );
+  // On a phone the cabinet sheet owns the bottom of the screen, so the docked
+  // toolbar steps out of its way instead of sitting on top of it.
+  const hideToolbar = isPhone && cabinetMode && !!selectedCabinet;
 
   return (
     <div
       ref={rootRef}
+      className="fixed"
       style={{
         position: "fixed",
         inset: 0,
@@ -518,62 +515,23 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
           </div>
         )}
 
-        {/* Floating toolbar — always visible, fixed inside the viewer */}
-        <div
-          style={{
-            position: "absolute",
-            bottom: isIPad ? 280 : 32,
-            left: "50%",
-            transform: "translateX(-50%)",
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            background: "rgba(255,255,255,0.95)",
-            backdropFilter: "blur(8px)",
-            borderRadius: 20,
-            padding: "12px 16px",
-            border: "1px solid #e2e8f0",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.15)",
-            zIndex: 10,
-          }}
-        >
-          {modeBtn("orbit", <RotateCcw size={20} />, "Orbit")}
-          {modeBtn("pan", <Move size={20} />, "Pan")}
-          {modeBtn("zoom", <ZoomIn size={20} />, "Zoom")}
-          {modeBtn("pick", <MousePointer2 size={20} />, "Pick")}
-          <div style={{ width: 1, height: 48, background: "#e2e8f0", margin: "0 4px" }} />
-          <button
-            onPointerDown={() => setShowVisibility(!showVisibility)}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 4,
-              padding: "12px 16px",
-              borderRadius: 12,
-              border: `1px solid ${showVisibility ? "#bfdbfe" : "#cbd5e1"}`,
-              background: showVisibility ? "#eff6ff" : "#f8fafc",
-              color: showVisibility ? "#3b82f6" : "#64748b",
-              fontSize: 14,
-              fontWeight: 500,
-              cursor: "pointer",
-              touchAction: "manipulation",
-            }}
-          >
-            <Filter size={20} />
-            Filter
-          </button>
-          <button
-            onPointerDown={onClose}
-            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "12px 16px", borderRadius: 12, border: "1px solid #fecaca", background: "#fff1f2", color: "#ef4444", fontSize: 14, fontWeight: 500, cursor: "pointer", touchAction: "manipulation" }}
-          >
-            <X size={20} />
-            Exit
-          </button>
-        </div>
+        {/* Mode toolbar — docked at the bottom on phones, floating on tablet/desktop */}
+        {!hideToolbar && (
+          <ViewerToolbar
+            mode={mode}
+            onMode={setMode}
+            isPhone={isPhone}
+            bottomOffset={isIPad ? 280 : 32}
+            showVisibility={showVisibility}
+            onToggleVisibility={() => setShowVisibility((v) => !v)}
+            onClose={onClose}
+          />
+        )}
 
         {/* Visibility Panel */}
-        {sceneRef.current && showVisibility && <VisibilityPanel scene={sceneRef.current} isIPad={isIPad} fileUrl={file.url} />}
+        {sceneRef.current && showVisibility && (
+          <VisibilityPanel scene={sceneRef.current} isIPad={isIPad} isPhone={isPhone} fileUrl={file.url} />
+        )}
 
         {/* Pick mode cursor hint */}
         {mode === "pick" && (
