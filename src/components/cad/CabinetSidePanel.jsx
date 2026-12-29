@@ -9,6 +9,7 @@ import ProductionItemForm from "@/components/production/ProductionItemForm";
 import ProductionCard from "@/components/production/ProductionCard";
 import QuickReportMissingDialog from "@/components/production/QuickReportMissingDialog";
 import CabinetPartsTools from "./CabinetPartsTools";
+import CabinetNotesTasks from "./CabinetNotesTasks";
 
 // The panel sits inside the full-screen viewer, so its dialogs have to stack above it
 const DIALOG_LAYER = "z-[100010]";
@@ -332,6 +333,17 @@ export default function CabinetSidePanel({
               </div>
 
               {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+
+              {/* The cabinet's own files, notes and tasks — independent of its cards */}
+              <div className="mt-4 border-t border-slate-200 pt-3">
+                <CabinetNotesTasks
+                  projectId={projectId}
+                  projectName={projectName}
+                  roomName={roomName}
+                  cabinetKey={cabinet.key}
+                  cabinetName={cabinet.name}
+                />
+              </div>
             </>
           )}
         </div>

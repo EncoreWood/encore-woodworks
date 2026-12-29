@@ -1,0 +1,91 @@
+{
+  "name": "CabinetNote",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project the cabinet's 3D model belongs to"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name for reference"
+    },
+    "room_name": {
+      "type": "string",
+      "description": "Room whose 3D model this cabinet lives in"
+    },
+    "cabinet_key": {
+      "type": "string",
+      "description": "Stable identity of the cabinet inside the model, so its files, notes and tasks follow the cabinet even if the model is re-uploaded"
+    },
+    "cabinet_name": {
+      "type": "string",
+      "description": "Display name of the cabinet at the time it was saved"
+    },
+    "files": {
+      "type": "array",
+      "description": "Files and images attached to this cabinet, stored privately and signed when opened",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Original file name"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Private storage reference for the file"
+          },
+          "type": {
+            "type": "string",
+            "description": "MIME type, used to show image thumbnails"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-text notes for this cabinet"
+    },
+    "tasks": {
+      "type": "array",
+      "description": "Checklist of things to do on this cabinet",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Local id of the checklist item"
+          },
+          "text": {
+            "type": "string",
+            "description": "What needs doing"
+          },
+          "done": {
+            "type": "boolean",
+            "default": false
+          },
+          "completed_at": {
+            "type": "string",
+            "description": "ISO timestamp of when it was checked off"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "project_id",
+    "room_name",
+    "cabinet_key"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
