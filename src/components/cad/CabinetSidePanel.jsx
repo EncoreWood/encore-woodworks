@@ -7,6 +7,7 @@ import AttachCardPicker from "./AttachCardPicker";
 import ProductionItemForm from "@/components/production/ProductionItemForm";
 import ProductionCard from "@/components/production/ProductionCard";
 import QuickReportMissingDialog from "@/components/production/QuickReportMissingDialog";
+import CabinetPartsTools from "./CabinetPartsTools";
 
 // The panel sits inside the full-screen viewer, so its dialogs have to stack above it
 const DIALOG_LAYER = "z-[100010]";
@@ -29,6 +30,14 @@ export default function CabinetSidePanel({
   onClose,
   portalContainer,
   cardProps,
+  isolate,
+  onToggleIsolate,
+  doorCount,
+  doorsHidden,
+  onToggleDoors,
+  partCount,
+  explode,
+  onExplodeChange,
 }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState("cards"); // cards | attach
@@ -165,6 +174,17 @@ export default function CabinetSidePanel({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        <CabinetPartsTools
+          isolate={isolate}
+          onToggleIsolate={onToggleIsolate}
+          doorCount={doorCount}
+          doorsHidden={doorsHidden}
+          onToggleDoors={onToggleDoors}
+          partCount={partCount}
+          explode={explode}
+          onExplodeChange={onExplodeChange}
+        />
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
           {view === "attach" ? (

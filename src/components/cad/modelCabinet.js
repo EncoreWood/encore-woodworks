@@ -46,6 +46,28 @@ export function cabinetNameFor(group, index) {
   return `Cabinet ${index + 1}`;
 }
 
+/** True when a cabinet part, or anything inside it, is named as a door. */
+export function isDoorPart(node) {
+  let found = false;
+  node.traverse((child) => {
+    if (!found && typeof child.name === "string" && /door/i.test(child.name)) found = true;
+  });
+  return found;
+}
+
+/**
+ * The movable parts of one cabinet: its direct children, or the children of its
+ * single wrapper node. Each part keeps the position it sits at when assembled.
+ */
+export function cabinetParts(group) {
+  if (!group) return { container: null, parts: [] };
+  const container = group.children.length === 1 ? group.children[0] : group;
+  return {
+    container,
+    parts: container.children.map((node) => ({ node, base: node.position.clone() })),
+  };
+}
+
 /**
  * Small billboard label naming the card attached to a cabinet, parked above its
  * bounding box. One canvas texture per labelled cabinet, nothing per frame.
