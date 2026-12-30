@@ -177,7 +177,7 @@ function RoomItem({ room, selectedRoomId, unreadCounts = {}, projects = [], onSe
   const isSelected = selectedRoomId === room.id;
   const unread = (unreadCounts && unreadCounts[room.id]) || 0;
   const RoomIcon = getRoomIcon(room.icon);
-  const markColor = color || (room.project_id ? '#3b82f6' : '#94a3b8');
+  const markColor = room.icon_color || color || (room.project_id ? '#3b82f6' : '#94a3b8');
   return (
     <button
       onClick={() => onSelect(room)}
@@ -642,7 +642,7 @@ export default function ChatBoard() {
                   Rooms
                 </button>
                 {ActiveRoomIcon ? (
-                  <ActiveRoomIcon className="w-5 h-5 flex-shrink-0" style={{ color: accentColor }} />
+                  <ActiveRoomIcon className="w-5 h-5 flex-shrink-0" style={{ color: activeRoom?.icon_color || accentColor }} />
                 ) : (
                   <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: accentColor }} />
                 )}
@@ -905,7 +905,13 @@ export default function ChatBoard() {
         onOpenChange={(open) => !open && setIconRoom(null)}
         roomName={iconRoom?.name}
         currentIcon={iconRoom?.icon}
+        currentColor={iconRoom?.icon_color}
         onSelect={(icon) => iconRoom && updateRoomMutation.mutate({ id: iconRoom.id, data: { icon } })}
+        onSelectColor={(icon_color) => {
+          if (!iconRoom) return;
+          updateRoomMutation.mutate({ id: iconRoom.id, data: { icon_color } });
+          setIconRoom(prev => (prev ? { ...prev, icon_color } : prev));
+        }}
       />
 
       {/* Settings Dialog */}
@@ -925,7 +931,7 @@ export default function ChatBoard() {
                     title={RoomIcon ? 'Change room icon' : 'Add room icon'}
                   >
                     {RoomIcon
-                      ? <RoomIcon className="w-4 h-4" style={{ color: getRoomColor(room, projects) || '#64748b' }} />
+                      ? <RoomIcon className="w-4 h-4" style={{ color: room.icon_color || getRoomColor(room, projects) || '#64748b' }} />
                       : <Plus className="w-4 h-4 text-slate-400" />}
                   </button>
                   <span className="text-sm font-medium text-slate-800">{room.name}</span>

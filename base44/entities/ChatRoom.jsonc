@@ -24,6 +24,10 @@
     "icon": {
       "type": "string",
       "description": "Icon shown beside the room name in the chat list, saved as the icon's name (e.g. HardHat, Truck). Empty means the room keeps its plain colored dot."
+    },
+    "icon_color": {
+      "type": "string",
+      "description": "Hex color for the room's icon (e.g. #2563eb). Empty means the icon uses the project's card color, or grey."
     }
   },
   "required": [
