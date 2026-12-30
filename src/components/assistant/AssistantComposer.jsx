@@ -120,7 +120,7 @@ export default function AssistantComposer({ onSend, disabled }) {
               ? "Listening… speak now"
               : "Ask about projects, production, schedules, bids, inventory…"
           }
-          className="max-h-32 min-h-[36px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
+          className="max-h-32 min-h-[36px] resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none focus-visible:ring-0 md:text-sm"
         />
         <input
           ref={fileInputRef}
