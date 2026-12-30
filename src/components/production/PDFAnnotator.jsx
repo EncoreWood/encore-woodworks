@@ -75,6 +75,8 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const pageRefs = useRef({});        // page number → wrapper element
   const canvasRefs = useRef({});      // page number → annotation canvas element
   const panStartRef = useRef(null);
+  const panTouchRef = useRef(null);        // one-finger drag pan on touch devices
+  const panOffsetsRef = useRef({});        // mirror of `panOffsets` for the touch handlers
   const lastTouchDistRef = useRef(null);   // distance at pinch start (gesture anchor)
   const hasAutoFitRef = useRef(false);
   const scaleRef = useRef(0.5);                 // mirror of `scale` for use in stale-closure-safe touch handlers
@@ -83,6 +85,9 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
   const setLive = useCallback((v) => { liveScaleRef.current = v; setLiveScale(v); }, []);
 
   useEffect(() => { scaleRef.current = scale; }, [scale]);
+  useEffect(() => { panOffsetsRef.current = panOffsets; }, [panOffsets]);
+  // A new zoom level re-centres the page: drop any drag offset left from before.
+  useEffect(() => { setPanOffsets({}); }, [scale]);
 
   const pageNumberRef = useRef(pageNumber);
   useEffect(() => { pageNumberRef.current = pageNumber; }, [pageNumber]);
@@ -270,14 +275,46 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
 
   // ── Touch handlers ────────────────────────────────────────────────────────────
   // Fingers scroll naturally (native pan-y); 2 fingers pinch-zoom (CSS scale, no PDF
-  // re-render mid-gesture). Stylus (Apple Pencil) falls through to pointer handlers.
+  // re-render mid-gesture); once the page is bigger than the window, one finger
+  // drags it around so any corner can be brought into view. Stylus (Apple Pencil)
+  // falls through to pointer handlers.
+  // How far a page may be dragged: only as far as it actually overflows the view.
+  const clampPan = (page, x, y) => {
+    const box = scrollContainerRef.current;
+    const size = sizesRef.current[page];
+    if (!box || !size) return { x, y };
+    const maxX = Math.max(0, (size.width - box.clientWidth) / 2);
+    const maxY = Math.max(0, (size.height - box.clientHeight) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  };
+
+  // True once the page is wider (or taller) than the viewer, i.e. worth dragging.
+  const pageOverflows = (page) => {
+    const box = scrollContainerRef.current;
+    const size = sizesRef.current[page];
+    if (!box || !size) return false;
+    return size.width > box.clientWidth + 2 || size.height > box.clientHeight + 2;
+  };
+
   const handleTouchStart = (e) => {
     if ([...e.touches].some(t => t.touchType === "stylus")) return;
     if (e.touches.length === 2) {
       e.preventDefault();
+      panTouchRef.current = null;
       const t0 = e.touches[0], t1 = e.touches[1];
       lastTouchDistRef.current = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-      setPinchPage(pageNumber);
+      setPinchPage(pageNumberRef.current);
+      return;
+    }
+    if (e.touches.length === 1) {
+      const page = pageNumberRef.current;
+      if (!pageOverflows(page)) { panTouchRef.current = null; return; }
+      const t = e.touches[0];
+      const cur = panOffsetsRef.current[page] || { x: 0, y: 0 };
+      panTouchRef.current = { page, x: t.clientX, y: t.clientY, offsetX: cur.x, offsetY: cur.y };
     }
   };
 
@@ -292,6 +329,15 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
       const ratio = dist / lastTouchDistRef.current;
       const minL = 0.3 / s, maxL = 3 / s;
       setLive(Math.max(minL, Math.min(maxL, ratio)));
+      return;
+    }
+    // One finger on a zoomed-in page: drag the page instead of scrolling it.
+    if (e.touches.length === 1 && panTouchRef.current) {
+      e.preventDefault();
+      const d = panTouchRef.current;
+      const t = e.touches[0];
+      const next = clampPan(d.page, d.offsetX + (t.clientX - d.x), d.offsetY + (t.clientY - d.y));
+      setPanOffsets(prev => ({ ...prev, [d.page]: next }));
     }
   };
 
@@ -308,6 +354,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
     }
     if (e.touches.length === 0) {
       lastTouchDistRef.current = null;
+      panTouchRef.current = null;
       setPinchPage(null);
     }
   };
@@ -1194,7 +1241,7 @@ export default function PDFAnnotator({ open, onOpenChange, pdfUrl, annotations =
         {/* PDF pages — scrollable stack, one annotation canvas per page */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto bg-slate-100 rounded-lg select-none"
+          className="flex-1 overflow-y-auto overflow-x-hidden bg-slate-100 rounded-lg select-none"
           style={{ touchAction: "pan-y" }}
         >
           <Document
