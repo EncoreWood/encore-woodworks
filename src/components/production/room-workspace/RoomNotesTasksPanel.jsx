@@ -4,6 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Square, CheckSquare, Loader2, Pencil, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import useRoomOnsiteImages from "./useRoomOnsiteImages";
+import OnsiteImageViewer from "./OnsiteImageViewer";
 
 /**
  * Light-theme notes + task checklist editor for a room, used in the Room
@@ -16,6 +18,8 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
   const [text, setText] = useState("");
   const [newTask, setNewTask] = useState("");
   const [busyTask, setBusyTask] = useState("");
+  // The onsite photo a picture task points at, opened full size from its row.
+  const [openPhoto, setOpenPhoto] = useState(null);
 
   const roomIndex = (project?.rooms || []).findIndex(
     r => (r.room_name || "").toLowerCase().trim() === (roomName || "").toLowerCase().trim()
@@ -38,6 +42,14 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
     },
     enabled: !!project?.id && !!roomName,
   });
+
+  // The room's onsite photos, already cached by the Images section, so a task
+  // row can open the exact picture it was placed on.
+  const { data: onsite } = useRoomOnsiteImages(project?.id, roomName);
+  const openTaskPhoto = (task) => {
+    const photo = (onsite?.photos || []).find((p) => p.id === task.photo_id);
+    setOpenPhoto(photo || { id: task.photo_id, file_name: task.photo_file_name });
+  };
 
   const saveMutation = useMutation({
     mutationFn: ({ patch }) => {
@@ -200,7 +212,12 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
                     ? <Loader2 className="w-4 h-4 animate-spin" />
                     : t.done ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
                 </button>
-                <div className="flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openTaskPhoto(t)}
+                  className="flex-1 min-w-0 text-left"
+                  title="Open the picture this task is on"
+                >
                   <span className={cn("text-xs break-words block", t.done ? "line-through text-slate-400" : "text-slate-700")}>
                     {t.text}
                   </span>
@@ -209,7 +226,7 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
                     <span className="truncate">{t.photo_file_name || "Onsite photo"}</span>
                     {t.assignee_name && <span className="truncate">· {t.assignee_name}</span>}
                   </span>
-                </div>
+                </button>
               </div>
             ))}
           </div>
@@ -235,6 +252,18 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
           </div>
         )}
       </div>
+
+      {/* The picture a task sits on, opened full size with its notes and tasks */}
+      {openPhoto?.id && (
+        <OnsiteImageViewer
+          image={openPhoto}
+          project={project}
+          roomName={roomName}
+          onClose={() => setOpenPhoto(null)}
+          showNotes
+          onChanged={() => qc.invalidateQueries({ queryKey: ["roomPhotoTasks", project.id, roomName] })}
+        />
+      )}
     </div>
   );
 }
