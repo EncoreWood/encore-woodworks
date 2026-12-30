@@ -301,11 +301,11 @@ export default function ProjectTimelineSection({ project }) {
   const showSpinner = isLoading;
 
   return (
-    <Card className="p-6 bg-white border-0 shadow-sm">
+    <Card className="p-4 sm:p-6 bg-white border-0 shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <h2 className="text-lg font-semibold text-slate-900">Project Timeline</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50">
             <CalendarDays className={showOnCalendar ? "w-4 h-4 text-indigo-600" : "w-4 h-4 text-slate-400"} />
             <span className="text-sm font-medium text-slate-700 hidden sm:inline">On Calendar</span>

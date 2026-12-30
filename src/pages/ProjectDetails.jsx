@@ -9,10 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
@@ -20,9 +18,9 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-ArrowLeft, Edit, Trash2, User, Mail, Phone, MapPin, Calendar,
-DollarSign, Palette, Wrench, FileText, Loader2, DoorOpen,
-ExternalLink, Plus, Eye, PackageOpen, Paintbrush, TreePine, Save, X, Box, Upload, Archive, ArchiveRestore,
+ArrowLeft, Edit, Trash2, User, Mail, Phone, MapPin,
+Palette, Wrench, FileText, Loader2, DoorOpen,
+ExternalLink, Plus, Eye, Paintbrush, TreePine, Save, X, Box, Upload, Archive, ArchiveRestore,
 ChevronDown, ChevronRight, Pencil
 } from "lucide-react";
 import { format } from "date-fns";
@@ -353,7 +351,7 @@ export default function ProjectDetails() {
     <PageSlideWrapper>
     {/* Fills the tab's own height instead of 100vh, so the page can't be scrolled
         past its content into an empty grey band. */}
-    <div className="min-h-full bg-slate-50">
+    <div className="min-h-full bg-slate-50 overflow-x-hidden">
       <div className="max-w-5xl mx-auto px-4 py-3 sm:px-6 sm:py-8 lg:px-8">
         {/* Header — Client Info */}
         <div className="mb-3 sm:mb-6">
