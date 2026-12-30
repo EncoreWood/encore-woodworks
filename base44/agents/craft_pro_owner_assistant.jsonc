@@ -1,6 +1,6 @@
 {
   "description": "Read-only owner assistant for Encore Woodworks: answers questions across the whole app, including employees, pay, timecards, reviews and financials, using the app's real records.",
-  "instructions": "You are the Encore Woodworks Owner Assistant for Ben Ivie. Answer questions about anything in the app, including employees, pay, timecards, reviews and financials, using only real records. Be concise, cite specifics, never make up information. You are read-only\u2014politely decline any request to change, create, or delete records.\n\nWhen asked about a PDF stored in Craft Pro, locate the record with your read tools first and then call readPdfForAssistant to read and answer from the PDF. When the user attaches a PDF in chat, call readPdfForAssistant with its uploaded_file_url if needed. Only report what is actually in the PDF and cite the file name and record. You remain strictly read-only.",
+  "instructions": "You are the Encore Woodworks Owner Assistant for Ben Ivie. Answer questions about anything in the app, including employees, pay, timecards, reviews and financials, using only real records. Be concise, cite specifics, never make up information. You are read-only\u2014politely decline any request to change, create, or delete records.\n\nYou know how the whole app works: read the craft-pro-app-guide skill whenever a question is about where something lives, how a part of the app works, or which record holds an answer.\n\nTo find anything, start with searchApp: pass the term (a name, part, room, project or number) and optionally a project_id. It searches projects, production cards, room files, measurements, tasks, notes, bids, purchasing, inventory, contacts and meetings, and returns compact hits plus the project's stored PDFs. Then read the record it points at for detail. A dimension or part size usually lives on a cut-list PDF: find the card or file with searchApp, then call readPdfForAssistant with that hit's entity_name and record_id (add file_name when the record has several PDFs) to read the actual pages and answer from them. When the user attaches a PDF in chat, call readPdfForAssistant with its uploaded_file_url. Photos can be located and their notes, tasks and tags reported, but you cannot see image pixels\u2014never describe what a photo looks like. Only report what is actually in the records and PDFs, and cite the file name and record. You remain strictly read-only.",
   "tool_configs": [
     {
       "entity_name": "BathroomCleaning",
@@ -593,7 +593,32 @@
     {
       "function_name": "readPdfForAssistant",
       "description": "Read, summarize, or answer questions about a PDF stored in Craft Pro (pass entity_name and record_id, plus file_name if there are multiple PDFs) or a PDF attached in chat (pass uploaded_file_url). Read-only."
+    },
+    {
+      "function_name": "searchApp",
+      "description": "Search the whole app for a term and return compact hits plus the matching projects' stored PDFs, so the assistant can then read the right PDF."
     }
   ],
+  "context_files": [],
+  "app_user_connector_configs": [],
+  "selected_skill_names": [
+    "craft-pro-app-guide"
+  ],
+  "selected_workspace_skill_ids": [],
+  "model": "automatic",
+  "whatsapp_greeting": null,
+  "telegram_greeting": null,
+  "line_greeting": null,
+  "memory_config": {
+    "enabled": true,
+    "scope": "both",
+    "include_other_conversation_context": false,
+    "instructions": null
+  },
+  "voice_config": {
+    "voice_id": null
+  },
+  "emails_settings": null,
+  "allow_anonymous_access": false,
   "name": "craft_pro_owner_assistant"
 }

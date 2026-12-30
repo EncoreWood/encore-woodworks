@@ -1,10 +1,10 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 import { collectPdfFiles, nameFromUrl, pickPdf, storageRefProblem } from "./pdfFiles.ts";
+import { isOwner } from "../../shared/ownerAccess.ts";
 
 // Same rule as AIAssistant.jsx: one person is the owner, everyone else is staff.
-const OWNER_EMAIL = "ben@encorewood.com";
-const OWNER_NAME = "ben ivie";
+// (isOwner is shared with searchApp so the rule can never drift.)
 
 // What staff may read a PDF from. Anything not listed is refused, so an
 // operational question can never become a look at pay, reviews or chats.
@@ -68,12 +68,6 @@ const STAFF_BLOCKED = new Set([
   "Struggle",
   "Vacation",
 ]);
-
-const isOwner = (user) => {
-  const email = (user?.email || "").trim().toLowerCase();
-  const name = (user?.full_name || user?.name || "").trim().toLowerCase();
-  return email === OWNER_EMAIL || (name === OWNER_NAME && user?.role === "admin");
-};
 
 const cleanName = (value) => (typeof value === "string" ? value.trim().slice(0, 200) : "");
 
