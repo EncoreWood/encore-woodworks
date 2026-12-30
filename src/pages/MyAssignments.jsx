@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ListTodo, Loader2, Pencil, Plus } from "lucide-react";
@@ -35,13 +35,14 @@ export default function MyAssignments() {
   const navigate = useNavigate();
 
   // A push notification opens straight onto its own task.
+  const [searchParams] = useSearchParams();
+  const taskParam = searchParams.get("task");
   useEffect(() => {
-    const taskId = new URLSearchParams(window.location.search).get("task");
-    if (!taskId) return;
-    base44.entities.Task.get(taskId)
+    if (!taskParam) return;
+    base44.entities.Task.get(taskParam)
       .then((task) => { if (task) setEditingTask(task); })
       .catch(() => {});
-  }, []);
+  }, [taskParam]);
 
   // A task written on a picture opens on that picture, not on a generic page.
   const openPictureTask = async (task) => {

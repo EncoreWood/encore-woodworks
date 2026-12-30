@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { shopTime } from '@/lib/shopTime';
 import { createPortal } from 'react-dom';
@@ -320,12 +320,13 @@ export default function ChatBoard() {
   });
 
   // A push notification opens straight into its own room.
+  const [searchParams] = useSearchParams();
+  const roomParam = searchParams.get('room');
   useEffect(() => {
-    const roomId = new URLSearchParams(window.location.search).get('room');
-    if (!roomId || selectedRoom?.id === roomId) return;
-    const match = chatRooms.find((room) => room.id === roomId);
+    if (!roomParam || selectedRoom?.id === roomParam) return;
+    const match = chatRooms.find((room) => room.id === roomParam);
     if (match) setSelectedRoom(match);
-  }, [chatRooms, selectedRoom?.id]);
+  }, [chatRooms, selectedRoom?.id, roomParam]);
 
   const { data: messages = [] } = useQuery({
     queryKey: ['chatMessages', selectedRoom?.id],
