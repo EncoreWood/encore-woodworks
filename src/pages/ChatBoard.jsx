@@ -9,7 +9,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { shopTime } from '@/lib/shopTime';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban } from 'lucide-react';
+import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban, Users } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,7 @@ import ReportMessageDialog from '@/components/chat/ReportMessageDialog';
 import BlockUserDialog from '@/components/chat/BlockUserDialog';
 import BlockedUsersDialog from '@/components/chat/BlockedUsersDialog';
 import ChatReportsDialog from '@/components/chat/ChatReportsDialog';
+import ChatEmployees from '@/components/chat/ChatEmployees';
 import useChatBlocks from '@/hooks/useChatBlocks';
 
 function PhotoGallery({ photos }) {
@@ -277,6 +278,7 @@ export default function ChatBoard() {
   const [showFilesDialog, setShowFilesDialog] = useState(false);
   const [showPhotosDialog, setShowPhotosDialog] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   // Only one message's actions are open at a time; tapping a message toggles its own
   const [openActionsId, setOpenActionsId] = useState(null);
@@ -486,6 +488,9 @@ export default function ChatBoard() {
   const projectRooms = chatRooms.filter(r => r.project_id);
   const totalUnread = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
 
+  // Live copy of the open room, so a member change shows up straight away
+  const activeRoom = chatRooms.find(r => r.id === selectedRoom?.id) || selectedRoom;
+
   const accentColor = selectedRoom ? (getRoomColor(selectedRoom, projects) || (selectedRoom.project_id ? '#3b82f6' : '#d97706')) : '#d97706';
 
   // Build reply source map from messages
@@ -633,6 +638,14 @@ export default function ChatBoard() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                <button onClick={() => setShowMembers(true)} className="relative p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Room members">
+                  <Users className="w-4 h-4 text-slate-500" />
+                  {(activeRoom?.employees?.length || 0) > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-slate-600 text-white text-[9px] font-bold rounded-full px-1 min-w-[14px] text-center">
+                      {activeRoom.employees.length}
+                    </span>
+                  )}
+                </button>
                 <button onClick={() => setShowFilesDialog(true)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Files">
                   <FileText className="w-4 h-4 text-slate-500" />
                 </button>
@@ -868,6 +881,9 @@ export default function ChatBoard() {
 
       {/* Reported messages — admins only */}
       <ChatReportsDialog open={showReports} onOpenChange={setShowReports} />
+
+      {/* Room members — decides who gets a phone push for this room */}
+      <ChatEmployees open={showMembers} onOpenChange={setShowMembers} room={activeRoom} />
 
       {/* Settings Dialog */}
       <Dialog open={showSettings} onOpenChange={setShowSettings}>
