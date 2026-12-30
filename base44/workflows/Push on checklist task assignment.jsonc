@@ -1,0 +1,42 @@
+{
+  "name": "Push on checklist task assignment",
+  "description": "Sends a phone push to the person a project checklist task is assigned to, when it is created with an assignee or the assignee changes.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "ProjectChecklistItem",
+      "events": [
+        "create",
+        "update"
+      ]
+    },
+    "condition": "${ ((.trigger.data.assigned_to_email // \"\") != \"\" or (.trigger.data.assigned_to // \"\") != \"\") and (.trigger.event_type == \"create\" or (.trigger.data.assigned_to_email // \"\") != (.trigger.old_data.assigned_to_email // \"\") or (.trigger.data.assigned_to // \"\") != (.trigger.old_data.assigned_to // \"\")) }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "push_on_checklist_task_assignment",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_checklist_push": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyTaskAssignment",
+            "args": {
+              "entity": "ProjectChecklistItem",
+              "record_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Push the assignee",
+            "description": "Opens the task's project"
+          }
+        }
+      }
+    ]
+  }
+}

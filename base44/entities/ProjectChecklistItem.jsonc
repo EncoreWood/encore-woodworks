@@ -67,7 +67,7 @@
     },
     "meeting_time": {
       "type": "string",
-      "description": "Time of day the task's meeting is scheduled for, as HH:MM (24-hour)"
+      "description": "Time of day the task's meeting is scheduled for on this project, as HH:MM (24-hour)"
     },
     "meeting_note": {
       "type": "string",
@@ -84,6 +84,10 @@
     "assigned_to_email": {
       "type": "string",
       "description": "Login email of the employee assigned to this task on this project"
+    },
+    "assigned_by_email": {
+      "type": "string",
+      "description": "Login email of the person who assigned this task. Nobody is pushed a notification about their own assignment, so this person is skipped."
     },
     "extra_subtasks": {
       "type": "array",

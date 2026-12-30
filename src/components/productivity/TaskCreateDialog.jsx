@@ -75,6 +75,8 @@ export default function TaskCreateDialog({
       if (target) {
         fields.assigned_to = target.full_name || "";
         fields.assigned_to_email = target.email || target.user_email || "";
+        // Whoever assigned it is never pushed a notification about their own action.
+        fields.assigned_by_email = currentUser?.email || "";
       }
       if (editing) {
         await base44.entities.Task.update(task.id, fields);

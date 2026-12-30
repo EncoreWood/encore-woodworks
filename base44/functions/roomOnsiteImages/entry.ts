@@ -1155,6 +1155,8 @@ export default async function (req) {
         notes: taskNotes,
         assignee_id: assignee?.id || "",
         assignee_name: assignee?.name || "",
+        // Whoever assigned it is never pushed a notification about their own action.
+        assigned_by_email: assignee ? normalizeEmail(user.email) : "",
         // Sharing a note with the client stays an admin decision: anyone else's
         // note is saved internal, whatever the browser sends.
         is_visible_to_client: kind === "note" && decision.isAdmin && body.is_visible_to_client === true,
@@ -1263,6 +1265,8 @@ export default async function (req) {
           }
           patch.assignee_id = person.id;
           patch.assignee_name = person.name;
+          // Whoever assigned it is never pushed a notification about their own action.
+          patch.assigned_by_email = normalizeEmail(user.email);
         }
       }
       if (Object.keys(patch).length === 0) {

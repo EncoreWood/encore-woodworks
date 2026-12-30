@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { shopTime } from '@/lib/shopTime';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban } from 'lucide-react';
+import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban, Users } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,7 @@ import ReportMessageDialog from '@/components/chat/ReportMessageDialog';
 import BlockUserDialog from '@/components/chat/BlockUserDialog';
 import BlockedUsersDialog from '@/components/chat/BlockedUsersDialog';
 import ChatReportsDialog from '@/components/chat/ChatReportsDialog';
+import ChatEmployees from '@/components/chat/ChatEmployees';
 import useChatBlocks from '@/hooks/useChatBlocks';
 
 function PhotoGallery({ photos }) {
@@ -277,6 +278,7 @@ export default function ChatBoard() {
   const [showFilesDialog, setShowFilesDialog] = useState(false);
   const [showPhotosDialog, setShowPhotosDialog] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   // Only one message's actions are open at a time; tapping a message toggles its own
   const [openActionsId, setOpenActionsId] = useState(null);
@@ -318,6 +320,15 @@ export default function ChatBoard() {
     queryKey: ['chatRooms'],
     queryFn: () => base44.entities.ChatRoom.list('-created_date')
   });
+
+  // A push notification opens straight into its own room.
+  const [searchParams] = useSearchParams();
+  const roomParam = searchParams.get('room');
+  useEffect(() => {
+    if (!roomParam || selectedRoom?.id === roomParam) return;
+    const match = chatRooms.find((room) => room.id === roomParam);
+    if (match) setSelectedRoom(match);
+  }, [chatRooms, selectedRoom?.id, roomParam]);
 
   const { data: messages = [] } = useQuery({
     queryKey: ['chatMessages', selectedRoom?.id],
@@ -477,6 +488,9 @@ export default function ChatBoard() {
   const projectRooms = chatRooms.filter(r => r.project_id);
   const totalUnread = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
 
+  // Live copy of the open room, so a member change shows up straight away
+  const activeRoom = chatRooms.find(r => r.id === selectedRoom?.id) || selectedRoom;
+
   const accentColor = selectedRoom ? (getRoomColor(selectedRoom, projects) || (selectedRoom.project_id ? '#3b82f6' : '#d97706')) : '#d97706';
 
   // Build reply source map from messages
@@ -512,7 +526,7 @@ export default function ChatBoard() {
 
 
   return (
-    <div className="h-screen flex bg-slate-100 overflow-hidden">
+    <div className="h-full min-h-0 flex bg-slate-100 overflow-hidden">
 
       {/* Mobile backdrop — only closes when tapping the dimmed area directly, not the sidebar */}
       {sidebarOpen && (
@@ -576,7 +590,7 @@ export default function ChatBoard() {
         </div>
 
         {/* Scrollable room list */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-5">
           <div>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-1">Encore Chats</p>
             <div className="space-y-0.5">
@@ -606,7 +620,7 @@ export default function ChatBoard() {
         {selectedRoom ? (
           <>
             {/* Header */}
-            <div className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between shadow-sm">
+            <div className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between shadow-sm flex-shrink-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 {/* Rooms button — mobile only */}
                 <button
@@ -624,6 +638,14 @@ export default function ChatBoard() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                <button onClick={() => setShowMembers(true)} className="relative p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Room members">
+                  <Users className="w-4 h-4 text-slate-500" />
+                  {(activeRoom?.employees?.length || 0) > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-slate-600 text-white text-[9px] font-bold rounded-full px-1 min-w-[14px] text-center">
+                      {activeRoom.employees.length}
+                    </span>
+                  )}
+                </button>
                 <button onClick={() => setShowFilesDialog(true)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Files">
                   <FileText className="w-4 h-4 text-slate-500" />
                 </button>
@@ -646,7 +668,7 @@ export default function ChatBoard() {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto py-4 space-y-0.5">
+            <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-0.5">
               {visibleMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-400">
                   <Hash className="w-12 h-12 opacity-30" />
@@ -673,7 +695,7 @@ export default function ChatBoard() {
             </div>
 
             {/* Input Area */}
-            <div className="bg-white border-t border-slate-200 px-4 py-3">
+            <div className="bg-white border-t border-slate-200 px-4 py-3 flex-shrink-0">
               {/* Reply preview */}
               {replyTo && (
                 <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-slate-100 rounded-xl border-l-4 text-xs text-slate-600"
@@ -859,6 +881,9 @@ export default function ChatBoard() {
 
       {/* Reported messages — admins only */}
       <ChatReportsDialog open={showReports} onOpenChange={setShowReports} />
+
+      {/* Room members — decides who gets a phone push for this room */}
+      <ChatEmployees open={showMembers} onOpenChange={setShowMembers} room={activeRoom} />
 
       {/* Settings Dialog */}
       <Dialog open={showSettings} onOpenChange={setShowSettings}>

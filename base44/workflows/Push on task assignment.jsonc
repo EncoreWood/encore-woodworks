@@ -1,0 +1,42 @@
+{
+  "name": "Push on task assignment",
+  "description": "Sends a phone push to the person a task is assigned to, when a task is created with an assignee or the assignee changes.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Task",
+      "events": [
+        "create",
+        "update"
+      ]
+    },
+    "condition": "${ ((.trigger.data.assigned_to_email // \"\") != \"\" or (.trigger.data.assigned_to // \"\") != \"\") and (.trigger.data.source_type // \"\") != \"image\" and (.trigger.event_type == \"create\" or (.trigger.data.assigned_to_email // \"\") != (.trigger.old_data.assigned_to_email // \"\") or (.trigger.data.assigned_to // \"\") != (.trigger.old_data.assigned_to // \"\")) }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "push_on_task_assignment",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_task_push": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyTaskAssignment",
+            "args": {
+              "entity": "Task",
+              "record_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Push the assignee",
+            "description": "Task title and job name"
+          }
+        }
+      }
+    ]
+  }
+}

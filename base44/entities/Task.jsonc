@@ -67,6 +67,10 @@
       "type": "string",
       "description": "Name of the admin who assigned the task. Empty when the employee created it themselves."
     },
+    "assigned_by_email": {
+      "type": "string",
+      "description": "Login email of the person who assigned the task. Nobody is pushed a notification about their own assignment, so this person is skipped."
+    },
     "completed_at": {
       "type": "string",
       "description": "ISO timestamp of task completion"

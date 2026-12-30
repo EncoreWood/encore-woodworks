@@ -66,6 +66,8 @@ export function useSaveChecklistTask(projectId) {
       notes: merged.notes || "",
       assigned_to: merged.assigned_to || "",
       assigned_to_email: merged.assigned_to_email || "",
+      // Whoever assigned it is never pushed a notification about their own action.
+      assigned_by_email: merged.assigned_to_email ? user?.email || "" : "",
       due_date: merged.due_date || "",
       due_time: merged.due_time || "",
       meeting_date: merged.meeting_date || "",
