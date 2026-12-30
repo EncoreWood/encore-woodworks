@@ -63,12 +63,12 @@ export default function ProductionHeader({
 
   return (
     <div className="mb-1 flex items-center justify-between gap-2">
-      <div className="min-w-0">
+      <div className="shrink-0">
         <h1 className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">Shop Production</h1>
         <p className="mt-0.5 hidden text-xs text-slate-500 xl:block">Track projects through production stages</p>
       </div>
 
-      <div className="flex min-w-0 flex-shrink-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
         {/* Phone keeps the row to the title and its actions; pacing lives in its own tab */}
         <div className="hidden items-center gap-1.5 sm:flex">
           <PacingHeaderSummary
@@ -92,11 +92,11 @@ export default function ProductionHeader({
           <Search className="w-4 h-4" />
         </Button>
 
-        <div className="hidden items-center gap-1.5 lg:flex">
+        <div className="hidden items-center gap-1.5 xl:flex">
           {actions.map((action) => renderAction(action, true))}
         </div>
 
-        <div className="flex items-center gap-1.5 lg:hidden">
+        <div className="flex items-center gap-1.5 xl:hidden">
           {inlineActions.map((action) => renderAction(action))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -130,10 +130,10 @@ export default function ProductionHeader({
           size="sm"
           title="Add Item"
           aria-label="Add Item"
-          className="h-8 w-8 flex-shrink-0 bg-amber-600 px-0 hover:bg-amber-700 lg:w-auto lg:px-2.5"
+          className="h-8 w-8 flex-shrink-0 bg-amber-600 px-0 hover:bg-amber-700 xl:w-auto xl:px-2.5"
         >
-          <Plus className="w-4 h-4 lg:mr-1" />
-          <span className="hidden lg:inline">Add Item</span>
+          <Plus className="w-4 h-4 xl:mr-1" />
+          <span className="hidden xl:inline">Add Item</span>
         </Button>
       </div>
     </div>
