@@ -795,7 +795,9 @@ export default function TimeSheet() {
 
         {/* Tabs */}
         <Tabs value={currentTab} onValueChange={setCurrentTab}>
-          <TabsList className={`grid w-full ${isAdmin ? "grid-cols-7" : "grid-cols-2"}`}>
+          <TabsList
+            className={`h-auto w-full justify-start gap-1 overflow-x-auto no-scrollbar p-1 [&>*]:shrink-0 lg:h-9 lg:gap-0 lg:overflow-visible lg:grid ${isAdmin ? "lg:grid-cols-7" : "lg:grid-cols-2"}`}
+          >
             {isAdmin && <TabsTrigger value="overview">Team</TabsTrigger>}
             <TabsTrigger value="timecard">Time Card</TabsTrigger>
             <TabsTrigger value="vacation">Days Off / PTO</TabsTrigger>
