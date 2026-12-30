@@ -276,7 +276,7 @@ export default async function (req) {
       }
 
       for (const item of dueNow) {
-        addReminder({ ...item, kind: "task_due", title: `Due today: ${item.title}` });
+        addReminder({ ...item, emails: [item.email], kind: "task_due", title: `Due today: ${item.title}` });
       }
 
       // Most recently due first, then a cap per person so a long backlog can't
