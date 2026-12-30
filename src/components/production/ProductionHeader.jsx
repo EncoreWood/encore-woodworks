@@ -1,4 +1,4 @@
-import { Plus, Sunset, PackageX, AlertTriangle, MoreHorizontal, Search } from "lucide-react";
+import { Plus, Sunset, PackageX, AlertTriangle, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,7 +26,6 @@ export default function ProductionHeader({
   onWellDone,
   onMistake,
   onAddItem,
-  onSearch,
 }) {
   // Pulses only during the 5:25–5:35 PM shop-time reminder window.
   const eodWindow = useEodWindow();
@@ -69,17 +68,6 @@ export default function ProductionHeader({
       </div>
 
       <div className="flex min-w-0 flex-shrink-0 items-center gap-1.5">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={onSearch}
-          title="Search cards"
-          aria-label="Search cards"
-          className="h-8 w-8 flex-shrink-0 border-slate-300 text-slate-600 hover:bg-slate-50"
-        >
-          <Search className="w-4 h-4" />
-        </Button>
-
         {/* Phone keeps the row to the title and its actions; pacing lives in its own tab */}
         <div className="hidden items-center gap-1.5 sm:flex">
           <PacingHeaderSummary

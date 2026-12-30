@@ -44,8 +44,6 @@ import { createCutChildCard, isCutChild, mergeCutChildIntoParent } from "../comp
 import PickupFromHighlightDialog from "../components/production/PickupFromHighlightDialog";
 import PacingView from "../components/production/pacing/PacingView";
 import ProductionHeader from "../components/production/ProductionHeader";
-import ProductionSearchDialog from "../components/production/ProductionSearchDialog";
-import { createPageUrl } from "@/utils";
 import ProductionTabStrip from "../components/production/ProductionTabStrip";
 import StageDetailCards from "../components/production/StageDetailCards";
 import StationQueue from "../components/production/StationQueue";
@@ -102,7 +100,6 @@ export default function ShopProduction() {
   const [cutFromPlan, setCutFromPlan] = useState(null);
   const [quickReportItem, setQuickReportItem] = useState(null);
   const [showEndOfDay, setShowEndOfDay] = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
 
   // Opened from the 5:25 PM reminder (bell notification or Production Chat button)
   useEffect(() => {
@@ -827,18 +824,6 @@ export default function ShopProduction() {
           onWellDone={() => setGivingCompliment(true)}
           onMistake={() => navigate("/MistakeReport")}
           onAddItem={() => setShowForm(true)}
-          onSearch={() => setShowSearch(true)}
-        />
-
-        <ProductionSearchDialog
-          open={showSearch}
-          onOpenChange={setShowSearch}
-          items={items}
-          stageLabels={Object.fromEntries(productionColumns.map(c => [c.id, c.label.replace(/^\d+\.\s*/, "")]))}
-          onSelect={(projectId) => {
-            setShowSearch(false);
-            navigate(createPageUrl("ProjectDetails") + "?id=" + projectId);
-          }}
         />
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
