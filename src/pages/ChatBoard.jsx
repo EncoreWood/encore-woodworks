@@ -274,7 +274,10 @@ function MessageBubble({ msg, currentUser, onReply, onReport, onBlock, replySour
 }
 
 export default function ChatBoard() {
-  const [sidebarOpen, setSidebarOpen] = useState(false); // mobile: closed by default
+  // Phones open straight into the room list, so picking a chat is the first step
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return window.matchMedia('(max-width: 639px)').matches; } catch { return false; }
+  });
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
@@ -336,7 +339,10 @@ export default function ChatBoard() {
   useEffect(() => {
     if (!roomParam || selectedRoom?.id === roomParam) return;
     const match = chatRooms.find((room) => room.id === roomParam);
-    if (match) setSelectedRoom(match);
+    if (match) {
+      setSelectedRoom(match);
+      setSidebarOpen(false); // the room opens over the list on phones
+    }
   }, [chatRooms, selectedRoom?.id, roomParam]);
 
   const { data: messages = [] } = useQuery({
@@ -550,7 +556,7 @@ export default function ChatBoard() {
       <aside
         className={`
           fixed sm:static inset-y-0 left-0 z-40
-          w-72 bg-white border-r border-slate-200 flex flex-col shadow-xl flex-shrink-0
+          w-full sm:w-72 bg-white border-r border-slate-200 flex flex-col shadow-xl flex-shrink-0
           transition-transform duration-200 ease-in-out
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full sm:translate-x-0'}
         `}
