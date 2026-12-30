@@ -8,6 +8,7 @@ import {
 import ProductionIcon from "@/components/icons/ProductionIcon";
 import ShopAreasIcon from "@/components/icons/ShopAreasIcon";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import ProjectSearchButton from "@/components/search/ProjectSearchButton";
 import useAssistantAvatar from "@/hooks/useAssistantAvatar";
 
 const GROUP_ICONS = {
@@ -414,6 +415,7 @@ export default function TopPageTabs({
       </div>
 
       <div className="tpt-right">
+        {currentUser && <ProjectSearchButton className="tpt-icon-btn" />}
         {currentUser && (
           <NotificationBell notifications={notifications} triggerClassName="tpt-icon-btn" />
         )}

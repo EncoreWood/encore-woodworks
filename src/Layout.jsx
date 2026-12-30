@@ -22,6 +22,7 @@ import { useAdminNotifications } from "@/hooks/useAdminNotifications";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
 import usePendingTaskCount from "@/hooks/usePendingTaskCount";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import ProjectSearchButton from "@/components/search/ProjectSearchButton";
 import NotificationsSheet from "@/components/notifications/NotificationsSheet";
 import TabBar from "@/components/tabs/TabBar";
 import { usePinnedPages } from "@/hooks/usePinnedPages";
@@ -774,12 +775,18 @@ export default function Layout({ children, currentPageName }) {
             ) : null}
             <span className={`font-semibold text-slate-900 text-sm flex-1 ${!isRoot ? "ml-1" : ""}`}>{displayName}</span>
             {currentUser && (
-              <NotificationBell
-                notifications={allNotifications}
-                sheet
-                onOpen={() => setNotificationsOpen(true)}
-                triggerClassName="flex items-center justify-center rounded-lg touch-manipulation select-none active:opacity-60 min-w-[44px] min-h-[44px] text-slate-800"
-              />
+              <>
+                <ProjectSearchButton
+                  className="flex items-center justify-center touch-manipulation select-none active:opacity-60 min-w-[44px] min-h-[44px] text-slate-800"
+                  iconClassName="w-5 h-5"
+                />
+                <NotificationBell
+                  notifications={allNotifications}
+                  sheet
+                  onOpen={() => setNotificationsOpen(true)}
+                  triggerClassName="flex items-center justify-center rounded-lg touch-manipulation select-none active:opacity-60 min-w-[44px] min-h-[44px] text-slate-800"
+                />
+              </>
             )}
             <button
               type="button"

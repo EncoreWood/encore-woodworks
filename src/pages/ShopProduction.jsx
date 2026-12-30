@@ -44,6 +44,7 @@ import { createCutChildCard, isCutChild, mergeCutChildIntoParent } from "../comp
 import PickupFromHighlightDialog from "../components/production/PickupFromHighlightDialog";
 import PacingView from "../components/production/pacing/PacingView";
 import ProductionHeader from "../components/production/ProductionHeader";
+import ProductionCardSearchDialog from "../components/production/ProductionCardSearchDialog";
 import ProductionTabStrip from "../components/production/ProductionTabStrip";
 import StageDetailCards from "../components/production/StageDetailCards";
 import StationQueue from "../components/production/StationQueue";
@@ -100,6 +101,7 @@ export default function ShopProduction() {
   const [cutFromPlan, setCutFromPlan] = useState(null);
   const [quickReportItem, setQuickReportItem] = useState(null);
   const [showEndOfDay, setShowEndOfDay] = useState(false);
+  const [showCardSearch, setShowCardSearch] = useState(false);
 
   // Opened from the 5:25 PM reminder (bell notification or Production Chat button)
   useEffect(() => {
@@ -824,6 +826,13 @@ export default function ShopProduction() {
           onWellDone={() => setGivingCompliment(true)}
           onMistake={() => navigate("/MistakeReport")}
           onAddItem={() => setShowForm(true)}
+          onSearch={() => setShowCardSearch(true)}
+        />
+
+        <ProductionCardSearchDialog
+          open={showCardSearch}
+          onOpenChange={setShowCardSearch}
+          items={items}
         />
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
