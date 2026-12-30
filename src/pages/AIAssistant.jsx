@@ -338,15 +338,24 @@ export default function AIAssistant() {
                 <AssistantStarterPrompts onPick={send} />
               </div>
             ) : (
-              messages.map((message, idx) => (
-                <AssistantMessageBubble
-                  key={idx}
-                  message={message}
-                  canSpeak={speechSupported}
-                  speaking={speakingId === messageKey(message, idx)}
-                  onToggleSpeak={() => toggleSpeech(message.content, messageKey(message, idx))}
-                />
-              ))
+              messages
+                .filter((message, idx) =>
+                  // The agent streams one placeholder per lookup round; only the
+                  // newest one is worth a bubble.
+                  message.content?.trim() || idx === messages.length - 1
+                )
+                .map((message) => {
+                  const idx = messages.indexOf(message);
+                  return (
+                    <AssistantMessageBubble
+                      key={idx}
+                      message={message}
+                      canSpeak={speechSupported}
+                      speaking={speakingId === messageKey(message, idx)}
+                      onToggleSpeak={() => toggleSpeech(message.content, messageKey(message, idx))}
+                    />
+                  );
+                })
             )}
 
             {thinking && (
