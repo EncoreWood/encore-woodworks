@@ -70,11 +70,11 @@ export default function TaskCreateDialog({
         due_date: form.due_date || null,
         priority: form.priority,
       };
-      // Only hand the task to someone when there is someone to hand it to.
-      if (target || !editing) {
-        fields.assigned_to = target?.full_name || currentUser?.full_name || "";
-        fields.assigned_to_email =
-          target?.email || target?.user_email || currentUser?.email || "";
+      // Only hand the task to someone when there is someone to hand it to. With
+      // nobody picked it stays unassigned, so it still shows in the shared list.
+      if (target) {
+        fields.assigned_to = target.full_name || "";
+        fields.assigned_to_email = target.email || target.user_email || "";
       }
       if (editing) {
         await base44.entities.Task.update(task.id, fields);
@@ -122,7 +122,7 @@ export default function TaskCreateDialog({
                 onValueChange={(v) => setForm({ ...form, employee: v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Choose an employee" />
+                  <SelectValue placeholder="Unassigned — anyone can take it" />
                 </SelectTrigger>
                 <SelectContent>
                   {employees.map((emp) => (
