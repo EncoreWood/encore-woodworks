@@ -526,7 +526,7 @@ export default function ChatBoard() {
 
 
   return (
-    <div className="h-screen flex bg-slate-100 overflow-hidden">
+    <div className="h-full min-h-0 flex bg-slate-100 overflow-hidden">
 
       {/* Mobile backdrop — only closes when tapping the dimmed area directly, not the sidebar */}
       {sidebarOpen && (
@@ -590,7 +590,7 @@ export default function ChatBoard() {
         </div>
 
         {/* Scrollable room list */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-5">
           <div>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-1">Encore Chats</p>
             <div className="space-y-0.5">
@@ -620,7 +620,7 @@ export default function ChatBoard() {
         {selectedRoom ? (
           <>
             {/* Header */}
-            <div className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between shadow-sm">
+            <div className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between shadow-sm flex-shrink-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 {/* Rooms button — mobile only */}
                 <button
@@ -668,7 +668,7 @@ export default function ChatBoard() {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto py-4 space-y-0.5">
+            <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-0.5">
               {visibleMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-400">
                   <Hash className="w-12 h-12 opacity-30" />
@@ -695,7 +695,7 @@ export default function ChatBoard() {
             </div>
 
             {/* Input Area */}
-            <div className="bg-white border-t border-slate-200 px-4 py-3">
+            <div className="bg-white border-t border-slate-200 px-4 py-3 flex-shrink-0">
               {/* Reply preview */}
               {replyTo && (
                 <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-slate-100 rounded-xl border-l-4 text-xs text-slate-600"
