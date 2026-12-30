@@ -1,5 +1,5 @@
 import ReactMarkdown from "react-markdown";
-import { Bot, Wrench, Loader2, CheckCircle2, AlertTriangle, Volume2, Square, Paperclip } from "lucide-react";
+import { Bot, Loader2, AlertTriangle, Volume2, Square, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import { messageFiles } from "@/lib/assistantAttachments";
@@ -11,29 +11,17 @@ const isFailed = (toolCall) => {
   return false;
 };
 
-function ToolChip({ toolCall }) {
-  const failed = isFailed(toolCall);
-  const running = !failed && ["pending", "running", "in_progress"].includes(toolCall?.status);
-  const label = toolCall?.display_projection?.label || (toolCall?.name || "tool").replace(/_/g, " ");
+// One quiet status line instead of a chip per lookup: while the assistant is
+// still working it says so, and once the reply lands only a failure is worth
+// showing.
+function ToolStatus({ toolCalls }) {
+  const failed = toolCalls.some(isFailed);
+  if (!failed) return null;
 
   return (
-    <div
-      className={cn(
-        "mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-        failed
-          ? "border-red-200 bg-red-50 text-red-600"
-          : "border-slate-200 bg-slate-50 text-slate-500"
-      )}
-    >
-      {running ? (
-        <Loader2 className="h-3 w-3 animate-spin" />
-      ) : failed ? (
-        <AlertTriangle className="h-3 w-3" />
-      ) : (
-        <CheckCircle2 className="h-3 w-3" />
-      )}
-      <span className="capitalize">{label}</span>
-      <Wrench className="h-3 w-3 opacity-40" />
+    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-600">
+      <AlertTriangle className="h-3 w-3" />
+      <span>Some lookups failed</span>
     </div>
   );
 }
@@ -86,16 +74,10 @@ export default function AssistantMessageBubble({
         ) : (
           <div className="flex items-center gap-1.5 py-1 text-xs text-slate-400">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Looking it up…
+            Working on it…
           </div>
         )}
-        {message.tool_calls?.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {message.tool_calls.map((toolCall, idx) => (
-              <ToolChip key={idx} toolCall={toolCall} />
-            ))}
-          </div>
-        )}
+        {message.tool_calls?.length > 0 && <ToolStatus toolCalls={message.tool_calls} />}
         {canSpeak && message.content && (
           <button
             type="button"
