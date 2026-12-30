@@ -188,11 +188,29 @@
     },
     {
       "function_name": "searchApp",
-      "description": "Search the whole app for a term (name, part, room, project, number) across projects, production cards, room files, measurements, tasks, notes, bids, purchasing, inventory, contacts and meetings. Returns compact hits with entity_name and record_id, plus the stored PDFs of the projects it landed on. Pass project_id alone to list one project's PDFs. Read-only."
+      "description": "Search the whole app for a term and return compact hits plus the matching projects' stored PDFs, so the assistant can then read the right PDF."
     }
   ],
+  "context_files": [],
+  "app_user_connector_configs": [],
   "selected_skill_names": [
     "craft-pro-app-guide"
   ],
+  "selected_workspace_skill_ids": [],
+  "model": "automatic",
+  "whatsapp_greeting": null,
+  "telegram_greeting": null,
+  "line_greeting": null,
+  "memory_config": {
+    "enabled": true,
+    "scope": "both",
+    "include_other_conversation_context": false,
+    "instructions": null
+  },
+  "voice_config": {
+    "voice_id": null
+  },
+  "emails_settings": null,
+  "allow_anonymous_access": false,
   "name": "craft_pro_assistant"
 }
