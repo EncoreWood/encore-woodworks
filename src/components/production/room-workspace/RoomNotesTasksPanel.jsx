@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Square, CheckSquare, Loader2, Pencil } from "lucide-react";
+import { Plus, Trash2, Square, CheckSquare, Loader2, Pencil, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -15,6 +15,7 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [newTask, setNewTask] = useState("");
+  const [busyTask, setBusyTask] = useState("");
 
   const roomIndex = (project?.rooms || []).findIndex(
     r => (r.room_name || "").toLowerCase().trim() === (roomName || "").toLowerCase().trim()
@@ -22,6 +23,21 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
   const room = roomIndex >= 0 ? project.rooms[roomIndex] : {};
   const notes = room?.notes || "";
   const tasks = Array.isArray(room?.room_tasks) ? room.room_tasks : [];
+
+  // Tasks that sit on this room's onsite photos, read through the photo function
+  // so the picture files themselves stay server-side.
+  const { data: photoTasks = [] } = useQuery({
+    queryKey: ["roomPhotoTasks", project?.id, roomName],
+    queryFn: async () => {
+      const { data } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "room_photo_tasks",
+        project_id: project.id,
+        room_name: roomName,
+      });
+      return data?.tasks || [];
+    },
+    enabled: !!project?.id && !!roomName,
+  });
 
   const saveMutation = useMutation({
     mutationFn: ({ patch }) => {
@@ -58,6 +74,32 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
   const deleteTask = (task) => {
     if (saveMutation.isPending) return;
     save({ room_tasks: tasks.filter(t => t.id !== task.id) });
+  };
+
+  // Checking a picture task off here checks it off on its photo (and on the
+  // assignee's own task list) through the same server action the photo uses.
+  const togglePhotoTask = async (task) => {
+    if (busyTask) return;
+    setBusyTask(task.id);
+    try {
+      const { data } = await base44.functions.invoke("roomOnsiteImages", {
+        action: "toggle_photo_task",
+        photo_id: task.photo_id,
+        annotation_id: task.id,
+        done: !task.done,
+      });
+      if (data?.error) {
+        toast.error(data.error);
+        return;
+      }
+      qc.invalidateQueries({ queryKey: ["roomPhotoTasks", project.id, roomName] });
+      qc.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", task.photo_id] });
+      qc.invalidateQueries({ queryKey: ["roomOnsitePhotos"] });
+    } catch (err) {
+      toast.error(err?.response?.data?.error || "Couldn't update that picture task");
+    } finally {
+      setBusyTask("");
+    }
   };
 
   return (
@@ -115,7 +157,7 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
 
       {/* Tasks */}
       <div>
-        {tasks.length > 0 && (
+        {(tasks.length > 0 || photoTasks.length > 0) && (
           <div className="space-y-1 mb-2">
             {tasks.map(t => (
               <div key={t.id} className="group flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
@@ -141,6 +183,33 @@ export default function RoomNotesTasksPanel({ project, roomName }) {
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+              </div>
+            ))}
+
+            {/* Tasks placed on this room's pictures, listed with the room's own */}
+            {photoTasks.map(t => (
+              <div key={t.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <button
+                  type="button"
+                  onClick={() => togglePhotoTask(t)}
+                  disabled={busyTask === t.id}
+                  className={cn("flex-shrink-0", t.done ? "text-emerald-600" : "text-slate-400 hover:text-amber-600")}
+                  title={t.done ? "Mark as not done" : "Mark as done"}
+                >
+                  {busyTask === t.id
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : t.done ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+                </button>
+                <div className="flex-1 min-w-0">
+                  <span className={cn("text-xs break-words block", t.done ? "line-through text-slate-400" : "text-slate-700")}>
+                    {t.text}
+                  </span>
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400">
+                    <ImageIcon className="w-2.5 h-2.5 flex-shrink-0" />
+                    <span className="truncate">{t.photo_file_name || "Onsite photo"}</span>
+                    {t.assignee_name && <span className="truncate">· {t.assignee_name}</span>}
+                  </span>
+                </div>
               </div>
             ))}
           </div>

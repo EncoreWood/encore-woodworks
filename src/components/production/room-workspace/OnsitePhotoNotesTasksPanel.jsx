@@ -70,6 +70,8 @@ export default function OnsitePhotoNotesTasksPanel({
         return false;
       }
       queryClient.invalidateQueries({ queryKey: ["roomOnsitePhotoNotes", image.id] });
+      // The room's task list lists these same tasks, so it re-reads them too.
+      queryClient.invalidateQueries({ queryKey: ["roomPhotoTasks"] });
       ["assignmentTasks", "imageTask", "assignedElsewhere", "openImageTasks"].forEach((query) => queryClient.invalidateQueries({ queryKey: [query] }));
       // A task's state decides whether its tag reads red or green, so the photo's
       // markup counts are re-read with every change here.

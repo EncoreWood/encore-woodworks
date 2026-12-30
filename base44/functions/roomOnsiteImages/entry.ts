@@ -55,6 +55,7 @@ const ACTIONS = [
   "add_photo_note",
   "add_photo_task",
   "my_photo_tasks",
+  "room_photo_tasks",
   "task_picture",
   "task_picture_list",
   "task_thumbnails",
@@ -1064,6 +1065,37 @@ export default async function (req) {
             created_date: row.created_date || null,
           };
         }),
+      });
+    }
+
+    // Every picture task of one room, so the room's own task list shows the work
+    // that lives on its photos instead of hiding it behind the Images section.
+    // Same staff check as the room's photo list, and only the entry's own text.
+    if (action === "room_photo_tasks") {
+      const project = await projectById(body.project_id);
+      const roomError = projectRoomProblem({ project, roomName: body.room_name });
+      if (roomError) return Response.json({ error: roomError }, { status: project ? 400 : 404 });
+
+      const page = await entities.RoomOnsiteImage.filter(
+        { project_id: project.id },
+        { sort: "-created_date", limit: 200 }
+      );
+      const room = normalizeRoom(body.room_name);
+      const photos = (page?.items || []).filter((photo) => normalizeRoom(photo.room_name) === room);
+      if (!photos.length) return Response.json({ allowed: true, tasks: [] });
+
+      const byId = new Map(photos.map((photo) => [photo.id, photo]));
+      const rows = await entities.RoomPhotoNoteTask.filter(
+        { photo_id: { $in: photos.map((photo) => photo.id) }, kind: "task" },
+        { sort: "created_date", limit: 500 }
+      );
+
+      return Response.json({
+        allowed: true,
+        tasks: (rows?.items || []).map((row) => ({
+          ...publicAnnotation(row),
+          photo_file_name: byId.get(row.photo_id)?.file_name || "",
+        })),
       });
     }
 
