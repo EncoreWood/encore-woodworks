@@ -20,6 +20,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "icon": {
+      "type": "string",
+      "description": "Icon shown beside the room name in the chat list, saved as the icon's name (e.g. HardHat, Truck). Empty means the room keeps its plain colored dot."
     }
   },
   "required": [

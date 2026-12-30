@@ -9,7 +9,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { shopTime } from '@/lib/shopTime';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, ChevronRight, Flag, Ban, Users } from 'lucide-react';
+import { Plus, Trash2, Send, Paperclip, X, ExternalLink, FileText, Image, Settings, Hash, Reply, CornerUpLeft, Menu, Flag, Ban, Users } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,8 @@ import BlockUserDialog from '@/components/chat/BlockUserDialog';
 import BlockedUsersDialog from '@/components/chat/BlockedUsersDialog';
 import ChatReportsDialog from '@/components/chat/ChatReportsDialog';
 import ChatEmployees from '@/components/chat/ChatEmployees';
+import RoomIconPicker from '@/components/chat/RoomIconPicker';
+import { getRoomIcon } from '@/lib/chatRoomIcons';
 import useChatBlocks from '@/hooks/useChatBlocks';
 
 function PhotoGallery({ photos }) {
@@ -174,6 +176,8 @@ function RoomItem({ room, selectedRoomId, unreadCounts = {}, projects = [], onSe
   const color = getRoomColor(room, projects);
   const isSelected = selectedRoomId === room.id;
   const unread = (unreadCounts && unreadCounts[room.id]) || 0;
+  const RoomIcon = getRoomIcon(room.icon);
+  const markColor = color || (room.project_id ? '#3b82f6' : '#94a3b8');
   return (
     <button
       onClick={() => onSelect(room)}
@@ -182,7 +186,11 @@ function RoomItem({ room, selectedRoomId, unreadCounts = {}, projects = [], onSe
       }`}
       style={isSelected ? { backgroundColor: color ? color + '22' : '#fef3c7', borderLeft: `3px solid ${color || '#d97706'}` } : {}}
     >
-      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color || (room.project_id ? '#3b82f6' : '#94a3b8') }} />
+      {RoomIcon ? (
+        <RoomIcon className="w-4 h-4 flex-shrink-0" style={{ color: markColor }} />
+      ) : (
+        <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: markColor }} />
+      )}
       <span className={`flex-1 text-sm truncate ${isSelected ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
         {room.name}
       </span>
@@ -278,6 +286,7 @@ export default function ChatBoard() {
   const [showFilesDialog, setShowFilesDialog] = useState(false);
   const [showPhotosDialog, setShowPhotosDialog] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [iconRoom, setIconRoom] = useState(null);
   const [showMembers, setShowMembers] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   // Only one message's actions are open at a time; tapping a message toggles its own
@@ -490,6 +499,7 @@ export default function ChatBoard() {
 
   // Live copy of the open room, so a member change shows up straight away
   const activeRoom = chatRooms.find(r => r.id === selectedRoom?.id) || selectedRoom;
+  const ActiveRoomIcon = getRoomIcon(activeRoom?.icon);
 
   const accentColor = selectedRoom ? (getRoomColor(selectedRoom, projects) || (selectedRoom.project_id ? '#3b82f6' : '#d97706')) : '#d97706';
 
@@ -631,7 +641,11 @@ export default function ChatBoard() {
                   <Menu className="w-4 h-4" />
                   Rooms
                 </button>
-                <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: accentColor }} />
+                {ActiveRoomIcon ? (
+                  <ActiveRoomIcon className="w-5 h-5 flex-shrink-0" style={{ color: accentColor }} />
+                ) : (
+                  <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: accentColor }} />
+                )}
                 <div className="min-w-0">
                   <h2 className="font-bold text-slate-900 text-base truncate">{selectedRoom.name}</h2>
                   {selectedRoom.description && <p className="text-xs text-slate-500 truncate">{selectedRoom.description}</p>}
@@ -885,15 +899,35 @@ export default function ChatBoard() {
       {/* Room members — decides who gets a phone push for this room */}
       <ChatEmployees open={showMembers} onOpenChange={setShowMembers} room={activeRoom} />
 
+      {/* Room icon — picked from the Manage Chat Rooms list */}
+      <RoomIconPicker
+        open={!!iconRoom}
+        onOpenChange={(open) => !open && setIconRoom(null)}
+        roomName={iconRoom?.name}
+        currentIcon={iconRoom?.icon}
+        onSelect={(icon) => iconRoom && updateRoomMutation.mutate({ id: iconRoom.id, data: { icon } })}
+      />
+
       {/* Settings Dialog */}
       <Dialog open={showSettings} onOpenChange={setShowSettings}>
         <DialogContent className="max-w-xl max-h-[80vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Manage Chat Rooms</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            {chatRooms.map(room => (
+            {chatRooms.map(room => {
+              const RoomIcon = getRoomIcon(room.icon);
+              return (
               <div key={room.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getRoomColor(room, projects) || (room.project_id ? '#3b82f6' : '#94a3b8') }} />
+                  <button
+                    type="button"
+                    onClick={() => setIconRoom(room)}
+                    className="flex items-center justify-center w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 transition-colors"
+                    title={RoomIcon ? 'Change room icon' : 'Add room icon'}
+                  >
+                    {RoomIcon
+                      ? <RoomIcon className="w-4 h-4" style={{ color: getRoomColor(room, projects) || '#64748b' }} />
+                      : <Plus className="w-4 h-4 text-slate-400" />}
+                  </button>
                   <span className="text-sm font-medium text-slate-800">{room.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -910,7 +944,8 @@ export default function ChatBoard() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>
