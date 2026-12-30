@@ -52,6 +52,7 @@ import RoomSelectionsButton from "../components/projects/RoomSelectionsButton";
 import ProjectEmailsTab from "../components/projects/ProjectEmailsTab";
 import ProjectChatTab from "../components/projects/ProjectChatTab";
 import JobPhotosTab from "../components/projects/JobPhotosTab";
+import ProjectOnsiteGallery from "../components/projects/ProjectOnsiteGallery";
 import EstimatesProposalTab from "../components/projects/EstimatesProposalTab";
 import ProjectFilesPanel from "../components/projects/ProjectFilesPanel";
 import ProjectOverviewCards from "../components/projects/ProjectOverviewCards";
@@ -462,6 +463,7 @@ export default function ProjectDetails() {
           <div className="space-y-6">
             <JobMeasurementsTab project={project} />
             <JobPhotosTab project={project} currentUser={currentUser} />
+            <ProjectOnsiteGallery project={project} currentUser={currentUser} />
           </div>
         )}
         {activeTab === "financials" && currentUser?.role === "admin" && (

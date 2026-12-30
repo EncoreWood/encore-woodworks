@@ -41,6 +41,7 @@ import { ensurePhotoRoomFile, verifyPictureTask, taskPictureAction } from "../..
 
 const ACTIONS = [
   "list",
+  "list_project",
   "create",
   "sign",
   "link",
@@ -510,6 +511,42 @@ export default async function (req) {
       return Response.json({
         allowed: true,
         photos: photos.map((photo) => publicPhoto(photo, counts.get(photo.id))),
+      });
+    }
+
+    // Every onsite photo of a project, across all its rooms, for the project's
+    // own gallery. Same staff check as the room list; the project is re-verified
+    // and each photo keeps the room it was taken in.
+    if (action === "list_project") {
+      const project = await projectById(body.project_id);
+      if (!project) return Response.json({ error: "Project not found" }, { status: 404 });
+
+      const page = await entities.RoomOnsiteImage.filter(
+        { project_id: project.id },
+        { sort: "-created_date", limit: 200 }
+      );
+      const photos = page?.items || [];
+
+      let counts = new Map();
+      const photoIds = photos.map((photo) => photo.id);
+      if (photoIds.length) {
+        try {
+          const rows = await entities.RoomPhotoNoteTask.filter(
+            { photo_id: { $in: photoIds } },
+            { limit: 500 }
+          );
+          counts = countAnnotations(rows?.items || []);
+        } catch (error) {
+          console.warn("Onsite photo note counts skipped:", error?.message);
+        }
+      }
+
+      return Response.json({
+        allowed: true,
+        photos: photos.map((photo) => ({
+          ...publicPhoto(photo, counts.get(photo.id)),
+          room_name: photo.room_name || "",
+        })),
       });
     }
 
