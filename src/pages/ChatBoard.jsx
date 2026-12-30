@@ -319,6 +319,14 @@ export default function ChatBoard() {
     queryFn: () => base44.entities.ChatRoom.list('-created_date')
   });
 
+  // A push notification opens straight into its own room.
+  useEffect(() => {
+    const roomId = new URLSearchParams(window.location.search).get('room');
+    if (!roomId || selectedRoom?.id === roomId) return;
+    const match = chatRooms.find((room) => room.id === roomId);
+    if (match) setSelectedRoom(match);
+  }, [chatRooms, selectedRoom?.id]);
+
   const { data: messages = [] } = useQuery({
     queryKey: ['chatMessages', selectedRoom?.id],
     queryFn: () => {

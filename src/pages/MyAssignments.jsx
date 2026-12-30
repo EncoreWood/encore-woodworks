@@ -34,6 +34,15 @@ export default function MyAssignments() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
+  // A push notification opens straight onto its own task.
+  useEffect(() => {
+    const taskId = new URLSearchParams(window.location.search).get("task");
+    if (!taskId) return;
+    base44.entities.Task.get(taskId)
+      .then((task) => { if (task) setEditingTask(task); })
+      .catch(() => {});
+  }, []);
+
   // A task written on a picture opens on that picture, not on a generic page.
   const openPictureTask = async (task) => {
     const result = await resolveTaskPicture(task.id);
