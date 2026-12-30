@@ -1,0 +1,77 @@
+{
+  "name": "PushReminderLog",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "One reminder for one person on one day, e.g. event_day:GeneralMeeting:<id>:<email>:2026-12-30. The scheduler skips any key that already exists, so nobody is ever reminded twice."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "event_day",
+        "event_soon",
+        "task_due",
+        "task_overdue"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "amber",
+        "red"
+      ],
+      "description": "Which reminder this was: an event on its day, an event starting in 30 minutes, a task due today, or a task past due."
+    },
+    "entity_name": {
+      "type": "string",
+      "description": "Record type the reminder was about (GeneralMeeting, InstallAppointment, DeliveryAppointment, BathroomCleaning, Task, MeetingTask, ProjectChecklistItem)"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "Id of the record the reminder was about"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Staff member the push was sent to"
+    },
+    "title": {
+      "type": "string",
+      "description": "Push headline that was sent"
+    },
+    "sent_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Shop-local day the reminder was sent, used as the once-per-day guard"
+    },
+    "sent_at": {
+      "type": "string",
+      "description": "ISO timestamp of the send"
+    }
+  },
+  "required": [
+    "key",
+    "user_email"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

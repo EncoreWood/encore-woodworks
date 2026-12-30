@@ -1,0 +1,45 @@
+{
+  "name": "Scheduled push reminders",
+  "description": "Runs every 5 minutes in shop time (America/Denver). Sends a phone push to the people on an event at 7:00 AM on its day and again 30 minutes before it starts, and to a task's assignee at 7:00 AM on its due date plus a daily overdue nudge until it is done. Each reminder is logged so nobody gets it twice.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Denver",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "scheduled_push_reminders",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_reminders": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendScheduledPushReminders",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Send the due reminders",
+            "description": "Events and tasks, never twice"
+          }
+        }
+      }
+    ]
+  }
+}
