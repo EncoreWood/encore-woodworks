@@ -1,0 +1,77 @@
+{
+  "name": "Owner-only AI assistant turns",
+  "description": "Every message sent to the owner assistant is checked again, so a conversation started before this rule cannot be continued by anyone but Ben.",
+  "trigger": {
+    "condition": "${ .trigger.data.agent_name == \"craft_pro_owner_assistant\" }",
+    "config": {
+      "trigger_type": "hook",
+      "events": [],
+      "hook_type": "agent_before_turn"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "owner_only_assistant_turns",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_who": {
+          "switch": [
+            {
+              "when": "${ ((.trigger.app_user.email // \"\") | ascii_downcase) == \"ben@encorewood.com\" }",
+              "then": "allow_owner",
+              "x-base44": {
+                "title": "Owner email"
+              }
+            },
+            {
+              "when": "${ ((.trigger.app_user.full_name // \"\") | ascii_downcase) == \"ben ivie\" and (.trigger.app_user.role // \"\") == \"admin\" }",
+              "then": "allow_owner",
+              "x-base44": {
+                "title": "Owner name and admin"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "deny_staff"
+            }
+          ]
+        }
+      },
+      {
+        "allow_owner": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Owner continues"
+          }
+        }
+      },
+      {
+        "deny_staff": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": false,
+              "reason": "This assistant is only available to the shop owner. I can still help with projects, production cards, rooms, files, tasks and shop records."
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Kept on the staff assistant"
+          }
+        }
+      }
+    ]
+  }
+}

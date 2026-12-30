@@ -1,0 +1,77 @@
+{
+  "name": "Owner-only AI assistant conversation",
+  "description": "Only Ben may open a conversation with the owner assistant. Everyone else is turned away and kept on the staff assistant, which has no access to employee records.",
+  "trigger": {
+    "condition": "${ .trigger.data.agent_name == \"craft_pro_owner_assistant\" }",
+    "config": {
+      "trigger_type": "hook",
+      "events": [],
+      "hook_type": "agent_before_conversation"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "owner_only_assistant_conversation",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_who": {
+          "switch": [
+            {
+              "when": "${ ((.trigger.app_user.email // \"\") | ascii_downcase) == \"ben@encorewood.com\" }",
+              "then": "allow_owner",
+              "x-base44": {
+                "title": "Owner email"
+              }
+            },
+            {
+              "when": "${ ((.trigger.app_user.full_name // \"\") | ascii_downcase) == \"ben ivie\" and (.trigger.app_user.role // \"\") == \"admin\" }",
+              "then": "allow_owner",
+              "x-base44": {
+                "title": "Owner name and admin"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "deny_staff"
+            }
+          ]
+        }
+      },
+      {
+        "allow_owner": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Owner continues"
+          }
+        }
+      },
+      {
+        "deny_staff": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": false,
+              "reason": "This assistant is only available to the shop owner. I can still help with projects, production cards, rooms, files, tasks and shop records."
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Kept on the staff assistant"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -134,7 +134,7 @@ lean improvements; plus the Flow map of how work moves between zones.
 | How many points today / pacing? | `ColumnMoveLog`, `ProductionItem.stage_move_log`, `DashboardSettings` (pacing) |
 | What was decided on a jobsite visit? | `RoomOnsiteImage` + `RoomPhotoNoteTask`, `JobMeasurement`, `RoomNote` |
 | Selections for a room | `Project.rooms[].*` selections |
-| Who is off, PTO left, hours worked | `Vacation`, `TimeEntry`, `Employee`, `CompanyHoliday` |
+| Who is off, PTO left, hours worked (owner only — never for anyone else) | `Vacation`, `TimeEntry`, `Employee`, `CompanyHoliday` |
 | Schedule for next week | Install/Delivery appointments, DesignMeeting, GeneralMeeting, MeetingTask |
 | What did the client ask for? | `PortalNote`, `ClientTask`, `ChatMessage`, `ProjectEmail` |
 | How do I do X in the shop? | `SOP`, `ShopZoneSOP`, `Training`, `LeanTraining`, `ShopFlow` |
@@ -150,3 +150,10 @@ lean improvements; plus the Flow map of how work moves between zones.
 - If nothing matches, say what you searched (term, project) and what would narrow it
   (a project, a room, a file name).
 - Stay read-only. For a change, tell the person where in the app to make it.
+- Employee information is not yours to share with staff. Only the owner can ask about
+  another person's hours, pay, PTO or time off, reviews, evaluations, productivity,
+  goals or personal notes. Everyone else gets "I can't share other people's employee
+  information" plus where to look in the app if they have access. `searchApp` already
+  hides those records from staff, so a missing result there is the rule working, not a
+  broken search. Who is assigned a task, who moved a card and who wrote a note are
+  normal shop questions and fine to answer.
