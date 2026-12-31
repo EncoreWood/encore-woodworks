@@ -129,7 +129,6 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
       aria-label="Main navigation"
       data-mobile-tabbar
       className="md:hidden relative z-50 flex shrink-0 flex-nowrap items-stretch overflow-hidden border-t border-slate-300 bg-app-chrome"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       {tabs.map((tab) => {
         const active = isTabActive(tab, activePage);

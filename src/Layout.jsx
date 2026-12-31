@@ -50,8 +50,8 @@ export default function Layout({ children, currentPageName }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  // On phones the header, page and bottom tabs share one viewport-sized shell.
-  // The bars reserve their own height, including their system safe areas.
+  // On phones the header, page and bottom tabs share the system-safe viewport.
+  // viewport-fit=contain owns the system insets; the bars add no second inset.
 
   // Close mobile nav on route change
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
@@ -778,7 +778,7 @@ export default function Layout({ children, currentPageName }) {
         // Reached from a task, so it reads as that task rather than a page key.
         if (displayName === "ImageTask") displayName = "Task on Picture";
         return (
-          <div data-app-topbar className="md:hidden relative z-40 flex shrink-0 items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm bg-app-chrome" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+          <div data-app-topbar className="md:hidden relative z-40 flex shrink-0 items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm bg-app-chrome">
             {!isRoot ? (
               <button
                 type="button"
@@ -815,7 +815,7 @@ export default function Layout({ children, currentPageName }) {
       })()}
 
       {/* Page Content */}
-      {/* Safe-area insets are applied once, by the phone top bar and tab bar */}
+      {/* The browser/webview reserves system-safe space outside this viewport. */}
       <main className="flex-1 min-h-0 overflow-hidden">
         {splitActive ? (
           <SplitView
