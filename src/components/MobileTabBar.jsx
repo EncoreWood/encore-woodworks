@@ -66,6 +66,11 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
   // toolbar collapses or expands.
   const bottomOffset = useVisualViewportBottom();
 
+  // Breathing room below the labels, without reserving the whole home-indicator
+  // strip as dead grey space. When the bar is already lifted clear of that strip
+  // (Safari's toolbar), it needs none.
+  const barPad = flush || bottomOffset > 0 ? 0 : "max(6px, calc(env(safe-area-inset-bottom) - 18px))";
+
   useEffect(() => {
     let cancelled = false;
     loadRoster()
@@ -133,7 +138,7 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
       style={{
         bottom: flush ? 0 : bottomOffset,
         backgroundColor: "#9ca3af",
-        paddingBottom: flush ? 0 : "env(safe-area-inset-bottom)",
+        paddingBottom: barPad,
       }}
     >
       {tabs.map((tab) => {

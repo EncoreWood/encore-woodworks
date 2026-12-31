@@ -842,7 +842,7 @@ export default function Layout({ children, currentPageName }) {
             {/* Bottom spacer for the phone tab bar */}
             <div
               className="md:hidden flex-shrink-0"
-              style={{ height: "calc(52px + env(safe-area-inset-bottom))" }}
+              style={{ height: "calc(52px + max(6px, calc(env(safe-area-inset-bottom) - 18px)))" }}
             />
           </div>
         )}
