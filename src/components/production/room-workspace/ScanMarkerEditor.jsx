@@ -3,6 +3,29 @@ import { Check, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MARKER_TYPES, defaultMarkerHeight, markerWallLabel } from "@/lib/roomScanMarkers";
 
+/** A one-line choice of the marker's own options (gang, valves, pipe size). */
+function OptionRow({ label, value, onChange, options }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <span className="text-[10px] font-semibold text-slate-500">{label}</span>
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          onClick={() => onChange(option.value)}
+          className={`h-6 px-1.5 rounded-full border text-[10px] font-semibold transition-colors ${
+            String(value) === String(option.value)
+              ? "border-slate-900 bg-slate-900 text-white"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The small form that opens after tapping a wall (or an existing marker) on the
  * scan's floor plan: what it is, how far along the wall, how high off the floor,
@@ -16,6 +39,10 @@ export default function ScanMarkerEditor({ marker, scan, onSave, onDelete, onCan
   );
   const [note, setNote] = useState(marker.note || "");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Per-type options: how many gangs, one valve or a hot/cold pair, pipe size
+  const [gang, setGang] = useState([1, 2, 3].includes(Number(marker.gang)) ? Number(marker.gang) : 1);
+  const [valves, setValves] = useState(marker.valves === "single" ? "single" : "pair");
+  const [pipeSize, setPipeSize] = useState(Number(marker.pipe_size_in) === 2 ? 2 : 1.5);
 
   const chooseType = (key) => {
     setType(key);
@@ -23,9 +50,12 @@ export default function ScanMarkerEditor({ marker, scan, onSave, onDelete, onCan
   };
 
   const commit = () => {
+    const options =
+      type === "switch" ? { gang } : type === "water" ? { valves } : type === "drain" ? { pipe_size_in: pipeSize } : {};
     onSave({
       ...marker,
       type,
+      ...options,
       offset_in: Number(offset) || 0,
       height_in: Number(height) || 0,
       note: note.trim(),
@@ -58,6 +88,41 @@ export default function ScanMarkerEditor({ marker, scan, onSave, onDelete, onCan
           </button>
         ))}
       </div>
+
+      {type === "switch" && (
+        <OptionRow
+          label="Gang"
+          value={gang}
+          onChange={setGang}
+          options={[
+            { value: 1, label: "1" },
+            { value: 2, label: "2" },
+            { value: 3, label: "3" },
+          ]}
+        />
+      )}
+      {type === "water" && (
+        <OptionRow
+          label="Valves"
+          value={valves}
+          onChange={setValves}
+          options={[
+            { value: "single", label: "Single" },
+            { value: "pair", label: "Pair (hot/cold)" },
+          ]}
+        />
+      )}
+      {type === "drain" && (
+        <OptionRow
+          label="Pipe"
+          value={pipeSize}
+          onChange={setPipeSize}
+          options={[
+            { value: 1.5, label: '1½"' },
+            { value: 2, label: '2"' },
+          ]}
+        />
+      )}
 
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         <label className="block">

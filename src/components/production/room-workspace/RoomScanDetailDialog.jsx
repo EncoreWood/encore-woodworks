@@ -331,7 +331,8 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <div className="relative h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
+          <div className="relative flex flex-col h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
+            <div className="relative order-2 flex-1 min-h-0">
             {viewMode === "3d" ? (
               <RoomScan3DViewer
                 scan={record}
@@ -354,7 +355,10 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 activeMarkerId={markerDraft?.id}
               />
             )}
-            <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-1rem)]">
+            </div>
+            {/* The controls sit above the plan so they can never cover it: one
+                sideways-scrolling row on a phone, wrapping rows from tablet up */}
+            <div className="order-1 flex items-center gap-1.5 px-2 py-1.5 border-b border-slate-200 bg-slate-50 overflow-x-auto no-scrollbar md:flex-wrap md:overflow-visible flex-shrink-0 [&>*]:shrink-0">
               <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
                 {["2d", "3d"].map((mode) => (
                   <button

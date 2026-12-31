@@ -9,7 +9,8 @@ import {
   prettyCategory,
 } from "@/lib/roomScanPlan";
 import { formatFeetInches } from "@/lib/roomScanModel";
-import { MARKER_TYPES, markerColor, markerPoint, markerType } from "@/lib/roomScanMarkers";
+import { MARKER_TYPES, markerPoint, markerType } from "@/lib/roomScanMarkers";
+import MarkerGlyph from "./MarkerGlyph";
 
 const WALL = "#0f172a";
 const DOOR = "#f59e0b";
@@ -36,7 +37,9 @@ function Legend({ showFurniture = true, markerKeys = [] }) {
         ))}
         {markerKeys.map((key) => (
           <span key={key} className="flex items-center gap-1 text-[10px] text-slate-600">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: markerColor(key) }} />
+            <svg viewBox="-8 -8 16 16" className="w-3 h-3 flex-shrink-0">
+              <MarkerGlyph type={key} />
+            </svg>
             {markerType(key).label}
           </span>
         ))}
@@ -185,17 +188,22 @@ export default function FloorPlanViewer({
     onMarkerTap?.(marker);
   };
 
+  // A recognizable little symbol per marker, drawn at a constant on-screen size
   const renderMarker = (marker) => {
     const point = markerPoint(scan, marker);
     if (!point) return null;
     const active = String(marker.id) === String(activeMarkerId);
+    const size = stroke(16);
     return (
       <g key={marker.id} className="cursor-pointer" onClick={markerPick(marker)}>
         {active && (
-          <circle cx={point.x} cy={point.z} r={stroke(9)} fill={HIGHLIGHT} fillOpacity={0.28} />
+          <circle cx={point.x} cy={point.z} r={stroke(11)} fill={HIGHLIGHT} fillOpacity={0.3} />
         )}
-        <circle cx={point.x} cy={point.z} r={stroke(4.8)} fill="#ffffff" />
-        <circle cx={point.x} cy={point.z} r={stroke(3.4)} fill={markerColor(marker.type)} />
+        <g transform={`translate(${point.x} ${point.z}) scale(${size / 16})`}>
+          <MarkerGlyph type={marker.type} marker={marker} />
+        </g>
+        {/* Invisible, generous tap target around the icon */}
+        <circle cx={point.x} cy={point.z} r={stroke(10)} fill="#ffffff" fillOpacity={0} />
       </g>
     );
   };

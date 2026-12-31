@@ -15,7 +15,8 @@ import {
   planRotationDegrees,
   METERS_TO_INCHES,
 } from "@/lib/roomScanPlan";
-import { markerColor, markerWall } from "@/lib/roomScanMarkers";
+import { markerWall } from "@/lib/roomScanMarkers";
+import { buildMarkerModel } from "@/lib/roomScanMarker3d";
 
 const RAD = Math.PI / 180;
 const WALL_THICKNESS = 0.11;
@@ -296,21 +297,20 @@ export function buildRoomScan3D(scan) {
     const wallZ = num(wall.position?.z) || 0;
     const toward = { x: centroid.x - wallX, z: centroid.z - wallZ };
     const sign = toward.x * normal.x + toward.z * normal.z > 0 ? 1 : -1;
-    const face = WALL_THICKNESS / 2 + 0.012;
+    // The model's origin is the wall face, so it sits flush against the wall
+    const face = WALL_THICKNESS / 2;
     const y = bottom + Math.max(Number(marker.height_in) || 0, 0) / METERS_TO_INCHES;
 
-    const plate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.08, 0.018),
-      new THREE.MeshStandardMaterial({ color: markerColor(marker.type), roughness: 0.5, metalness: 0.1 })
-    );
-    plate.position.set(
+    const model = buildMarkerModel(marker);
+    model.position.set(
       seg.x1 + seg.dir.x * along + normal.x * sign * face,
       y,
       seg.z1 + seg.dir.z * along + normal.z * sign * face
     );
-    plate.rotation.y = -planRotationDegrees(wall) * RAD;
-    group.add(plate);
-    markers.push(plate);
+    // +z of the model points out of the wall, so a wall whose room side is -z turns around
+    model.rotation.y = -planRotationDegrees(wall) * RAD + (sign < 0 ? Math.PI : 0);
+    group.add(model);
+    markers.push(model);
   });
 
   return { group, items, wallGroups, furniture, markers };

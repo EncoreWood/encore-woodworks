@@ -63,6 +63,9 @@ export default function RoomScan3DViewer({
         marker.wall_index,
         marker.offset_in,
         marker.height_in,
+        marker.gang,
+        marker.valves,
+        marker.pipe_size_in,
       ]),
     }),
     [scan]

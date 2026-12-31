@@ -494,6 +494,36 @@
             "type": "number",
             "description": "Height of the marker off the floor, in inches"
           },
+          "gang": {
+            "type": "number",
+            "description": "Switches only: how many gangs are on the plate (1, 2 or 3). Two and three gang plates are wider and carry that many rockers."
+          },
+          "valves": {
+            "type": "string",
+            "enum": [
+              "single",
+              "pair"
+            ],
+            "enumColors": [
+              "gray",
+              "blue"
+            ],
+            "default": "pair",
+            "description": "Water stub-outs only: one angle-stop valve, or the usual hot / cold pair about 8 in apart."
+          },
+          "pipe_size_in": {
+            "type": "number",
+            "enum": [
+              1.5,
+              2
+            ],
+            "enumColors": [
+              "gray",
+              "blue"
+            ],
+            "default": 1.5,
+            "description": "Drain stub-outs only: pipe diameter in inches, 1.5 or 2."
+          },
           "note": {
             "type": "string",
             "description": "Optional note, e.g. which circuit it is on or what the stub-out feeds"
