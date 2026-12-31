@@ -7,12 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Upload, FileText, Image, Pencil, Trash2, Save, CheckCircle2,
-  Loader2, RefreshCw, Plus, X, ZoomIn, Camera, Play, Files
+  Loader2, RefreshCw, Plus, X, ZoomIn, Camera, Play, Files, ScanLine
 } from "lucide-react";
 import ImageAnnotator from "./ImageAnnotator";
 import PDFAnnotator from "@/components/production/PDFAnnotator";
 import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import CombineMeasurementsDialog from "./CombineMeasurementsDialog";
+import RoomScanActions from "@/components/production/room-workspace/RoomScanActions";
 
 const AUTO_SAVE_DELAY = 2500; // ms
 const VIDEO_EXTENSIONS = ["mp4", "mov", "webm", "m4v", "avi", "mkv"];
@@ -102,6 +103,13 @@ export default function JobMeasurementsTab({ project }) {
   const autoSaveTimers = useRef({});
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+
+  // Room scans use the same actions as the room workspace, saved against a room
+  const rooms = (project.rooms || []).filter((r) => r?.room_name);
+  const [scanRoomName, setScanRoomName] = useState("");
+  const activeRoomName = rooms.some((r) => r.room_name === scanRoomName)
+    ? scanRoomName
+    : (rooms[0]?.room_name || "");
 
   const { data: measurements = [], isLoading } = useQuery({
     queryKey: ["jobMeasurements", projectId],
@@ -344,6 +352,31 @@ export default function JobMeasurementsTab({ project }) {
             </span>
           </label>
         </div>
+      </div>
+
+      {/* Room scans (LiDAR) — same actions as the room workspace */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <ScanLine className="w-4 h-4 text-slate-400 flex-shrink-0" />
+          <span className="text-sm font-semibold text-slate-800">Room Scans</span>
+          {rooms.length > 0 ? (
+            <select
+              value={activeRoomName}
+              onChange={(e) => setScanRoomName(e.target.value)}
+              title="Room this scan belongs to"
+              className="h-8 max-w-[180px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 focus:border-amber-400 focus:outline-none"
+            >
+              {rooms.map((r) => (
+                <option key={r.room_name} value={r.room_name}>{r.room_name}</option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-xs text-slate-400">Add a room to this project to scan it</span>
+          )}
+        </div>
+        {activeRoomName && (
+          <RoomScanActions project={project} roomName={activeRoomName} variant="inline" />
+        )}
       </div>
 
       {/* Upload drop zone (shown when empty) */}

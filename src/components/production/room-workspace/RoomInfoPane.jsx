@@ -9,7 +9,8 @@ import RoomImagesSection from "./RoomImagesSection";
 import ProjectFilesList from "@/components/projects/ProjectFilesList";
 import ProjectFileAddButton from "@/components/projects/ProjectFileAddButton";
 import RoomSelectionsEditor from "./RoomSelectionsEditor";
-import { Images, Palette, Paperclip, FileText, ArrowLeft, ChevronDown, Check, ExternalLink, LayoutGrid } from "lucide-react";
+import RoomScanSection from "./RoomScanSection";
+import { Images, Palette, Paperclip, FileText, ArrowLeft, ChevronDown, Check, ExternalLink, LayoutGrid, ScanLine } from "lucide-react";
 
 function Section({ icon: Icon, title, count, action, children }) {
   return (
@@ -171,6 +172,10 @@ export default function RoomInfoPane({ project, roomName, cardCount = 0, onViewC
             isLoading={isLoading}
             currentUser={currentUser}
           />
+        </Section>
+
+        <Section icon={ScanLine} title="Room Scans (LiDAR)">
+          <RoomScanSection project={proj} roomName={roomName} />
         </Section>
 
         {documents.length > 0 && (
