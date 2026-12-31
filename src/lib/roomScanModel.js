@@ -3,7 +3,7 @@
  * into a RoomScan record: meters plus inches, feet-and-inches labels, and the
  * summary counts the scan list reads.
  */
-import { METERS_TO_INCHES, estimateFloorAreaSqFt, prettyCategory } from "@/lib/roomScanPlan";
+import { METERS_TO_INCHES, estimateFloorAreaSqFt, planRotationDegrees, prettyCategory } from "@/lib/roomScanPlan";
 
 const num = (value) => {
   const n = Number(value);
@@ -68,12 +68,29 @@ export function parseLengthToInches(value) {
 
 const toInches = (meters) => (num(meters) === null ? null : num(meters) * METERS_TO_INCHES);
 
-function normalizePosition(raw) {
-  const p = raw?.position || {};
+/** ARKit's column-major 4x4, kept only when it is complete and numeric. */
+function normalizeTransform(raw) {
+  const m = raw?.transform;
+  if (!Array.isArray(m) || m.length !== 16) return undefined;
+  const values = m.map(Number);
+  return values.every((value) => Number.isFinite(value)) ? values : undefined;
+}
+
+function normalizePosition(raw, transform) {
+  const p = raw?.position;
+  if (!p && transform) {
+    // The matrix carries the item's position in its last column.
+    return {
+      x: num(transform[12]) ?? 0,
+      y: num(transform[13]) ?? 0,
+      z: num(transform[14]) ?? 0,
+    };
+  }
+  const point = p || {};
   return {
-    x: num(p.x) ?? 0,
-    y: num(p.y) ?? 0,
-    z: num(p.z) ?? 0,
+    x: num(point.x) ?? 0,
+    y: num(point.y) ?? 0,
+    z: num(point.z) ?? 0,
   };
 }
 
@@ -87,6 +104,10 @@ function normalizeItem(raw, kind, index) {
   const heightInches = num(raw?.heightInches) ?? toInches(heightMeters);
   const depthInches = num(raw?.depthInches) ?? toInches(depthMeters);
 
+  // The phone reports rotationYDegrees with the opposite sign to the floor plan's
+  // convention, so a scanned item takes its angle from the matrix instead.
+  const transform = normalizeTransform(raw);
+
   const item = {
     id: String(raw?.id || `${kind}-${index + 1}`),
     category: raw?.category || (kind === "objects" ? "object" : kind.replace(/s$/, "")),
@@ -97,9 +118,9 @@ function normalizeItem(raw, kind, index) {
     heightInches: heightInches ?? undefined,
     widthFeetInches: raw?.widthFeetInches || (widthInches ? formatFeetInches(widthInches) : ""),
     heightFeetInches: raw?.heightFeetInches || (heightInches ? formatFeetInches(heightInches) : ""),
-    transform: Array.isArray(raw?.transform) ? raw.transform : undefined,
-    position: normalizePosition(raw),
-    rotationYDegrees: num(raw?.rotationYDegrees) ?? 0,
+    transform,
+    position: normalizePosition(raw, transform),
+    rotationYDegrees: transform ? planRotationDegrees({ transform }) : num(raw?.rotationYDegrees) ?? 0,
     locked: !!raw?.locked,
     notes: raw?.notes || "",
   };
