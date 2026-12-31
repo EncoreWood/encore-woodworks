@@ -309,6 +309,8 @@ export function buildRoomScan3D(scan) {
     );
     // +z of the model points out of the wall, so a wall whose room side is -z turns around
     model.rotation.y = -planRotationDegrees(wall) * RAD + (sign < 0 ? Math.PI : 0);
+    // Tagged so a tap in the 3D view can open that marker's own edit form
+    model.userData.markerId = String(marker.id);
     group.add(model);
     markers.push(model);
   });

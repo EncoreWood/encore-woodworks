@@ -21,8 +21,16 @@ const IRON = "#2f3337";
 const YELLOW = "#e8b414";
 const NEUTRAL = "#cbd5e1";
 
-const paint = (color, { roughness = 0.6, metalness = 0 } = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const paint = (color, { roughness = 0.6, metalness = 0, glow = 0 } = {}) => {
+  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  // A little self-illumination keeps the white plates reading clearly white
+  // against the grey wall, even on a face the room lights don't reach.
+  if (glow > 0) {
+    material.emissive = new THREE.Color(color);
+    material.emissiveIntensity = glow;
+  }
+  return material;
+};
 
 /** A box sized in inches, placed by its centre. */
 function box(w, h, d, material, x = 0, y = 0, z = 0) {
@@ -45,8 +53,8 @@ function tube(radius, length, material, { axis = "z", segments = 24, open = fals
 /** Standard duplex receptacle on a 2.75 × 4.5 in cover plate. */
 function outletModel() {
   const group = new THREE.Group();
-  const plate = paint(WHITE, { roughness: 0.52 });
-  const face = paint(WHITE_SHADE, { roughness: 0.48 });
+  const plate = paint(WHITE, { roughness: 0.52, glow: 0.34 });
+  const face = paint(WHITE_SHADE, { roughness: 0.48, glow: 0.24 });
   const slot = paint(SLOT, { roughness: 0.9 });
 
   group.add(box(2.75, 4.5, 0.09, plate, 0, 0, 0.045));
@@ -66,9 +74,9 @@ function switchModel(gang) {
   const count = [1, 2, 3].includes(Number(gang)) ? Number(gang) : 1;
   const plateWidth = { 1: 2.75, 2: 4.57, 3: 6.38 }[count];
   const group = new THREE.Group();
-  const plate = paint(WHITE, { roughness: 0.5 });
-  const frame = paint(WHITE_SHADE, { roughness: 0.55 });
-  const rocker = paint("#fdfefe", { roughness: 0.4 });
+  const plate = paint(WHITE, { roughness: 0.5, glow: 0.34 });
+  const frame = paint(WHITE_SHADE, { roughness: 0.55, glow: 0.24 });
+  const rocker = paint("#fdfefe", { roughness: 0.4, glow: 0.3 });
 
   group.add(box(plateWidth, 4.5, 0.09, plate, 0, 0, 0.045));
   const spacing = plateWidth / count;
@@ -137,8 +145,8 @@ function gasModel() {
 /** Round white box / junction plate, as a ceiling or wall box cover. */
 function lightModel() {
   const group = new THREE.Group();
-  const plate = paint("#fbfdff", { roughness: 0.5 });
-  const lens = paint(WHITE_SHADE, { roughness: 0.55 });
+  const plate = paint("#fbfdff", { roughness: 0.5, glow: 0.32 });
+  const lens = paint(WHITE_SHADE, { roughness: 0.55, glow: 0.2 });
 
   group.add(tube(2, 0.32, plate, { z: 0.16, segments: 32 }));
   group.add(tube(1.5, 0.1, lens, { z: 0.34, segments: 32 }));

@@ -24,6 +24,24 @@ function keyOf(object) {
   return null;
 }
 
+function markerIdOf(object) {
+  let node = object;
+  while (node) {
+    if (node.userData?.markerId) return node.userData.markerId;
+    node = node.parent;
+  }
+  return null;
+}
+
+function isShown(object) {
+  let node = object;
+  while (node) {
+    if (node.visible === false) return false;
+    node = node.parent;
+  }
+  return true;
+}
+
 /**
  * The scan as a 3D architectural model: orbit, zoom and pan with mouse or touch,
  * tap anything to select it in the measurements list, and the selected item is
@@ -35,12 +53,14 @@ export default function RoomScan3DViewer({
   onSelect,
   showFurniture = true,
   showMarkers = true,
+  onMarkerTap,
 }) {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
   const stateRef = useRef(null);
   const scanRef = useRef(scan);
   const onSelectRef = useRef(onSelect);
+  const onMarkerTapRef = useRef(onMarkerTap);
 
   // Only a real dimension / position change rebuilds the model, so locking or
   // noting an item leaves the camera where the user left it.
@@ -90,6 +110,7 @@ export default function RoomScan3DViewer({
 
   useEffect(() => { scanRef.current = scan; }, [scan]);
   useEffect(() => { onSelectRef.current = onSelect; }, [onSelect]);
+  useEffect(() => { onMarkerTapRef.current = onMarkerTap; }, [onMarkerTap]);
 
   // Scene, camera, lights and controls live for as long as the viewer is open
   useEffect(() => {
@@ -177,11 +198,22 @@ export default function RoomScan3DViewer({
         ),
         camera
       );
-      const hits = raycaster.intersectObjects(model.children, true);
+      const hits = raycaster.intersectObjects(model.children, true).filter((hit) => isShown(hit.object));
       // Hidden furniture is not pickable, so a tap goes through to what is behind it
       const pickable = state.showFurniture === false
         ? hits.filter((hit) => !String(keyOf(hit.object) || "").startsWith("objects:"))
         : hits;
+      // A marker is tiny and sits on a wall, so a tap on it opens its edit form
+      // even when the faded walls facing away sit between it and the camera.
+      const markerHit = pickable.find((hit) => markerIdOf(hit.object));
+      if (markerHit) {
+        const inFront = pickable.slice(0, pickable.indexOf(markerHit));
+        const onlyWalls = inFront.every((hit) => String(keyOf(hit.object) || "").startsWith("walls:"));
+        if (onlyWalls) {
+          onMarkerTapRef.current?.(markerIdOf(markerHit.object));
+          return;
+        }
+      }
       const key = pickable.length ? keyOf(pickable[0].object) : null;
       onSelectRef.current?.(key && key === state.selectedKey ? null : key);
     };

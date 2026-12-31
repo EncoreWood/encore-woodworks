@@ -169,6 +169,9 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     });
   };
 
+  // The same edit form opens from a tap on the plan or on the 3D model
+  const editMarker = (marker) => setMarkerDraft({ _key: marker.id, ...marker });
+
   const commitMarker = async (marker) => {
     const { _key, ...clean } = marker;
     const list = record.markers || [];
@@ -330,9 +333,10 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <div className="relative flex flex-col h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
-            <div className="relative order-2 flex-1 min-h-0">
+        {/* A phone scrolls this whole body, so the plan keeps a usable height */}
+        <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden md:flex md:flex-col lg:flex-row">
+          <div className="relative flex flex-col md:h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
+            <div className="relative order-2 h-[400px] md:h-auto md:flex-1 md:min-h-0">
             {viewMode === "3d" ? (
               <RoomScan3DViewer
                 scan={record}
@@ -340,6 +344,10 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 onSelect={setSelectedKey}
                 showFurniture={showFurniture}
                 showMarkers={showMarkers}
+                onMarkerTap={(markerId) => {
+                  const found = (record.markers || []).find((item) => String(item.id) === String(markerId));
+                  if (found) editMarker(found);
+                }}
               />
             ) : (
               <FloorPlanViewer
@@ -351,14 +359,20 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 showMarkers={showMarkers}
                 addingMarker={addingMarker}
                 onPlaceMarker={placeMarker}
-                onMarkerTap={(marker) => setMarkerDraft({ _key: marker.id, ...marker })}
+                onMarkerTap={editMarker}
                 activeMarkerId={markerDraft?.id}
               />
             )}
+
+            {addingMarker && !markerDraft && (
+              <div className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+                Tap a wall to place a marker
+              </div>
+            )}
             </div>
-            {/* The controls sit above the plan so they can never cover it: one
-                sideways-scrolling row on a phone, wrapping rows from tablet up */}
-            <div className="order-1 flex items-center gap-1.5 px-2 py-1.5 border-b border-slate-200 bg-slate-50 overflow-x-auto no-scrollbar md:flex-wrap md:overflow-visible flex-shrink-0 [&>*]:shrink-0">
+            {/* The controls sit above the plan so they can never cover it, and
+                wrap onto more rows so nothing is cut off at any width */}
+            <div className="order-1 flex flex-wrap items-center gap-1.5 px-2 py-1.5 border-b border-slate-200 bg-slate-50 flex-shrink-0 [&>*]:shrink-0">
               <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
                 {["2d", "3d"].map((mode) => (
                   <button
@@ -433,12 +447,6 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
               </button>
             </div>
 
-            {addingMarker && !markerDraft && (
-              <div className="pointer-events-none absolute top-12 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
-                Tap a wall to place a marker
-              </div>
-            )}
-
             {markerDraft && (
               <ScanMarkerEditor
                 key={markerDraft._key}
@@ -453,7 +461,7 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
               />
             )}
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
+          <div className="bg-white md:flex-1 md:min-h-0 md:overflow-y-auto lg:flex-none lg:w-[360px]">
             <ScanPhotosSection
               photos={record.photos || []}
               onChange={savePhotos}
