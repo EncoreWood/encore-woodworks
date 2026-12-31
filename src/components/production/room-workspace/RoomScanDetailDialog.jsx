@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed, Save } from "lucide-react";
+import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed, Save, Armchair } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
@@ -22,6 +22,10 @@ function Stat({ icon: Icon, label, value }) {
   );
 }
 
+// The furniture choice is remembered for the session, so it carries from one
+// scan to the next instead of resetting to on every time a scan is opened.
+let furnitureVisible = true;
+
 /**
  * One saved room scan: the interactive floor plan beside its measurements, where
  * dimensions can be overridden, verified and noted, and the 3D .usdz downloaded.
@@ -32,6 +36,7 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   const [record, setRecord] = useState(scan);
   const [selectedKey, setSelectedKey] = useState(null);
   const [viewMode, setViewMode] = useState("2d");
+  const [showFurniture, setShowFurniture] = useState(furnitureVisible);
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,10 +45,17 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     setRecord(scan);
     setSelectedKey(null);
     setViewMode("2d");
+    setShowFurniture(furnitureVisible);
     setConfirmDelete(false);
   }, [scan?.id, scan?.scanned_at]);
 
   if (!record) return null;
+
+  const toggleFurniture = () => {
+    const next = !showFurniture;
+    furnitureVisible = next;
+    setShowFurniture(next);
+  };
 
   const summary = record.summary || {};
   // A scan that could not be saved opens as a preview: it has no record yet.
@@ -196,11 +208,21 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
           <div className="relative h-[45%] lg:h-auto lg:flex-1 min-h-[200px] border-b lg:border-b-0 lg:border-r border-slate-200">
             {viewMode === "3d" ? (
-              <RoomScan3DViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+              <RoomScan3DViewer
+                scan={record}
+                selectedKey={selectedKey}
+                onSelect={setSelectedKey}
+                showFurniture={showFurniture}
+              />
             ) : (
-              <FloorPlanViewer scan={record} selectedKey={selectedKey} onSelect={setSelectedKey} />
+              <FloorPlanViewer
+                scan={record}
+                selectedKey={selectedKey}
+                onSelect={setSelectedKey}
+                showFurniture={showFurniture}
+              />
             )}
-            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
+            <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-1rem)]">
               <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
                 {["2d", "3d"].map((mode) => (
                   <button
@@ -217,6 +239,20 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={toggleFurniture}
+                aria-pressed={showFurniture}
+                title={showFurniture ? "Hide furniture in the plan and 3D view" : "Show furniture in the plan and 3D view"}
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold shadow-sm ${
+                  showFurniture
+                    ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                }`}
+              >
+                <Armchair className="w-3.5 h-3.5" />
+                Show furniture
+              </button>
               <button
                 type="button"
                 onClick={downloadMozaik}
