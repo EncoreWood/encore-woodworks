@@ -445,6 +445,70 @@
         }
       }
     },
+    "markers": {
+      "type": "array",
+      "description": "Wall markers for things the scanner cannot detect: outlets, switches, lights / junction boxes, water and drain stub-outs and gas lines. A marker is tied to a wall by its id (with the wall's index as a fallback) and positioned from that wall's own left end, so it stays on the right wall even if the wall's transform is later corrected.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Local id of this marker inside the scan"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "outlet",
+              "switch",
+              "light",
+              "water",
+              "drain",
+              "gas",
+              "other"
+            ],
+            "enumColors": [
+              "red",
+              "blue",
+              "yellow",
+              "blue",
+              "purple",
+              "green",
+              "gray"
+            ],
+            "default": "outlet",
+            "description": "What the marker is: outlet, switch, light / junction box, water stub-out, drain stub-out, gas line or other"
+          },
+          "wall_id": {
+            "type": "string",
+            "description": "Id of the wall the marker sits on"
+          },
+          "wall_index": {
+            "type": "number",
+            "description": "Index of that wall in the walls list, used when a wall has no id"
+          },
+          "offset_in": {
+            "type": "number",
+            "description": "Distance in inches from the wall's left end (the start of the wall's segment), measured along the wall"
+          },
+          "height_in": {
+            "type": "number",
+            "description": "Height of the marker off the floor, in inches"
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note, e.g. which circuit it is on or what the stub-out feeds"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "Name of the staff member who placed the marker"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO timestamp of when the marker was placed"
+          }
+        }
+      }
+    },
     "usdz_url": {
       "type": "string",
       "description": "Private storage reference to the 3D .usdz scan, signed when someone opens or downloads it. Never a public URL."
@@ -486,7 +550,9 @@
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "user"
+          }
         },
         {
           "user_condition": {

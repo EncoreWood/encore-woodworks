@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed, Save, Armchair } from "lucide-react";
+import {
+  Download,
+  Trash2,
+  Loader2,
+  Ruler,
+  Box,
+  DoorOpen,
+  SquareDashed,
+  Save,
+  Armchair,
+  Crosshair,
+  MapPin,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
@@ -10,6 +22,8 @@ import RoomScan3DViewer from "./RoomScan3DViewer";
 import RoomScanMeasurements from "./RoomScanMeasurements";
 import ScanPhotosSection from "./ScanPhotosSection";
 import ScanNotesEditor from "./ScanNotesEditor";
+import ScanMarkerEditor from "./ScanMarkerEditor";
+import { defaultMarkerHeight, snapToWall } from "@/lib/roomScanMarkers";
 import { openScanUsdz } from "@/lib/roomScanBridge";
 import { downloadRoomScanEdf } from "@/lib/roomScanEdf";
 import { formatFeetInches } from "@/lib/roomScanModel";
@@ -27,6 +41,8 @@ function Stat({ icon: Icon, label, value }) {
 // The furniture choice is remembered for the session, so it carries from one
 // scan to the next instead of resetting to on every time a scan is opened.
 let furnitureVisible = true;
+// Markers are remembered the same way, and are independent of the furniture
+let markersVisible = true;
 
 /**
  * One saved room scan: the interactive floor plan beside its measurements, where
@@ -39,6 +55,9 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   const [selectedKey, setSelectedKey] = useState(null);
   const [viewMode, setViewMode] = useState("2d");
   const [showFurniture, setShowFurniture] = useState(furnitureVisible);
+  const [showMarkers, setShowMarkers] = useState(markersVisible);
+  const [addingMarker, setAddingMarker] = useState(false);
+  const [markerDraft, setMarkerDraft] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,6 +72,9 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     setSelectedKey(null);
     setViewMode("2d");
     setShowFurniture(furnitureVisible);
+    setShowMarkers(markersVisible);
+    setAddingMarker(false);
+    setMarkerDraft(null);
     setConfirmDelete(false);
   }, [scan?.id, scan?.scanned_at]);
 
@@ -62,6 +84,12 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     const next = !showFurniture;
     furnitureVisible = next;
     setShowFurniture(next);
+  };
+
+  const toggleMarkers = () => {
+    const next = !showMarkers;
+    markersVisible = next;
+    setShowMarkers(next);
   };
 
   const summary = record.summary || {};
@@ -110,6 +138,60 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     }
   };
 
+  const saveMarkers = async (next) => {
+    setRecord((prev) => ({ ...prev, markers: next }));
+    if (unsaved) return;
+    try {
+      await base44.entities.RoomScan.update(record.id, { markers: next });
+      invalidate();
+    } catch (error) {
+      toast({ title: "Could not save the marker", description: error.message, variant: "destructive" });
+    }
+  };
+
+  // A tap on the plan snaps to the nearest wall before the form opens
+  const placeMarker = (point) => {
+    const snap = snapToWall(record, point);
+    if (!snap) {
+      toast({ title: "No wall to snap to", description: "This scan has no walls yet.", variant: "destructive" });
+      return;
+    }
+    setMarkerDraft({
+      _key: `new-${Date.now()}`,
+      ...snap,
+      type: "outlet",
+      height_in: defaultMarkerHeight("outlet"),
+      note: "",
+    });
+  };
+
+  const commitMarker = async (marker) => {
+    const { _key, ...clean } = marker;
+    const list = record.markers || [];
+    const exists = list.some((item) => String(item.id) === String(clean.id));
+    const next = exists
+      ? list.map((item) => (String(item.id) === String(clean.id) ? clean : item))
+      : [
+          ...list,
+          {
+            ...clean,
+            id: `m${Date.now().toString(36)}`,
+            created_by: me?.full_name || me?.email || "",
+            created_at: new Date().toISOString(),
+          },
+        ];
+    setMarkerDraft(null);
+    setAddingMarker(false);
+    await saveMarkers(next);
+  };
+
+  const deleteMarker = async (id) => {
+    const next = (record.markers || []).filter((item) => String(item.id) !== String(id));
+    setMarkerDraft(null);
+    setAddingMarker(false);
+    await saveMarkers(next);
+  };
+
   const saveScan = async () => {
     setSaving(true);
     try {
@@ -130,6 +212,7 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         notes_edited_by: record.notes_edited_by || "",
         notes_edited_at: record.notes_edited_at || "",
         photos: record.photos || [],
+        markers: record.markers || [],
         ...(record.usdz_url ? { usdz_url: record.usdz_url } : {}),
       });
       setRecord(created);
@@ -251,6 +334,7 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 showFurniture={showFurniture}
+                showMarkers={showMarkers}
               />
             ) : (
               <FloorPlanViewer
@@ -258,6 +342,12 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 showFurniture={showFurniture}
+                markers={record.markers || []}
+                showMarkers={showMarkers}
+                addingMarker={addingMarker}
+                onPlaceMarker={placeMarker}
+                onMarkerTap={(marker) => setMarkerDraft({ _key: marker.id, ...marker })}
+                activeMarkerId={markerDraft?.id}
               />
             )}
             <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-1rem)]">
@@ -291,6 +381,39 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 <Armchair className="w-3.5 h-3.5" />
                 Show furniture
               </button>
+              {viewMode === "2d" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarkerDraft(null);
+                    setAddingMarker((prev) => !prev);
+                  }}
+                  aria-pressed={addingMarker}
+                  title="Tap a wall on the plan to add an outlet, switch, stub-out or gas line"
+                  className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold shadow-sm ${
+                    addingMarker
+                      ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  Add marker
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleMarkers}
+                aria-pressed={showMarkers}
+                title={showMarkers ? "Hide the wall markers" : "Show the wall markers"}
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-[11px] font-semibold shadow-sm ${
+                  showMarkers
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                Show markers
+              </button>
               <button
                 type="button"
                 onClick={downloadMozaik}
@@ -301,6 +424,26 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 Download for Mozaik
               </button>
             </div>
+
+            {addingMarker && !markerDraft && (
+              <div className="pointer-events-none absolute top-12 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+                Tap a wall to place a marker
+              </div>
+            )}
+
+            {markerDraft && (
+              <ScanMarkerEditor
+                key={markerDraft._key}
+                marker={markerDraft}
+                scan={record}
+                onSave={commitMarker}
+                onDelete={deleteMarker}
+                onCancel={() => {
+                  setMarkerDraft(null);
+                  setAddingMarker(false);
+                }}
+              />
+            )}
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
             <ScanPhotosSection

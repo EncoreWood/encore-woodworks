@@ -9,6 +9,7 @@ import {
   prettyCategory,
 } from "@/lib/roomScanPlan";
 import { formatFeetInches } from "@/lib/roomScanModel";
+import { MARKER_TYPES, markerColor, markerPoint, markerType } from "@/lib/roomScanMarkers";
 
 const WALL = "#0f172a";
 const DOOR = "#f59e0b";
@@ -16,7 +17,7 @@ const WINDOW = "#0ea5e9";
 const OPENING = "#94a3b8";
 const HIGHLIGHT = "#f97316";
 
-function Legend({ showFurniture = true }) {
+function Legend({ showFurniture = true, markerKeys = [] }) {
   const rows = [
     { label: "Wall", color: WALL },
     { label: "Door", color: DOOR },
@@ -33,6 +34,12 @@ function Legend({ showFurniture = true }) {
             {row.label}
           </span>
         ))}
+        {markerKeys.map((key) => (
+          <span key={key} className="flex items-center gap-1 text-[10px] text-slate-600">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: markerColor(key) }} />
+            {markerType(key).label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -44,7 +51,18 @@ function Legend({ showFurniture = true }) {
  * a dimension label on every wall. Clicking anything reports its key so the
  * measurements list can highlight the same item.
  */
-export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurniture = true }) {
+export default function FloorPlanViewer({
+  scan,
+  selectedKey,
+  onSelect,
+  showFurniture = true,
+  markers = [],
+  showMarkers = true,
+  addingMarker = false,
+  onPlaceMarker,
+  onMarkerTap,
+  activeMarkerId,
+}) {
   const wrapRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
@@ -129,6 +147,8 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
   };
 
   const pick = (key) => (event) => {
+    // While placing a marker the tap belongs to the plan, not to the item under it
+    if (addingMarker) return;
     event.stopPropagation();
     if (suppressClick.current) return;
     onSelect?.(key === selectedKey ? null : key);
@@ -142,6 +162,43 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
   const floor = useMemo(() => floorPolygon(scan), [scan]);
   const objects = scan?.objects || [];
   const walls = scan?.walls || [];
+
+  // Only the marker kinds this scan actually has, in a stable legend order
+  const markerKeys = useMemo(() => {
+    const present = new Set((markers || []).map((marker) => marker.type));
+    return MARKER_TYPES.filter((type) => present.has(type.key)).map((type) => type.key);
+  }, [markers]);
+
+  // A tap in add mode lands on the floor plane, then snaps onto the nearest wall
+  const handlePlanClick = (event) => {
+    if (!addingMarker || suppressClick.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left - size.w / 2 - pan.x) / scale + bounds.cx;
+    const z = (event.clientY - rect.top - size.h / 2 - pan.y) / scale + bounds.cz;
+    onPlaceMarker?.({ x, z });
+  };
+
+  const markerPick = (marker) => (event) => {
+    event.stopPropagation();
+    if (suppressClick.current) return;
+    onMarkerTap?.(marker);
+  };
+
+  const renderMarker = (marker) => {
+    const point = markerPoint(scan, marker);
+    if (!point) return null;
+    const active = String(marker.id) === String(activeMarkerId);
+    return (
+      <g key={marker.id} className="cursor-pointer" onClick={markerPick(marker)}>
+        {active && (
+          <circle cx={point.x} cy={point.z} r={stroke(9)} fill={HIGHLIGHT} fillOpacity={0.28} />
+        )}
+        <circle cx={point.x} cy={point.z} r={stroke(4.8)} fill="#ffffff" />
+        <circle cx={point.x} cy={point.z} r={stroke(3.4)} fill={markerColor(marker.type)} />
+      </g>
+    );
+  };
 
   const renderLineItem = (kind, item, index) => {
     const key = `${kind}:${item.id}`;
@@ -246,7 +303,12 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
       onPointerCancel={endDrag}
     >
       {size.w > 0 && size.h > 0 && (
-        <svg width={size.w} height={size.h} className="block">
+        <svg
+          width={size.w}
+          height={size.h}
+          onClick={handlePlanClick}
+          className={addingMarker ? "block cursor-crosshair" : "block"}
+        >
           <g
             transform={`translate(${size.w / 2 + pan.x}, ${size.h / 2 + pan.y}) scale(${scale}) translate(${-bounds.cx}, ${-bounds.cz})`}
           >
@@ -310,6 +372,10 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
             {(scan?.doors || []).map((item, i) => renderLineItem("doors", item, i))}
             {(scan?.windows || []).map((item, i) => renderLineItem("windows", item, i))}
             {(scan?.openings || []).map((item, i) => renderLineItem("openings", item, i))}
+
+            {/* Markers sit on the wall itself, so they draw last and stay visible
+                even when the furniture is hidden */}
+            {showMarkers && (markers || []).map(renderMarker)}
           </g>
         </svg>
       )}
@@ -337,7 +403,7 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
         ))}
       </div>
 
-      <Legend showFurniture={showFurniture} />
+      <Legend showFurniture={showFurniture} markerKeys={showMarkers ? markerKeys : []} />
     </div>
   );
 }

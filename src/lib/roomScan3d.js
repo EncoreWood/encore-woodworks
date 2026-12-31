@@ -7,7 +7,15 @@
  * item's plan rotation turns it about the vertical axis (hence -deg about y).
  */
 import * as THREE from "three";
-import { direction, floorPolygon, objectColor, planRotationDegrees, METERS_TO_INCHES } from "@/lib/roomScanPlan";
+import {
+  direction,
+  floorPolygon,
+  itemSegment,
+  objectColor,
+  planRotationDegrees,
+  METERS_TO_INCHES,
+} from "@/lib/roomScanPlan";
+import { markerColor, markerWall } from "@/lib/roomScanMarkers";
 
 const RAD = Math.PI / 180;
 const WALL_THICKNESS = 0.11;
@@ -269,7 +277,50 @@ export function buildRoomScan3D(scan) {
     wall.outward = dot > 0 ? { x: -wall.normal.x, z: -wall.normal.z } : wall.normal;
   });
 
-  return { group, items, wallGroups, furniture };
+  // ---- wall markers: outlets, switches, stub-outs -------------------------
+  // Each one is placed from its wall's own geometry, on the room-facing face,
+  // at the height off the floor that was recorded with it.
+  const markers = [];
+  (scan?.markers || []).forEach((marker) => {
+    const found = markerWall(scan, marker);
+    if (!found) return;
+    const wall = found.wall;
+    const width = num(wall.widthMeters) || 0;
+    if (width < 0.05) return;
+    const seg = itemSegment(wall);
+    const height = num(wall.heightMeters) || fallbackHeight;
+    const bottom = centerY(wall, height) - height / 2;
+    const along = Math.min(Math.max((Number(marker.offset_in) || 0) / METERS_TO_INCHES, 0), width);
+    const normal = { x: -seg.dir.z, z: seg.dir.x };
+    const wallX = num(wall.position?.x) || 0;
+    const wallZ = num(wall.position?.z) || 0;
+    const toward = { x: centroid.x - wallX, z: centroid.z - wallZ };
+    const sign = toward.x * normal.x + toward.z * normal.z > 0 ? 1 : -1;
+    const face = WALL_THICKNESS / 2 + 0.012;
+    const y = bottom + Math.max(Number(marker.height_in) || 0, 0) / METERS_TO_INCHES;
+
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.018),
+      new THREE.MeshStandardMaterial({ color: markerColor(marker.type), roughness: 0.5, metalness: 0.1 })
+    );
+    plate.position.set(
+      seg.x1 + seg.dir.x * along + normal.x * sign * face,
+      y,
+      seg.z1 + seg.dir.z * along + normal.z * sign * face
+    );
+    plate.rotation.y = -planRotationDegrees(wall) * RAD;
+    group.add(plate);
+    markers.push(plate);
+  });
+
+  return { group, items, wallGroups, furniture, markers };
+}
+
+/** Shows or hides the wall markers on their own, whatever the furniture does. */
+export function applyMarkers(state) {
+  if (!state) return;
+  const visible = state.showMarkers !== false;
+  (state.markers || []).forEach((marker) => { marker.visible = visible; });
 }
 
 /**
