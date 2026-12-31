@@ -50,9 +50,8 @@ export default function Layout({ children, currentPageName }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  // The phone bars always respect the status bar and home indicator insets, so
-  // they can never end up hidden underneath the system UI. env() is 0 on its own
-  // when the shell already insets the webview, so nothing is padded twice.
+  // On phones the header, page and bottom tabs share one viewport-sized shell.
+  // The bars reserve their own height, including their system safe areas.
 
   // Close mobile nav on route change
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
@@ -705,7 +704,7 @@ export default function Layout({ children, currentPageName }) {
     : [];
 
   return (
-    <div className="h-dvh overflow-hidden flex flex-col" style={{ backgroundColor: "#f1f5f9" }}>
+    <div className="encore-app-shell h-dvh overflow-hidden flex flex-col" style={{ backgroundColor: "#f1f5f9" }}>
       {/* Neumorphic soft-UI treatment for the sidebar nav (adapted from Sidebar Nav 3) */}
       <style>{`
         .encore-neu-surface{
@@ -779,7 +778,7 @@ export default function Layout({ children, currentPageName }) {
         // Reached from a task, so it reads as that task rather than a page key.
         if (displayName === "ImageTask") displayName = "Task on Picture";
         return (
-          <div data-app-topbar className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
+          <div data-app-topbar className="md:hidden relative z-40 flex shrink-0 items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm bg-app-chrome" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
             {!isRoot ? (
               <button
                 type="button"
@@ -834,16 +833,11 @@ export default function Layout({ children, currentPageName }) {
           </SplitView>
         ) : (
           <div className="h-full flex flex-col">
-            <div className="md:hidden flex-shrink-0" style={{ height: "calc(44px + env(safe-area-inset-top))" }} />
             {/* Open tabs stack: every tab stays mounted, only the active one is visible */}
             <div className="flex-1 min-h-0 relative" data-hide-heading={pageHasNavTitle ? "" : undefined}>
               {children}
             </div>
-            {/* Bottom spacer for the phone tab bar */}
-            <div
-              className="md:hidden flex-shrink-0"
-              style={{ height: "calc(52px + max(6px, calc(env(safe-area-inset-bottom) - 18px)))" }}
-            />
+
           </div>
         )}
       </main>

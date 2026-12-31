@@ -33,6 +33,7 @@ module.exports = {
   			ctl: 'var(--ctl-h)'
   		},
   		colors: {
+  			'app-chrome': 'rgb(var(--app-chrome) / <alpha-value>)',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

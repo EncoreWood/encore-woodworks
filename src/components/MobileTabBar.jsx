@@ -5,7 +5,6 @@ import { Home, Factory, MessageSquare, Menu, ListTodo, Calendar, Clock } from "l
 import { cn } from "@/lib/utils";
 import { findMyEmployee } from "@/lib/findMyEmployee";
 import { base44 } from "@/api/base44Client";
-import useVisualViewportBottom from "@/hooks/useVisualViewportBottom";
 import useAssistantAvatar from "@/hooks/useAssistantAvatar";
 
 const MORE_PAGE = "__more__";
@@ -54,7 +53,7 @@ const loadRoster = () => {
   return _tabsPromise;
 };
 
-export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadCount = 0, flush = false }) {
+export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
@@ -62,14 +61,8 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
   const { avatarUrl } = useAssistantAvatar(user);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
-  // Keep the painted bar and its tap area on the same line when Safari's
-  // toolbar collapses or expands.
-  const bottomOffset = useVisualViewportBottom();
-
-  // Breathing room below the labels, without reserving the whole home-indicator
-  // strip as dead grey space. When the bar is already lifted clear of that strip
-  // (Safari's toolbar), it needs none.
-  const barPad = flush || bottomOffset > 0 ? 0 : "max(6px, calc(env(safe-area-inset-bottom) - 18px))";
+  // The tab bar is a non-scrolling row of the viewport-sized shell. Its actual
+  // height reserves its own space, without a second viewport offset or spacer.
 
   useEffect(() => {
     let cancelled = false;
@@ -134,12 +127,9 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
   return (
     <nav
       aria-label="Main navigation"
-      className="md:hidden fixed left-0 right-0 z-50 flex flex-nowrap items-stretch overflow-hidden border-t border-slate-300"
-      style={{
-        bottom: flush ? 0 : bottomOffset,
-        backgroundColor: "#9ca3af",
-        paddingBottom: barPad,
-      }}
+      data-mobile-tabbar
+      className="md:hidden relative z-50 flex shrink-0 flex-nowrap items-stretch overflow-hidden border-t border-slate-300 bg-app-chrome"
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       {tabs.map((tab) => {
         const active = isTabActive(tab, activePage);
