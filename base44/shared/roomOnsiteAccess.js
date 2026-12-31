@@ -50,6 +50,40 @@ export function staffDecision({ user, employees = [], portalEmails = [] } = {}) 
   return { allowed: true, isAdmin: false, employeeId: card.id, reason: "" };
 }
 
+// Who may edit a room scan's photos, notes and wall markers.
+//   - every shop staff member may edit these on any scan, whoever created it
+//   - client portal accounts may never, even though they sign in with the same
+//     "user" role as staff — that is why this cannot be a plain role rule
+//   - admins already manage every record in the app
+// The roster is the app's own staff list; portal emails are the client portal's
+// accounts. Unlike jobsite photos there is no page gate here, because every staff
+// member who can open a scan should be able to annotate it.
+export function scanStaffDecision({ user, employees = [], portalEmails = [] } = {}) {
+  const email = normalizeEmail(user?.email);
+  if (!user || !email) {
+    return { allowed: false, status: 401, reason: "Sign in to edit this scan." };
+  }
+  if (user.role === "admin") return { allowed: true, isAdmin: true, reason: "" };
+
+  const portalReason = "Client portal accounts cannot edit room scans.";
+  if (user.role === "client") return { allowed: false, status: 403, reason: portalReason };
+  if ((portalEmails || []).some((value) => normalizeEmail(value) === email)) {
+    return { allowed: false, status: 403, reason: portalReason };
+  }
+
+  const card = (employees || []).find(
+    (employee) =>
+      normalizeEmail(employee?.user_email) === email || normalizeEmail(employee?.email) === email
+  );
+  if (!card) {
+    return { allowed: false, status: 403, reason: "Shop staff access is required to edit room scans." };
+  }
+  if (card.archived) {
+    return { allowed: false, status: 403, reason: "This employee record is archived." };
+  }
+  return { allowed: true, isAdmin: false, employeeId: card.id, reason: "" };
+}
+
 // A staff member who has a task assigned on a photo may open that photo even
 // without Shop Production access: their own work must be reachable. This is the
 // minimum read access only — the function still refuses every edit for them, and

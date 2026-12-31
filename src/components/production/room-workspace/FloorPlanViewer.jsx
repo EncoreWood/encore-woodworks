@@ -9,6 +9,8 @@ import {
   prettyCategory,
 } from "@/lib/roomScanPlan";
 import { formatFeetInches } from "@/lib/roomScanModel";
+import { MARKER_TYPES, markerPoint, markerType } from "@/lib/roomScanMarkers";
+import MarkerGlyph from "./MarkerGlyph";
 
 const WALL = "#0f172a";
 const DOOR = "#f59e0b";
@@ -16,7 +18,7 @@ const WINDOW = "#0ea5e9";
 const OPENING = "#94a3b8";
 const HIGHLIGHT = "#f97316";
 
-function Legend({ showFurniture = true }) {
+function Legend({ showFurniture = true, markerKeys = [], variant = "float" }) {
   const rows = [
     { label: "Wall", color: WALL },
     { label: "Door", color: DOOR },
@@ -24,13 +26,29 @@ function Legend({ showFurniture = true }) {
     { label: "Opening", color: OPENING },
   ];
   if (showFurniture) rows.push({ label: "Fixture", color: "#a16207" });
+  // "bar" is a row under the plan (phones), "float" a card over its corner
+  const bar = variant === "bar";
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 rounded-lg bg-white/90 border border-slate-200 px-2 py-1.5 backdrop-blur-sm">
-      <div className="flex flex-wrap gap-x-3 gap-y-1 max-w-[220px]">
+    <div
+      className={
+        bar
+          ? "pointer-events-none flex-shrink-0 border-t border-slate-200 bg-white px-2 py-1.5"
+          : "pointer-events-none absolute bottom-2 left-2 rounded-lg bg-white/90 border border-slate-200 px-2 py-1.5 backdrop-blur-sm"
+      }
+    >
+      <div className={`flex flex-wrap gap-x-3 gap-y-1 ${bar ? "" : "max-w-[220px]"}`}>
         {rows.map((row) => (
           <span key={row.label} className="flex items-center gap-1 text-[10px] text-slate-600">
             <span className="w-3 h-[3px] rounded-full" style={{ backgroundColor: row.color }} />
             {row.label}
+          </span>
+        ))}
+        {markerKeys.map((key) => (
+          <span key={key} className="flex items-center gap-1 text-[10px] text-slate-600">
+            <svg viewBox="-8 -8 16 16" className="w-3 h-3 flex-shrink-0">
+              <MarkerGlyph type={key} />
+            </svg>
+            {markerType(key).label}
           </span>
         ))}
       </div>
@@ -44,7 +62,18 @@ function Legend({ showFurniture = true }) {
  * a dimension label on every wall. Clicking anything reports its key so the
  * measurements list can highlight the same item.
  */
-export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurniture = true }) {
+export default function FloorPlanViewer({
+  scan,
+  selectedKey,
+  onSelect,
+  showFurniture = true,
+  markers = [],
+  showMarkers = true,
+  addingMarker = false,
+  onPlaceMarker,
+  onMarkerTap,
+  activeMarkerId,
+}) {
   const wrapRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
@@ -129,6 +158,8 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
   };
 
   const pick = (key) => (event) => {
+    // While placing a marker the tap belongs to the plan, not to the item under it
+    if (addingMarker) return;
     event.stopPropagation();
     if (suppressClick.current) return;
     onSelect?.(key === selectedKey ? null : key);
@@ -142,6 +173,48 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
   const floor = useMemo(() => floorPolygon(scan), [scan]);
   const objects = scan?.objects || [];
   const walls = scan?.walls || [];
+
+  // Only the marker kinds this scan actually has, in a stable legend order
+  const markerKeys = useMemo(() => {
+    const present = new Set((markers || []).map((marker) => marker.type));
+    return MARKER_TYPES.filter((type) => present.has(type.key)).map((type) => type.key);
+  }, [markers]);
+
+  // A tap in add mode lands on the floor plane, then snaps onto the nearest wall
+  const handlePlanClick = (event) => {
+    if (!addingMarker || suppressClick.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left - size.w / 2 - pan.x) / scale + bounds.cx;
+    const z = (event.clientY - rect.top - size.h / 2 - pan.y) / scale + bounds.cz;
+    onPlaceMarker?.({ x, z });
+  };
+
+  const markerPick = (marker) => (event) => {
+    event.stopPropagation();
+    if (suppressClick.current) return;
+    onMarkerTap?.(marker);
+  };
+
+  // A recognizable little symbol per marker, drawn at a constant on-screen size
+  const renderMarker = (marker) => {
+    const point = markerPoint(scan, marker);
+    if (!point) return null;
+    const active = String(marker.id) === String(activeMarkerId);
+    const size = stroke(16);
+    return (
+      <g key={marker.id} className="cursor-pointer" onClick={markerPick(marker)}>
+        {active && (
+          <circle cx={point.x} cy={point.z} r={stroke(11)} fill={HIGHLIGHT} fillOpacity={0.3} />
+        )}
+        <g transform={`translate(${point.x} ${point.z}) scale(${size / 16})`}>
+          <MarkerGlyph type={marker.type} marker={marker} />
+        </g>
+        {/* Invisible, generous tap target around the icon */}
+        <circle cx={point.x} cy={point.z} r={stroke(10)} fill="#ffffff" fillOpacity={0} />
+      </g>
+    );
+  };
 
   const renderLineItem = (kind, item, index) => {
     const key = `${kind}:${item.id}`;
@@ -236,9 +309,10 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
   };
 
   return (
+    <div className="flex h-full w-full flex-col bg-slate-50">
     <div
       ref={wrapRef}
-      className="relative h-full w-full overflow-hidden bg-slate-50 touch-none select-none"
+      className="relative flex-1 min-h-0 w-full overflow-hidden bg-slate-50 touch-none select-none"
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
@@ -246,7 +320,12 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
       onPointerCancel={endDrag}
     >
       {size.w > 0 && size.h > 0 && (
-        <svg width={size.w} height={size.h} className="block">
+        <svg
+          width={size.w}
+          height={size.h}
+          onClick={handlePlanClick}
+          className={addingMarker ? "block cursor-crosshair" : "block"}
+        >
           <g
             transform={`translate(${size.w / 2 + pan.x}, ${size.h / 2 + pan.y}) scale(${scale}) translate(${-bounds.cx}, ${-bounds.cz})`}
           >
@@ -310,6 +389,10 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
             {(scan?.doors || []).map((item, i) => renderLineItem("doors", item, i))}
             {(scan?.windows || []).map((item, i) => renderLineItem("windows", item, i))}
             {(scan?.openings || []).map((item, i) => renderLineItem("openings", item, i))}
+
+            {/* Markers sit on the wall itself, so they draw last and stay visible
+                even when the furniture is hidden */}
+            {showMarkers && (markers || []).map(renderMarker)}
           </g>
         </svg>
       )}
@@ -337,7 +420,14 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurni
         ))}
       </div>
 
-      <Legend showFurniture={showFurniture} />
+        {/* Phones show the legend under the plan, so it can never cover it */}
+        <div className="hidden md:block">
+          <Legend showFurniture={showFurniture} markerKeys={showMarkers ? markerKeys : []} />
+        </div>
+      </div>
+      <div className="md:hidden">
+        <Legend variant="bar" showFurniture={showFurniture} markerKeys={showMarkers ? markerKeys : []} />
+      </div>
     </div>
   );
 }

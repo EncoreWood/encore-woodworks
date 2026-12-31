@@ -402,7 +402,142 @@
     },
     "notes": {
       "type": "string",
-      "description": "Shop notes about this scan"
+      "description": "Shop notes about this scan, written in the scan detail dialog"
+    },
+    "notes_edited_by": {
+      "type": "string",
+      "description": "Name of the staff member who last saved these scan notes"
+    },
+    "notes_edited_at": {
+      "type": "string",
+      "description": "ISO timestamp of when these scan notes were last saved"
+    },
+    "photos": {
+      "type": "array",
+      "description": "Site photos attached to this scan from the scan detail dialog. Stored privately and signed when shown, so they stay staff-only like the scan itself.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Local id of this photo inside the scan"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Private storage reference for the photo. Never a public URL; signed when someone opens it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Original file name"
+          },
+          "caption": {
+            "type": "string",
+            "description": "Optional caption shown under the photo"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "description": "Name of the staff member who added the photo"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "description": "ISO timestamp of when the photo was added"
+          }
+        }
+      }
+    },
+    "markers": {
+      "type": "array",
+      "description": "Wall markers for things the scanner cannot detect: outlets, switches, lights / junction boxes, water and drain stub-outs and gas lines. A marker is tied to a wall by its id (with the wall's index as a fallback) and positioned from that wall's own left end, so it stays on the right wall even if the wall's transform is later corrected. Written only through the updateRoomScanContent function, which checks the caller against the staff roster.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Local id of this marker inside the scan"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "outlet",
+              "switch",
+              "light",
+              "water",
+              "drain",
+              "gas",
+              "other"
+            ],
+            "enumColors": [
+              "red",
+              "blue",
+              "yellow",
+              "blue",
+              "purple",
+              "green",
+              "gray"
+            ],
+            "default": "outlet",
+            "description": "What the marker is: outlet, switch, light / junction box, water stub-out, drain stub-out, gas line or other"
+          },
+          "wall_id": {
+            "type": "string",
+            "description": "Id of the wall the marker sits on"
+          },
+          "wall_index": {
+            "type": "number",
+            "description": "Index of that wall in the walls list, used when a wall has no id"
+          },
+          "offset_in": {
+            "type": "number",
+            "description": "Distance in inches from the wall's left end (the start of the wall's segment), measured along the wall"
+          },
+          "height_in": {
+            "type": "number",
+            "description": "Height of the marker off the floor, in inches"
+          },
+          "gang": {
+            "type": "number",
+            "description": "Switches only: how many gangs are on the plate (1, 2 or 3). Two and three gang plates are wider and carry that many rockers."
+          },
+          "valves": {
+            "type": "string",
+            "enum": [
+              "single",
+              "pair"
+            ],
+            "enumColors": [
+              "gray",
+              "blue"
+            ],
+            "default": "pair",
+            "description": "Water stub-outs only: one angle-stop valve, or the usual hot / cold pair about 8 in apart."
+          },
+          "pipe_size_in": {
+            "type": "number",
+            "enum": [
+              1.5,
+              2
+            ],
+            "enumColors": [
+              "gray",
+              "blue"
+            ],
+            "default": 1.5,
+            "description": "Drain stub-outs only: pipe diameter in inches, 1.5 or 2."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note, e.g. which circuit it is on or what the stub-out feeds"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "Name of the staff member who placed the marker"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO timestamp of when the marker was placed"
+          }
+        }
+      }
     },
     "usdz_url": {
       "type": "string",
