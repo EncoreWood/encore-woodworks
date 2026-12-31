@@ -15,6 +15,23 @@ export function direction(deg) {
   return { x: Math.cos(r), z: Math.sin(r) };
 }
 
+/**
+ * The angle, in degrees, whose `direction()` is the item's own width axis.
+ *
+ * A scan carries ARKit's column-major 4x4: column 0 is the width axis, so the
+ * floor direction is (m[0], m[2]) = (cos t, -sin t). The matrix is trusted over
+ * `rotationYDegrees` so a scan saved before the sign was corrected still draws
+ * where it was really scanned. Items with no matrix (the sample, hand-edited
+ * items) fall back to their stored `rotationYDegrees`.
+ */
+export function planRotationDegrees(item) {
+  const m = item?.transform;
+  if (Array.isArray(m) && m.length === 16 && m.every((v) => Number.isFinite(Number(v)))) {
+    return (Math.atan2(Number(m[2]), Number(m[0])) * 180) / Math.PI;
+  }
+  return Number(item?.rotationYDegrees) || 0;
+}
+
 function centerOf(item) {
   const p = item?.position || {};
   return { x: Number(p.x) || 0, z: Number(p.z) || 0 };
@@ -23,7 +40,7 @@ function centerOf(item) {
 /** A wall / door / window / opening as a floor-plane segment through its center. */
 export function itemSegment(item) {
   const c = centerOf(item);
-  const d = direction(item?.rotationYDegrees);
+  const d = direction(planRotationDegrees(item));
   const half = (Number(item?.widthMeters) || 0) / 2;
   return {
     x1: c.x - d.x * half,
@@ -39,7 +56,7 @@ export function itemSegment(item) {
 /** The four floor corners of a boxed object, in plan order. */
 export function objectCorners(item) {
   const c = centerOf(item);
-  const d = direction(item?.rotationYDegrees);
+  const d = direction(planRotationDegrees(item));
   const perp = { x: -d.z, z: d.x };
   const hw = (Number(item?.widthMeters) || 0) / 2;
   const hd = (Number(item?.depthMeters) || 0) / 2;

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ScanLine, Upload, FlaskConical, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -21,7 +22,10 @@ function scanSignature(payload) {
 // A finished scan can arrive twice (the scanRoom promise and the window event),
 // so a completion already being saved is never saved again. Kept at module level
 // so two action bars on different screens cannot both save the same scan.
+// Only a scan whose record was really created is remembered here, so a save that
+// failed leaves the other delivery path free to try again.
 const lastHandled = { signature: "", at: 0 };
+const inFlight = new Map();
 
 /**
  * The Scan Room action for one room, plus the sample / imported scan used to try
@@ -30,9 +34,11 @@ const lastHandled = { signature: "", at: 0 };
  */
 export default function RoomScanActions({ project, roomName, variant = "panel", onSaved }) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [support] = useState(() => roomScanSupport());
   const [busy, setBusy] = useState(false);
   const [openScan, setOpenScan] = useState(null);
+  const previewedRef = useRef("");
 
   const jobId = project?.id || "";
   const roomId =
@@ -40,16 +46,11 @@ export default function RoomScanActions({ project, roomName, variant = "panel", 
       (r) => (r.room_name || "").toLowerCase().trim() === (roomName || "").toLowerCase().trim()
     )?.id || roomName;
 
-  const saveScan = async (payload, { name, dedupe = false } = {}) => {
-    if (dedupe) {
-      const signature = scanSignature(payload);
-      const now = Date.now();
-      if (now - lastHandled.at < 4000 && (!signature || lastHandled.signature === signature)) return null;
-      lastHandled.signature = signature;
-      lastHandled.at = now;
-    }
+  const invalidateScans = () =>
+    queryClient.invalidateQueries({ queryKey: ["roomScans", jobId, roomName] });
 
-    const normalized = normalizeRoomScan(payload, {
+  const buildRecord = (payload, name) =>
+    normalizeRoomScan(payload, {
       jobId,
       roomId,
       jobName: project?.project_name || "",
@@ -57,25 +58,80 @@ export default function RoomScanActions({ project, roomName, variant = "panel", 
       name: name || `${roomName} Scan · ${format(new Date(), "MMM d")}`,
     });
 
-    const usdz = await uploadScanUsdz(payload);
-    if (usdz) normalized.usdz_url = usdz;
+  const createScan = async (payload, name) => {
+    const normalized = buildRecord(payload, name);
+    // The .usdz is a bonus: a failed upload must not cost the scan itself, and
+    // the raw base64 is never stored on the record.
+    try {
+      const usdz = await uploadScanUsdz(payload);
+      if (usdz) normalized.usdz_url = usdz;
+    } catch (error) {
+      console.error("Could not upload the scan's 3D file:", error);
+    }
+    return base44.entities.RoomScan.create(normalized);
+  };
 
-    const created = await base44.entities.RoomScan.create(normalized);
+  const saveScan = async (payload, { name, dedupe = false } = {}) => {
+    const signature = dedupe ? scanSignature(payload) : "";
+
+    if (dedupe) {
+      const running = inFlight.get(signature);
+      if (running) {
+        // The other delivery path is already saving this scan: wait for it, and
+        // only try again here if it failed.
+        const saved = await running.catch(() => null);
+        if (saved) return null;
+      } else if (lastHandled.signature === signature && Date.now() - lastHandled.at < 4000) {
+        return null;
+      }
+    }
+
+    const saving = createScan(payload, name);
+    if (dedupe) {
+      inFlight.set(signature, saving);
+      const release = () => { if (inFlight.get(signature) === saving) inFlight.delete(signature); };
+      saving.then(release, release);
+    }
+
+    const created = await saving;
+
+    // Remembered only once the record exists, so a failed save can be retried.
+    if (dedupe) {
+      lastHandled.signature = signature;
+      lastHandled.at = Date.now();
+    }
+
     setOpenScan(created);
     onSaved?.(created);
+    invalidateScans();
     return created;
+  };
+
+  /** A scan that could not be saved opens as an unsaved preview, with Save scan. */
+  const showUnsaved = (payload, error) => {
+    setOpenScan(buildRecord(payload));
+    const signature = scanSignature(payload);
+    if (previewedRef.current === signature) return;
+    previewedRef.current = signature;
+    toast({
+      title: "Could not save the room scan",
+      description: error?.message || "The scan is shown below. Use Save scan to keep it.",
+      variant: "destructive",
+    });
   };
 
   const runScan = async () => {
     setBusy(true);
+    let payload = null;
     try {
-      const payload = await scanRoom({
+      payload = await scanRoom({
         jobId,
         roomId,
         jobName: project?.project_name || "",
         roomName,
       });
-      await saveScan(payload, { dedupe: true });
+      const created = await saveScan(payload, { dedupe: true });
+      if (created) toast({ title: `Scan saved to ${created.room_name || roomName}` });
     } catch (error) {
       const code = error?.code;
       if (code === "cancelled") return; // the user backed out of the scanner
@@ -85,6 +141,8 @@ export default function RoomScanActions({ project, roomName, variant = "panel", 
           description: "LiDAR room scanning needs a LiDAR-equipped iPhone or iPad running the Encore Woodworks app.",
           variant: "destructive",
         });
+      } else if (payload) {
+        showUnsaved(payload, error);
       } else {
         toast({
           title: "The room scan didn't finish",
@@ -103,14 +161,11 @@ export default function RoomScanActions({ project, roomName, variant = "panel", 
     if (!support.available) return undefined;
     return onRoomScanComplete(async (detail) => {
       try {
-        await saveScan(detail, { dedupe: true });
+        const created = await saveScan(detail, { dedupe: true });
+        if (created) toast({ title: `Scan saved to ${created.room_name || roomName}` });
       } catch (error) {
         console.error("Failed to save the room scan:", error);
-        toast({
-          title: "Could not save the room scan",
-          description: error.message,
-          variant: "destructive",
-        });
+        showUnsaved(detail, error);
       }
     });
   }, [support.available, jobId, roomName]);

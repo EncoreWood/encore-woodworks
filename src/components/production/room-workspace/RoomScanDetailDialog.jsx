@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed } from "lucide-react";
+import { Download, Trash2, Loader2, Ruler, Box, DoorOpen, SquareDashed, Save } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
@@ -34,28 +34,61 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   const [viewMode, setViewMode] = useState("2d");
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setRecord(scan);
     setSelectedKey(null);
     setViewMode("2d");
     setConfirmDelete(false);
-  }, [scan?.id]);
+  }, [scan?.id, scan?.scanned_at]);
 
   if (!record) return null;
 
   const summary = record.summary || {};
+  // A scan that could not be saved opens as a preview: it has no record yet.
+  const unsaved = !record.id;
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["roomScans", record.job_id, record.room_name] });
 
   const updateItem = async (kind, id, patch) => {
     const list = (record[kind] || []).map((item) => (item.id === id ? { ...item, ...patch } : item));
     setRecord((prev) => ({ ...prev, [kind]: list }));
+    if (unsaved) return; // an unsaved preview keeps its edits until it is saved
     try {
       await base44.entities.RoomScan.update(record.id, { [kind]: list });
       invalidate();
     } catch (error) {
       toast({ title: "Could not save the measurement", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const saveScan = async () => {
+    setSaving(true);
+    try {
+      const created = await base44.entities.RoomScan.create({
+        job_id: record.job_id || "",
+        room_id: record.room_id || "",
+        job_name: record.job_name || "",
+        room_name: record.room_name || "",
+        name: record.name || "",
+        scanned_at: record.scanned_at,
+        summary: record.summary,
+        walls: record.walls || [],
+        doors: record.doors || [],
+        windows: record.windows || [],
+        openings: record.openings || [],
+        objects: record.objects || [],
+        notes: record.notes || "",
+        ...(record.usdz_url ? { usdz_url: record.usdz_url } : {}),
+      });
+      setRecord(created);
+      invalidate();
+      toast({ title: `Scan saved to ${created.room_name || record.room_name}` });
+    } catch (error) {
+      toast({ title: "Could not save the room scan", description: error.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -81,6 +114,7 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   };
 
   const remove = async () => {
+    if (!record.id) return;
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
@@ -130,19 +164,32 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
                 3D Scan
               </button>
             )}
-            <button
-              type="button"
-              onClick={remove}
-              className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-xs font-semibold ${
-                confirmDelete
-                  ? "border-red-300 bg-red-600 text-white hover:bg-red-700"
-                  : "border-slate-300 bg-white text-slate-500 hover:bg-red-50 hover:text-red-600"
-              }`}
-              title={confirmDelete ? "Tap again to delete this scan" : "Delete this scan"}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {confirmDelete ? "Confirm" : ""}
-            </button>
+            {unsaved ? (
+              <button
+                type="button"
+                onClick={saveScan}
+                disabled={saving}
+                className="flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50"
+                title="Save this scan to the room"
+              >
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                Save scan
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={remove}
+                className={`flex items-center gap-1 h-8 px-2 rounded-lg border text-xs font-semibold ${
+                  confirmDelete
+                    ? "border-red-300 bg-red-600 text-white hover:bg-red-700"
+                    : "border-slate-300 bg-white text-slate-500 hover:bg-red-50 hover:text-red-600"
+                }`}
+                title={confirmDelete ? "Tap again to delete this scan" : "Delete this scan"}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {confirmDelete ? "Confirm" : ""}
+              </button>
+            )}
           </div>
         </div>
 

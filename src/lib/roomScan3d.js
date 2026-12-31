@@ -4,10 +4,10 @@
  * an imported scan JSON and the sample — no .usdz needed.
  *
  * Scan space maps 1:1 onto three.js: x across, y up, z into the room, and an
- * item's rotationYDegrees turns it about the vertical axis (hence -deg about y).
+ * item's plan rotation turns it about the vertical axis (hence -deg about y).
  */
 import * as THREE from "three";
-import { direction, floorPolygon, objectColor, METERS_TO_INCHES } from "@/lib/roomScanPlan";
+import { direction, floorPolygon, objectColor, planRotationDegrees, METERS_TO_INCHES } from "@/lib/roomScanPlan";
 
 const RAD = Math.PI / 180;
 const WALL_THICKNESS = 0.11;
@@ -144,7 +144,7 @@ export function buildRoomScan3D(scan) {
     const top = cy + height / 2;
     const cx = num(wall.position?.x) || 0;
     const cz = num(wall.position?.z) || 0;
-    const deg = num(wall.rotationYDegrees) || 0;
+    const deg = planRotationDegrees(wall);
     const dir = direction(deg);
     const normal = { x: -dir.z, z: dir.x };
     centers.push({ x: cx, z: cz });
@@ -155,7 +155,7 @@ export function buildRoomScan3D(scan) {
       if (openingWidth < 0.05) return;
       const ox = num(item.position?.x) || 0;
       const oz = num(item.position?.z) || 0;
-      const oDir = direction(num(item.rotationYDegrees) || 0);
+      const oDir = direction(planRotationDegrees(item));
       const parallel = Math.abs(dir.x * oDir.z - dir.z * oDir.x) < 0.35;
       const offset = Math.abs((ox - cx) * normal.x + (oz - cz) * normal.z);
       if (!parallel || offset > 0.35) return;
@@ -236,7 +236,7 @@ export function buildRoomScan3D(scan) {
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, isDoor ? 0.05 : 0.03), material);
     mesh.position.set(x, cy, z);
-    mesh.rotation.y = -(num(item.rotationYDegrees) || 0) * RAD;
+    mesh.rotation.y = -planRotationDegrees(item) * RAD;
     group.add(mesh);
     register(`${kind}:${item.id}`, mesh, new THREE.Vector3(x, cy, z));
   });
@@ -249,7 +249,7 @@ export function buildRoomScan3D(scan) {
     const z = num(item.position?.z) || 0;
     const fixture = buildFixture(item);
     fixture.position.set(x, cy, z);
-    fixture.rotation.y = -(num(item.rotationYDegrees) || 0) * RAD;
+    fixture.rotation.y = -planRotationDegrees(item) * RAD;
     group.add(fixture);
     register(`objects:${item.id}`, fixture, new THREE.Vector3(x, cy, z));
   });
