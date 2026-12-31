@@ -54,7 +54,7 @@ const loadRoster = () => {
   return _tabsPromise;
 };
 
-export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadCount = 0 }) {
+export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadCount = 0, flush = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [tabs, setTabs] = useState(ALL_TABS);
@@ -131,9 +131,9 @@ export default function MobileTabBar({ onOpenMenu, pendingTaskCount = 0, unreadC
       aria-label="Main navigation"
       className="md:hidden fixed left-0 right-0 z-50 flex flex-nowrap items-stretch overflow-hidden border-t border-slate-300"
       style={{
-        bottom: bottomOffset,
+        bottom: flush ? 0 : bottomOffset,
         backgroundColor: "#9ca3af",
-        paddingBottom: "env(safe-area-inset-bottom)",
+        paddingBottom: flush ? 0 : "env(safe-area-inset-bottom)",
       }}
     >
       {tabs.map((tab) => {
