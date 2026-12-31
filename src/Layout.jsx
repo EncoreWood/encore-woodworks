@@ -50,12 +50,9 @@ export default function Layout({ children, currentPageName }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  // The native app shell already insets the webview for the status bar and the
-  // home indicator, so our own safe-area padding would leave white gaps. Same
-  // when the webview is shorter than the screen.
-  const appShell = typeof window !== "undefined" &&
-    (!!(window.base44App || window.base44NativeBridge) ||
-      window.innerHeight < window.screen.height - 20);
+  // The phone bars always respect the status bar and home indicator insets, so
+  // they can never end up hidden underneath the system UI. env() is 0 on its own
+  // when the shell already insets the webview, so nothing is padded twice.
 
   // Close mobile nav on route change
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
@@ -782,7 +779,7 @@ export default function Layout({ children, currentPageName }) {
         // Reached from a task, so it reads as that task rather than a page key.
         if (displayName === "ImageTask") displayName = "Task on Picture";
         return (
-          <div data-app-topbar className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: appShell ? 0 : "env(safe-area-inset-top)" }}>
+          <div data-app-topbar className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-3 min-h-[44px] border-b border-slate-400 shadow-sm" style={{ backgroundColor: "#9ca3af", paddingTop: "env(safe-area-inset-top)" }}>
             {!isRoot ? (
               <button
                 type="button"
@@ -837,7 +834,7 @@ export default function Layout({ children, currentPageName }) {
           </SplitView>
         ) : (
           <div className="h-full flex flex-col">
-            <div className="md:hidden flex-shrink-0" style={{ height: appShell ? "44px" : "calc(44px + env(safe-area-inset-top))" }} />
+            <div className="md:hidden flex-shrink-0" style={{ height: "calc(44px + env(safe-area-inset-top))" }} />
             {/* Open tabs stack: every tab stays mounted, only the active one is visible */}
             <div className="flex-1 min-h-0 relative" data-hide-heading={pageHasNavTitle ? "" : undefined}>
               {children}
@@ -845,7 +842,7 @@ export default function Layout({ children, currentPageName }) {
             {/* Bottom spacer for the phone tab bar */}
             <div
               className="md:hidden flex-shrink-0"
-              style={{ height: appShell ? "52px" : "calc(52px + env(safe-area-inset-bottom))" }}
+              style={{ height: "calc(52px + env(safe-area-inset-bottom))" }}
             />
           </div>
         )}
@@ -856,7 +853,6 @@ export default function Layout({ children, currentPageName }) {
         onOpenMenu={() => setMobileNavOpen(true)}
         pendingTaskCount={pendingTaskCount}
         unreadCount={allNotifications.length}
-        flush={appShell}
       />
 
       {/* Phone notifications — the same panel for the header bell and the More sheet */}
