@@ -110,15 +110,27 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     }
   };
 
+  // Photos, notes and markers go through the server, which checks the caller
+  // against the shop roster, so a client portal account can never write them.
+  const saveContent = async (patch) => {
+    try {
+      const response = await base44.functions.invoke("updateRoomScanContent", {
+        scan_id: record.id,
+        ...patch,
+      });
+      if (response?.data?.error) return response.data.error;
+      invalidate();
+      return "";
+    } catch (error) {
+      return error?.response?.data?.error || error.message;
+    }
+  };
+
   const savePhotos = async (next) => {
     setRecord((prev) => ({ ...prev, photos: next }));
     if (unsaved) return;
-    try {
-      await base44.entities.RoomScan.update(record.id, { photos: next });
-      invalidate();
-    } catch (error) {
-      toast({ title: "Could not save the photo", description: error.message, variant: "destructive" });
-    }
+    const problem = await saveContent({ photos: next });
+    if (problem) toast({ title: "Could not save the photo", description: problem, variant: "destructive" });
   };
 
   const saveNotes = async (text) => {
@@ -126,27 +138,19 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     const editedAt = new Date().toISOString();
     setRecord((prev) => ({ ...prev, notes: text, notes_edited_by: editedBy, notes_edited_at: editedAt }));
     if (unsaved) return;
-    try {
-      await base44.entities.RoomScan.update(record.id, {
-        notes: text,
-        notes_edited_by: editedBy,
-        notes_edited_at: editedAt,
-      });
-      invalidate();
-    } catch (error) {
-      toast({ title: "Could not save the notes", description: error.message, variant: "destructive" });
-    }
+    const problem = await saveContent({
+      notes: text,
+      notes_edited_by: editedBy,
+      notes_edited_at: editedAt,
+    });
+    if (problem) toast({ title: "Could not save the notes", description: problem, variant: "destructive" });
   };
 
   const saveMarkers = async (next) => {
     setRecord((prev) => ({ ...prev, markers: next }));
     if (unsaved) return;
-    try {
-      await base44.entities.RoomScan.update(record.id, { markers: next });
-      invalidate();
-    } catch (error) {
-      toast({ title: "Could not save the marker", description: error.message, variant: "destructive" });
-    }
+    const problem = await saveContent({ markers: next });
+    if (problem) toast({ title: "Could not save the marker", description: problem, variant: "destructive" });
   };
 
   // A tap on the plan snaps to the nearest wall before the form opens

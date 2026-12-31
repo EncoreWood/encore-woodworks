@@ -447,7 +447,7 @@
     },
     "markers": {
       "type": "array",
-      "description": "Wall markers for things the scanner cannot detect: outlets, switches, lights / junction boxes, water and drain stub-outs and gas lines. A marker is tied to a wall by its id (with the wall's index as a fallback) and positioned from that wall's own left end, so it stays on the right wall even if the wall's transform is later corrected.",
+      "description": "Wall markers for things the scanner cannot detect: outlets, switches, lights / junction boxes, water and drain stub-outs and gas lines. A marker is tied to a wall by its id (with the wall's index as a fallback) and positioned from that wall's own left end, so it stays on the right wall even if the wall's transform is later corrected. Written only through the updateRoomScanContent function, which checks the caller against the staff roster.",
       "items": {
         "type": "object",
         "properties": {
@@ -550,9 +550,7 @@
     "update": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "created_by_id": "{{user.id}}"
         },
         {
           "user_condition": {
