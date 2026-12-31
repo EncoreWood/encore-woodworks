@@ -83,6 +83,7 @@ export function buildRoomScan3D(scan) {
   const group = new THREE.Group();
   const items = new Map();
   const wallGroups = [];
+  const furniture = [];
 
   const register = (key, object, anchor) => {
     let entry = items.get(key);
@@ -251,6 +252,7 @@ export function buildRoomScan3D(scan) {
     fixture.position.set(x, cy, z);
     fixture.rotation.y = -planRotationDegrees(item) * RAD;
     group.add(fixture);
+    furniture.push(fixture);
     register(`objects:${item.id}`, fixture, new THREE.Vector3(x, cy, z));
   });
 
@@ -267,7 +269,17 @@ export function buildRoomScan3D(scan) {
     wall.outward = dot > 0 ? { x: -wall.normal.x, z: -wall.normal.z } : wall.normal;
   });
 
-  return { group, items, wallGroups };
+  return { group, items, wallGroups, furniture };
+}
+
+/**
+ * Shows or hides the RoomPlan fixtures (cabinets, appliances, tables …) without
+ * touching the room itself — walls, doors, windows and openings always stay.
+ */
+export function applyFurniture(state) {
+  if (!state) return;
+  const visible = state.showFurniture !== false;
+  (state.furniture || []).forEach((fixture) => { fixture.visible = visible; });
 }
 
 /** Colours the selected item, and restores everything else. */

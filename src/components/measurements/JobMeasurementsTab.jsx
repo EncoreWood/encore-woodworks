@@ -14,6 +14,7 @@ import PDFAnnotator from "@/components/production/PDFAnnotator";
 import { useFilePreview } from "@/components/files/FilePreviewProvider";
 import CombineMeasurementsDialog from "./CombineMeasurementsDialog";
 import RoomScanActions from "@/components/production/room-workspace/RoomScanActions";
+import RoomScanList from "@/components/production/room-workspace/RoomScanList";
 
 const AUTO_SAVE_DELAY = 2500; // ms
 const VIDEO_EXTENSIONS = ["mp4", "mov", "webm", "m4v", "avi", "mkv"];
@@ -378,6 +379,15 @@ export default function JobMeasurementsTab({ project }) {
           <RoomScanActions project={project} roomName={activeRoomName} variant="inline" />
         )}
       </div>
+
+      {/* The selected room's saved scans — the same rows the room panel shows */}
+      {activeRoomName && (
+        <RoomScanList
+          project={project}
+          roomName={activeRoomName}
+          emptyMessage="No scans for this room yet"
+        />
+      )}
 
       {/* Upload drop zone (shown when empty) */}
       {!isLoading && measurements.length === 0 && (

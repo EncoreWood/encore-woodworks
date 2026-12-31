@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { RotateCcw } from "lucide-react";
 import {
+  applyFurniture,
   applySelection,
   buildRoomScan3D,
   disposeGroup,
@@ -27,7 +28,7 @@ function keyOf(object) {
  * tap anything to select it in the measurements list, and the selected item is
  * highlighted with its name and measurements floating beside it.
  */
-export default function RoomScan3DViewer({ scan, selectedKey, onSelect }) {
+export default function RoomScan3DViewer({ scan, selectedKey, onSelect, showFurniture = true }) {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
   const stateRef = useRef(null);
@@ -128,6 +129,8 @@ export default function RoomScan3DViewer({ scan, selectedKey, onSelect }) {
       model,
       items: new Map(),
       wallGroups: [],
+      furniture: [],
+      showFurniture: true,
       selectedKey: null,
     };
     stateRef.current = state;
@@ -155,7 +158,11 @@ export default function RoomScan3DViewer({ scan, selectedKey, onSelect }) {
         camera
       );
       const hits = raycaster.intersectObjects(model.children, true);
-      const key = hits.length ? keyOf(hits[0].object) : null;
+      // Hidden furniture is not pickable, so a tap goes through to what is behind it
+      const pickable = state.showFurniture === false
+        ? hits.filter((hit) => !String(keyOf(hit.object) || "").startsWith("objects:"))
+        : hits;
+      const key = pickable.length ? keyOf(pickable[0].object) : null;
       onSelectRef.current?.(key && key === state.selectedKey ? null : key);
     };
 
@@ -227,9 +234,19 @@ export default function RoomScan3DViewer({ scan, selectedKey, onSelect }) {
     state.model.add(built.group);
     state.items = built.items;
     state.wallGroups = built.wallGroups;
+    state.furniture = built.furniture;
+    applyFurniture(state);
     applySelection(state);
     fitView(state);
   }, [signature]);
+
+  // Showing or hiding furniture only changes visibility, so the camera stays put
+  useEffect(() => {
+    const state = stateRef.current;
+    if (!state) return;
+    state.showFurniture = showFurniture;
+    applyFurniture(state);
+  }, [showFurniture, signature]);
 
   useEffect(() => {
     const state = stateRef.current;

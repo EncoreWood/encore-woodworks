@@ -16,14 +16,14 @@ const WINDOW = "#0ea5e9";
 const OPENING = "#94a3b8";
 const HIGHLIGHT = "#f97316";
 
-function Legend() {
+function Legend({ showFurniture = true }) {
   const rows = [
     { label: "Wall", color: WALL },
     { label: "Door", color: DOOR },
     { label: "Window", color: WINDOW },
     { label: "Opening", color: OPENING },
-    { label: "Fixture", color: "#a16207" },
   ];
+  if (showFurniture) rows.push({ label: "Fixture", color: "#a16207" });
   return (
     <div className="pointer-events-none absolute bottom-2 left-2 rounded-lg bg-white/90 border border-slate-200 px-2 py-1.5 backdrop-blur-sm">
       <div className="flex flex-wrap gap-x-3 gap-y-1 max-w-[220px]">
@@ -44,7 +44,7 @@ function Legend() {
  * a dimension label on every wall. Clicking anything reports its key so the
  * measurements list can highlight the same item.
  */
-export default function FloorPlanViewer({ scan, selectedKey, onSelect }) {
+export default function FloorPlanViewer({ scan, selectedKey, onSelect, showFurniture = true }) {
   const wrapRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
@@ -306,7 +306,7 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect }) {
               );
             })}
 
-            {objects.map(renderObject)}
+            {showFurniture && objects.map(renderObject)}
             {(scan?.doors || []).map((item, i) => renderLineItem("doors", item, i))}
             {(scan?.windows || []).map((item, i) => renderLineItem("windows", item, i))}
             {(scan?.openings || []).map((item, i) => renderLineItem("openings", item, i))}
@@ -337,7 +337,7 @@ export default function FloorPlanViewer({ scan, selectedKey, onSelect }) {
         ))}
       </div>
 
-      <Legend />
+      <Legend showFurniture={showFurniture} />
     </div>
   );
 }
