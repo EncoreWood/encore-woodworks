@@ -70,7 +70,7 @@ export default function RoomSidePanel({
       </div>
 
       <div
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-3"
         style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
       >
         <Section icon={Palette} title="Room selections">

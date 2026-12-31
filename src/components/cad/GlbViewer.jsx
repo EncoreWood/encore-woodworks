@@ -613,11 +613,16 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
       style={{
         position: "fixed",
         inset: 0,
+        width: "100%",
+        height: "100dvh",
+        maxWidth: "100%",
         zIndex: 99999,
         display: "flex",
         flexDirection: "column",
         background: "#f0f0f0",
         overflow: "hidden",
+        overscrollBehavior: "contain",
+        touchAction: "manipulation",
       }}
     >
       {/* Top bar */}
@@ -666,7 +671,9 @@ function GlbViewerInner({ file, onClose, projectId, projectName, roomName, focus
             mode={mode}
             onMode={setMode}
             isPhone={isPhone}
-            bottomOffset={isIPad ? 280 : 32}
+            // The room panel owns the right edge on tablet and desktop, so the
+            // docked toolbar keeps out of its way instead of sliding underneath.
+            rightInset={!isPhone && cabinetMode ? 360 : 0}
             showVisibility={showVisibility}
             onToggleVisibility={() => setShowVisibility((v) => !v)}
             showNamesControl={cabinetMode}
