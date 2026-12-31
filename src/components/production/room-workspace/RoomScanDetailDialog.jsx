@@ -8,6 +8,8 @@ import { base44 } from "@/api/base44Client";
 import FloorPlanViewer from "./FloorPlanViewer";
 import RoomScan3DViewer from "./RoomScan3DViewer";
 import RoomScanMeasurements from "./RoomScanMeasurements";
+import ScanPhotosSection from "./ScanPhotosSection";
+import ScanNotesEditor from "./ScanNotesEditor";
 import { openScanUsdz } from "@/lib/roomScanBridge";
 import { downloadRoomScanEdf } from "@/lib/roomScanEdf";
 import { formatFeetInches } from "@/lib/roomScanModel";
@@ -40,6 +42,11 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [me, setMe] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setMe).catch(() => {});
+  }, []);
 
   useEffect(() => {
     setRecord(scan);
@@ -75,6 +82,34 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
     }
   };
 
+  const savePhotos = async (next) => {
+    setRecord((prev) => ({ ...prev, photos: next }));
+    if (unsaved) return;
+    try {
+      await base44.entities.RoomScan.update(record.id, { photos: next });
+      invalidate();
+    } catch (error) {
+      toast({ title: "Could not save the photo", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const saveNotes = async (text) => {
+    const editedBy = me?.full_name || me?.email || "";
+    const editedAt = new Date().toISOString();
+    setRecord((prev) => ({ ...prev, notes: text, notes_edited_by: editedBy, notes_edited_at: editedAt }));
+    if (unsaved) return;
+    try {
+      await base44.entities.RoomScan.update(record.id, {
+        notes: text,
+        notes_edited_by: editedBy,
+        notes_edited_at: editedAt,
+      });
+      invalidate();
+    } catch (error) {
+      toast({ title: "Could not save the notes", description: error.message, variant: "destructive" });
+    }
+  };
+
   const saveScan = async () => {
     setSaving(true);
     try {
@@ -92,6 +127,9 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
         openings: record.openings || [],
         objects: record.objects || [],
         notes: record.notes || "",
+        notes_edited_by: record.notes_edited_by || "",
+        notes_edited_at: record.notes_edited_at || "",
+        photos: record.photos || [],
         ...(record.usdz_url ? { usdz_url: record.usdz_url } : {}),
       });
       setRecord(created);
@@ -265,9 +303,17 @@ export default function RoomScanDetailDialog({ scan, open, onOpenChange, onDelet
             </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto bg-white lg:flex-none lg:w-[360px]">
-            {record.notes && (
-              <p className="px-3 pt-2 text-xs text-slate-500 italic">{record.notes}</p>
-            )}
+            <ScanPhotosSection
+              photos={record.photos || []}
+              onChange={savePhotos}
+              me={me}
+            />
+            <ScanNotesEditor
+              notes={record.notes || ""}
+              editedBy={record.notes_edited_by || ""}
+              editedAt={record.notes_edited_at || ""}
+              onSave={saveNotes}
+            />
             <RoomScanMeasurements
               scan={record}
               selectedKey={selectedKey}

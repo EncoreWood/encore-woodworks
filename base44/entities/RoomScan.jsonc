@@ -402,7 +402,48 @@
     },
     "notes": {
       "type": "string",
-      "description": "Shop notes about this scan"
+      "description": "Shop notes about this scan, written in the scan detail dialog"
+    },
+    "notes_edited_by": {
+      "type": "string",
+      "description": "Name of the staff member who last saved these scan notes"
+    },
+    "notes_edited_at": {
+      "type": "string",
+      "description": "ISO timestamp of when these scan notes were last saved"
+    },
+    "photos": {
+      "type": "array",
+      "description": "Site photos attached to this scan from the scan detail dialog. Stored privately and signed when shown, so they stay staff-only like the scan itself.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Local id of this photo inside the scan"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Private storage reference for the photo. Never a public URL; signed when someone opens it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Original file name"
+          },
+          "caption": {
+            "type": "string",
+            "description": "Optional caption shown under the photo"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "description": "Name of the staff member who added the photo"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "description": "ISO timestamp of when the photo was added"
+          }
+        }
+      }
     },
     "usdz_url": {
       "type": "string",
